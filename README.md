@@ -19,7 +19,7 @@ Clover tracks what is sold, but it does not know that two barcodes are the same 
 | 3 | **Product grouping** | The same product under different names, codes, and barcodes is managed as one product with one stock count. |
 | 4 | **Supplier price comparison** | When reordering, the app shows the last price paid to each supplier so the owner can choose where to buy. |
 | 5 | **Invoice receiving** | A photo or PDF of a supplier invoice is read into a checklist. Once the owner confirms it, stock and the latest purchase prices update together. |
-| 6 | **Barcode scanning** | Scanning any barcode in a group with the phone camera opens the product under the name it was first registered with. |
+| 6 | **Barcode scanning** | Scanning any barcode in a group with the phone camera opens the product under the name it was first registered with. From there the owner can check and update the quantity and see past orders, newest first. Unknown barcodes can be added as new products. |
 | 7 | **Purchase orders by email** | The owner sets quantities, the app sorts the order by supplier, and each supplier gets its own order email, written in Korean. |
 | 8 | **Inventory by category** | The full inventory opens as broad categories such as snacks, drinks, and noodles. Tapping one shows its products and quantities, and a search bar at the top finds any product by name or barcode. |
 
