@@ -18,7 +18,7 @@ Clover tracks what is sold, but it does not know that two barcodes are the same 
 | 2 | **Low-stock dashboard** | Products with 5 or fewer left appear on the dashboard, marked as ordered or not ordered. The alert clears when the goods arrive and stock is updated. |
 | 3 | **Product grouping** | The same product under different names, codes, and barcodes is managed as one product with one stock count. |
 | 4 | **Supplier price comparison** | When reordering, the app shows the last price paid to each supplier so the owner can choose where to buy. |
-| 5 | **Invoice capture** | Taking a photo of a supplier invoice updates the latest purchase prices. |
+| 5 | **Invoice receiving** | A photo or PDF of a supplier invoice is read into a checklist. Once the owner confirms it, stock and the latest purchase prices update together. |
 | 6 | **Barcode scanning** | Scanning any barcode in a group with the phone camera opens the product under the name it was first registered with. |
 | 7 | **Purchase orders by email** | The owner sets quantities, the app sorts the order by supplier, and each supplier gets its own order email. |
 
@@ -53,7 +53,7 @@ The first version is for one store on one Clover account. Support for several st
 ## Roadmap
 
 - [x] Collect requirements from the store
-- [ ] Agree on the workflow and data design
+- [ ] Agree on the workflow and data design ([draft, in Korean](docs/superpowers/specs/2026-12-29-mart-inventory-app-design.md))
 - [ ] Choose the screen designs
 - [ ] Build the first version
 - [ ] Test with the store's Clover account and real phones
