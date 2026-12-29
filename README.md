@@ -21,6 +21,7 @@ Clover tracks what is sold, but it does not know that two barcodes are the same 
 | 5 | **Invoice receiving** | A photo or PDF of a supplier invoice is read into a checklist. Once the owner confirms it, stock and the latest purchase prices update together. |
 | 6 | **Barcode scanning** | Scanning any barcode in a group with the phone camera opens the product under the name it was first registered with. |
 | 7 | **Purchase orders by email** | The owner sets quantities, the app sorts the order by supplier, and each supplier gets its own order email, written in Korean. |
+| 8 | **Inventory by category** | The full inventory opens as broad categories such as snacks, drinks, and noodles. Tapping one shows its products and quantities, and a search bar at the top finds any product by name or barcode. |
 
 After login the app opens on the dashboard. A drawer menu on the right leads to the other screens.
 
