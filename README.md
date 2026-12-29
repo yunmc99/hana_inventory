@@ -1,6 +1,6 @@
 # Hana Inventory
 
-A Korean-language inventory and purchasing app for a single Korean grocery store that runs on [Clover](https://www.clover.com/) POS. It is made to be used from a phone, on the shop floor.
+A Korean-language inventory and purchasing app for a single Korean grocery store that runs on [Clover](https://www.clover.com/) POS. It is an Android and iPhone app, made to be used on the shop floor.
 
 > **Status: design phase.** There is no application code yet. This document describes what the app is for and what the first version will do.
 
@@ -15,12 +15,12 @@ Clover tracks what is sold, but it does not know that two barcodes are the same 
 | # | Feature | Description |
 |---|---------|-------------|
 | 1 | **Clover sync** | Stock comes from Clover. When an item is sold at the register, the app shows the new quantity without anyone typing it in. |
-| 2 | **Low-stock dashboard** | Products with 5 or fewer left appear on the dashboard, marked as ordered or not ordered. The alert clears when the goods arrive and stock is updated. |
+| 2 | **Low-stock dashboard** | Products with 5 or fewer left appear on the dashboard, marked as ordered or not ordered. Ordered products stay on the dashboard until the owner confirms they arrived and stock is updated. |
 | 3 | **Product grouping** | The same product under different names, codes, and barcodes is managed as one product with one stock count. |
 | 4 | **Supplier price comparison** | When reordering, the app shows the last price paid to each supplier so the owner can choose where to buy. |
 | 5 | **Invoice receiving** | A photo or PDF of a supplier invoice is read into a checklist. Once the owner confirms it, stock and the latest purchase prices update together. |
 | 6 | **Barcode scanning** | Scanning any barcode in a group with the phone camera opens the product under the name it was first registered with. |
-| 7 | **Purchase orders by email** | The owner sets quantities, the app sorts the order by supplier, and each supplier gets its own order email. |
+| 7 | **Purchase orders by email** | The owner sets quantities, the app sorts the order by supplier, and each supplier gets its own order email, written in Korean. |
 
 After login the app opens on the dashboard. A drawer menu on the right leads to the other screens.
 
@@ -53,9 +53,9 @@ The first version is for one store on one Clover account. Support for several st
 ## Roadmap
 
 - [x] Collect requirements from the store
-- [ ] Agree on the workflow and data design ([draft, in Korean](docs/superpowers/specs/2026-12-29-mart-inventory-app-design.md))
-- [ ] Choose the screen designs
-- [ ] Build the first version
+- [x] Agree on the workflow and data design ([design doc, in Korean](docs/superpowers/specs/2026-12-29-mart-inventory-app-design.md))
+- [ ] Choose the screen designs, one screen at a time
+- [ ] Build the beta
 - [ ] Test with the store's Clover account and real phones
 
 ## Data and privacy
