@@ -1,0 +1,101 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
+import { z } from 'zod';
+import { AppError } from '../src/errors';
+import { clearOldRequests, write } from '../src/once';
+import { migrate } from '../src/migrate';
+import { testApp, type TestApp } from './helpers';
+
+let t: TestApp;
+let failNext = false;
+
+beforeAll(async () => {
+  t = await testApp((app) =>
+    write(app, 'POST', '/api/_n', z.object({ n: z.number().optional() }), async (tx, input) => {
+      const { rows } = await tx.query('insert into _n (n) values ($1) returning id', [input.n ?? 0]);
+      if (failNext) throw new AppError('no', '지금은 안 돼요.');
+      return { id: rows[0].id };
+    }),
+  );
+  await t.db.query('create table _n (id serial primary key, n int)');
+});
+beforeEach(async () => {
+  failNext = false;
+  await t.db.query('truncate _n');
+});
+afterAll(() => t.close());
+
+const count = async () => (await t.one<{ n: number }>('select count(*)::int as n from _n')).n;
+
+test('GET /health', async () => {
+  const res = await t.get('/health');
+  expect(res.statusCode).toBe(200);
+  expect(res.json()).toEqual({ ok: true });
+});
+
+test('x-request-id가 없거나 UUID가 아니면 400 no_request_id', async () => {
+  for (const id of [null, 'abc']) {
+    const res = await t.post('/api/_n', {}, id);
+    expect(res.statusCode).toBe(400);
+    expect(res.json().code).toBe('no_request_id');
+  }
+  expect(await count()).toBe(0);
+});
+
+test('같은 id로 두 번 보내면 한 번만 넣고 같은 답을 준다', async () => {
+  const id = randomUUID();
+  const a = await t.post('/api/_n', {}, id);
+  const b = await t.post('/api/_n', {}, id);
+  expect(a.statusCode).toBe(200);
+  expect(b.json()).toEqual(a.json());
+  expect(await count()).toBe(1);
+});
+
+test('같은 id 두 개를 동시에 보내도 한 번만 넣는다', async () => {
+  const id = randomUUID();
+  const [a, b] = await Promise.all([t.post('/api/_n', {}, id), t.post('/api/_n', {}, id)]);
+  expect(a.statusCode).toBe(200);
+  expect(b.json()).toEqual(a.json());
+  expect(await count()).toBe(1);
+});
+
+test('실패한 요청은 기록하지 않아서 같은 id로 다시 할 수 있다', async () => {
+  const id = randomUUID();
+  failNext = true;
+  const a = await t.post('/api/_n', {}, id);
+  expect(a.statusCode).toBe(400);
+  expect(a.json()).toEqual({ code: 'no', message: '지금은 안 돼요.' });
+  expect(await count()).toBe(0);
+  failNext = false;
+  expect((await t.post('/api/_n', {}, id)).statusCode).toBe(200);
+  expect(await count()).toBe(1);
+});
+
+test('모양이 틀린 내용은 400 bad_input이고 화면에 보일 한국어가 있다', async () => {
+  const res = await t.post('/api/_n', { n: 'x' });
+  expect(res.statusCode).toBe(400);
+  expect(res.json()).toEqual({ code: 'bad_input', message: '입력한 내용을 다시 봐 주세요.' });
+});
+
+test('없는 주소는 404이고 속사정을 내보내지 않는다', async () => {
+  const res = await t.get('/api/nothing');
+  expect(res.statusCode).toBe(404);
+  expect(res.json()).toEqual({ code: 'not_found', message: '없는 화면이에요.' });
+});
+
+test('migrate를 두 번 돌려도 괜찮다', async () => {
+  const before = await t.one('select count(*)::int as n from schema_migration');
+  await migrate(t.db);
+  expect(await t.one('select count(*)::int as n from schema_migration')).toEqual(before);
+});
+
+test('30일 지난 요청 기록은 지운다', async () => {
+  const [old, fresh] = [randomUUID(), randomUUID()];
+  await t.db.query(
+    `insert into request_log (id, body, created_at) values ($1, '{}', $3::timestamptz - interval '31 days'), ($2, '{}', $3)`,
+    [old, fresh, new Date(t.clock.at)],
+  );
+  await clearOldRequests(t.db, new Date(t.clock.at));
+  const { rows } = await t.db.query('select id from request_log where id = any($1)', [[old, fresh]]);
+  expect(rows).toEqual([{ id: fresh }]);
+});
