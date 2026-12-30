@@ -1,5 +1,6 @@
 import type { Piece, Straight } from './invoice-lines';
 import { printedMoney } from './invoice-numbers';
+import { toMoney } from './money';
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
@@ -68,24 +69,23 @@ export function readHead(words: Straight[], pieces: Piece[], lastRow: number | n
     date: first([/(?:INVOICE|DOCUMENT|DOC)\s*DATE\s*:?/i, /(?<!(?:DUE|SHIP|ORDER|PRINT|DELIVERY|SHIPPING)\s*)DATE(?!\s*\w)\s*:?/i], printedDate),
     pageNo: page?.[0] ?? null,
     pageCount: page?.[1] ?? null,
-    total: readTotal(pieces, lastRow),
+    totals: readTotals(pieces, lastRow),
   };
 }
 
 const TOTAL = [/(?:GRAND|INVOICE|NET)TOTAL|TOTAL(?:DUE|AMOUNTDUE)|AMOUNTDUE|BALANCEDUE|PAYTHISAMOUNT/, /(?<!SUB)TOTAL/];
 
-/** The last total under the table: the sum to the right of the word, in its line. */
-function readTotal(all: Piece[], lastRow: number | null): string | null {
+/** Every total under the table, the likeliest first: the sums to the right of the word, in its line. The last one on the paper counts most. */
+function readTotals(all: Piece[], lastRow: number | null): string[] {
   const below = all.filter((p) => lastRow === null || p.row > lastRow);
-  for (const title of TOTAL) {
-    const lines = below
+  const totals = TOTAL.flatMap((title) =>
+    below
       .map((p) => ({ p, line: below.filter((o) => Math.abs(o.row - p.row) < 0.5 * p.h).sort((a, b) => a.x - b.x) }))
       .filter(({ p, line }) => /TOTAL|DUE|PAY/i.test(p.t) && title.test(line.map((o) => o.t).join('').toUpperCase().replace(/[^A-Z]/g, '')))
-      .sort((a, b) => b.p.row - a.p.row);
-    for (const { p, line } of lines) {
-      const sum = line.filter((o) => o.left >= p.left).map((o) => printedMoney(o.t)).find((m) => m !== null);
-      if (sum) return sum;
-    }
-  }
-  return null;
+      .sort((a, b) => b.p.row - a.p.row)
+      .flatMap(({ p, line }) => line.filter((o) => o.left >= p.left).map((o) => printedMoney(o.t)).find((m) => m !== null) ?? []),
+  );
+  // Nothing is left to pay on a paid invoice, but that is not what it costs.
+  const zero = (sum: string) => !toMoney(sum);
+  return [...new Set([...totals.filter((t) => !zero(t)), ...totals.filter(zero)])];
 }

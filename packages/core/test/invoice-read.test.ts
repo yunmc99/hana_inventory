@@ -91,6 +91,15 @@ test('O와 0, I와 1, S와 5를 헷갈려도 아는 코드면 그 코드다. 둘
   expect(items(read(sheet(change(0, { 1: 'N52140' })), [twins]))[0]!.unsure).toContain('code');
 });
 
+test('아는 코드 뒤에 더 붙은 것이 있으면 다른 코드다. 이름이 붙어 있을 때만 그 코드로 본다', () => {
+  const code = (text: string) => items(read(sheet(change(0, { 1: text }))))[0]!.code;
+  expect(code('NS2140GN)SHRIMP')).toBe('NS2140');
+  expect(code('NS2140-100')).toBe('NS2140-100');
+  expect(code('NS2140-RED')).toBe('NS2140-RED');
+  // The O of a name is no zero, and a zero is no O.
+  expect(code('NS2140-1000')).toBe('NS2140-1000');
+});
+
 test('개당 가격 칸이 같이 있어도 단가와 금액은 곱이 맞는 두 칸이다', () => {
   const each = ['1.10', '0.90', '1.22', '6.25', '2.79', '4.50', '0.74'];
   // Printed after the amount, where the barcode was, and before the price.
@@ -204,6 +213,30 @@ test('배송비, 유류비, 세금은 charge이고 할인은 음수다. 소계�
   expect(page.lines.filter((l) => l.kind === 'charge').map((l) => [l.name, l.amount])).toEqual([['FUEL SURCHARGE', '4.50'], ['DISCOUNT', '-10.00']]);
   expect(items(page)).toHaveLength(7);
   expect(page.total).toBe('453.97');
+});
+
+const foot = (...lines: [string, string][]) => [[], ...lines.map(([a, b]) => ['', '', '', '', '', '', a, b, ''])];
+
+test('병이나 캔 보증금도 더해야 총액이 맞는 돈이다. 먼저 낸 보증금은 아니다', () => {
+  const page = read(sheet(GOODS, { foot: foot(['SUBTOTAL', '459.47'], ['BOTTLE DEPOSIT', '2.40'], ['CRV', '1.20'], ['TOTAL', '463.07']) }));
+  expect(page.lines.filter((l) => l.kind === 'charge').map((l) => [l.name, l.amount])).toEqual([['BOTTLE DEPOSIT', '2.40'], ['CRV', '1.20']]);
+  expect(page.total).toBe('463.07');
+  const paid = read(sheet(GOODS, { foot: foot(['TOTAL', '459.47'], ['DEPOSIT RECEIVED', '100.00']) }));
+  expect(paid.lines.filter((l) => l.kind === 'charge')).toEqual([]);
+});
+
+test('다 냈거나 지난 외상이 더해진 종이에서도 총액은 이 invoice의 것이다', () => {
+  expect(read(sheet(GOODS, { foot: foot(['TOTAL', '459.47'], ['PAID', '459.47'], ['BALANCE DUE', '$0.00']) })).total).toBe('459.47');
+  const owed = foot(['INVOICE TOTAL', '459.47'], ['PREVIOUS BALANCE', '1200.00'], ['TOTAL DUE', '1659.47']);
+  expect(read(sheet(GOODS, { foot: owed })).total).toBe('459.47');
+  // With two pages only both together say which total is right.
+  const first = { ...read(sheet(GOODS.slice(0, 3), { foot: [] })), pageNo: 1 };
+  const second = { ...read(sheet(GOODS.slice(3), { foot: owed })), pageNo: 2 };
+  expect(mergePages([first, second]).total).toBe('459.47');
+  // Nothing fits: the last one on the paper, for a person to look at.
+  expect(read(sheet(GOODS, { foot: foot(['TOTAL', '500.00'], ['BALANCE DUE', '510.00']) })).total).toBe('510.00');
+  const free = GOODS.slice(0, 2).map((row) => row.map((t, c) => (c === 6 || c === 7 ? '0.00' : t)));
+  expect(read(sheet(free, { foot: foot(['TOTAL', '0.00']) })).total).toBe('0.00');
 });
 
 test('단가와 금액이 0이면 무상, 품절이라고 적혔거나 보낸 수량이 0이면 out', () => {

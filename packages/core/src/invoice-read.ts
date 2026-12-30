@@ -39,16 +39,17 @@ export function readPage(words: Word[], size: { width: number; height: number },
   // What is out of stock can stand under the total.
   const gone = lines.filter(({ line }) => line.out).map(({ row }) => row);
   const last = (rows.findLast((row) => !gone.includes(row)) ?? rows.at(-1))?.row ?? null;
-  const head = readHead(flat, all, last);
+  const { totals, ...head } = readHead(flat, all, last);
   const page = head.pageNo ?? 1;
   const items = lines.map(({ row, line }) => ({ ...line, page, area: areaOf([...row.own, ...row.more], size) }));
-  return {
-    supplierId: supplier?.id ?? null,
-    supplier: supplier ? null : printedName(flat),
-    ...head,
-    layout,
-    lines: [...items, ...readCharges(all, sums, last, new Set(gone.flatMap((row) => row.own)), size).map((line) => ({ ...line, page }))],
-  };
+  const paid = [...items, ...readCharges(all, sums, last, new Set(gone.flatMap((row) => row.own)), size).map((line) => ({ ...line, page }))];
+  return { supplierId: supplier?.id ?? null, supplier: supplier ? null : printedName(flat), ...head, total: pickTotal(totals, paid), totals, layout, lines: paid };
+}
+
+/** What was owed before can stand on the paper too. The total of this invoice is the one that its lines add up to. */
+function pickTotal(totals: string[], lines: Pick<ReadLine, 'amount' | 'out'>[]): string | null {
+  const sum = lines.reduce((all, l) => all + (l.out || l.amount === null ? 0 : (toMoney(l.amount) ?? 0)), 0);
+  return totals.find((total) => toMoney(total) === sum) ?? totals[0] ?? null;
 }
 
 const near = (a: number, b: number, within: number) => Math.abs(a - b) < within;
@@ -103,6 +104,12 @@ function findSupplier(flat: Straight[], all: Piece[], sums: Map<Piece, Sum>, sup
   return best && (best.score >= 3 || best.score * 3 >= lines) ? best : { supplier: null, hits: [] };
 }
 
+/** "AB1234GN)SESAME" is a code with its name stuck to it, but "AB1234G" and "AB1234-100" are other codes than "AB1234". */
+function isNamed(text: string, length: number): boolean {
+  const name = text.replace(new RegExp(`^(?:[^0-9A-Z]*[0-9A-Z]){${length}}`, 'i'), '');
+  return !looksLikeCode(text) && /\p{L}{3}/u.test(name);
+}
+
 function findCodes(all: Piece[], codes: string[]): Hit[] {
   const known = new Map<string, string[]>();
   for (const code of codes) {
@@ -112,8 +119,7 @@ function findCodes(all: Piece[], codes: string[]): Hit[] {
   const long = [...known.keys()].filter((fold) => fold.length >= 6);
   return all.flatMap((piece) => {
     const fold = foldCode(piece.t);
-    // "AB1234GN)SESAME" is a code with its name stuck to it, but "AB1234G" is another code than "AB1234".
-    const match = known.has(fold) ? fold : long.find((code) => fold.length >= code.length + 3 && fold.startsWith(code));
+    const match = known.has(fold) ? fold : long.find((code) => fold.startsWith(code) && isNamed(piece.t, code.length));
     if (!match) return [];
     const same = known.get(match)!;
     const exact = same.find((code) => codeKey(code) === codeKey(piece.t));
@@ -208,6 +214,8 @@ function codeColumn(all: Piece[], lines: Piece[][], h: number) {
 }
 
 const NOT_GOODS = /TOTAL|BALANCE|AMOUNTDUE|PAYTHIS|DEPOSIT|PAYMENT/;
+/** Paid back when the empty bottles come back. A deposit without such a word was paid before. */
+const EMPTIES = /(?:BOTTLE|CAN|CONTAINER|PALLET|KEG|CRATE)S?DEPOSIT|^CRV/;
 const CHARGE = /DELIVERY|FREIGHT|SHIPPING|HANDLING|FUEL|SURCHARGE|DISCOUNT|ALLOWANCE|CREDIT|TAX|FEE|PALLET|SERVICE/;
 const OFF = /DISCOUNT|ALLOWANCE|CREDIT/;
 const lettersOf = (words: Piece[]) => words.map((p) => p.t).join('').toUpperCase().replace(/[^A-Z]/g, '');
@@ -453,7 +461,7 @@ function readCharges(all: Piece[], sums: Map<Piece, Sum>, last: number | null, n
     const words = [...line].sort((a, b) => a.x - b.x);
     const text = lettersOf(words);
     const sum = words.flatMap((p) => sums.get(p) ?? []).at(-1);
-    if (!sum?.value || !CHARGE.test(text) || NOT_GOODS.test(text)) return [];
+    if (!sum?.value || !(EMPTIES.test(text) || (CHARGE.test(text) && !NOT_GOODS.test(text)))) return [];
     const minus = OFF.test(text) && sum.value > 0 ? '-' : '';
     const name = words.filter((p) => !sums.has(p)).map((p) => p.t).join(' ').replace(/[\s:$]+$/, '');
     return [{ kind: 'charge' as const, code: null, name, size: null, barcode: null, qty: null, unit: null, unitPrice: null, amount: `${minus}${sum.text}`, out: false, unsure: [], area: areaOf(words, size) }];
@@ -473,6 +481,8 @@ export function mergePages(pages: ReadPage[]): ReadInvoice {
   const inOrder = pages.map((page, i) => ({ ...page, i })).sort((a, b) => (a.pageNo ?? a.i + 1) - (b.pageNo ?? b.i + 1) || a.i - b.i);
   const first = <K extends keyof ReadPage>(key: K): ReadPage[K] => inOrder.find((p) => p[key] !== null)?.[key] ?? (null as ReadPage[K]);
   const pageCount = first('pageCount');
+  const lines = inOrder.flatMap((p) => p.lines.map((line) => ({ ...line, page: p.i + 1 })));
+  const end = inOrder.findLast((p) => p.total !== null);
   const have = new Set(inOrder.map((p) => p.pageNo));
   // Without a number on every page nobody can say which one is missing.
   const numbered = inOrder.length > 0 && !have.has(null);
@@ -483,8 +493,8 @@ export function mergePages(pages: ReadPage[]): ReadInvoice {
     date: first('date'),
     pageCount,
     missingPages: pageCount && numbered ? Array.from({ length: pageCount }, (_, i) => i + 1).filter((n) => !have.has(n)) : [],
-    total: inOrder.findLast((p) => p.total !== null)?.total ?? null,
+    total: end ? pickTotal([...(end.totals ?? []), end.total!], lines) : null,
     layout: first('layout'),
-    lines: inOrder.flatMap((p) => p.lines.map((line) => ({ ...line, page: p.i + 1 }))),
+    lines,
   };
 }

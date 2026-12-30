@@ -82,6 +82,8 @@ export interface ReadPage {
   pageNo: number | null;
   pageCount: number | null;
   total: string | null;
+  /** Every total on the page, the likeliest first. With more pages only all lines together say which one is right. */
+  totals?: string[];
   layout: Layout | null;
   lines: ReadLine[];
 }
