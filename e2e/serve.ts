@@ -5,11 +5,12 @@ import pg from 'pg';
 import { buildApp } from '../server/src/app';
 import { localReader } from '../server/src/invoices/reader';
 import { createStore } from '../server/src/auth/account';
+import { tokenHash } from '../server/src/auth/session';
 import { connect, type Db } from '../server/src/db';
 import { MemoryMailer } from '../server/src/mail';
 import { migrate } from '../server/src/migrate';
 import { seed, seedAlike, seedOrder, seedReceive } from './seed';
-import { STORE } from './store';
+import { STORE, TOKEN } from './store';
 
 /**
  * Hands every test its own server and its own database, so tests can run side by side and never see each other's changes.
@@ -26,6 +27,7 @@ await admin.query(`create database ${template}`);
 const first = connect(urlOf(template));
 await migrate(first);
 await createStore(first, STORE);
+await first.query(`insert into session (token_hash, created_at, expires_at) values ($1, now(), now() + interval '90 days')`, [tokenHash(TOKEN)]);
 await seed(first);
 await first.end();
 

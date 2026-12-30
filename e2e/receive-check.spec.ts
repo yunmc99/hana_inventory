@@ -74,7 +74,7 @@ test('"달라요" → 2박스 → 목록에 "2박스 옴"', async ({ home }) => 
   await expect(home.getByText('안 온 것으로 적고 재고에 안 넣어요')).toBeVisible();
   await button(home, '안 옴으로 저장').click();
   await expect(line(home, '초코 막대과자')).toContainText('안 옴');
-  expect((await view(home)).lines[0]).toMatchObject({ qty: 3, got: 0, state: 'ok' });
+  await expect.poll(async () => (await view(home)).lines[0]).toMatchObject({ qty: 3, got: 0, state: 'ok' });
 });
 
 test('"달라요" → invoice 숫자를 고치면 합계를 다시 본다', async ({ home }) => {
@@ -91,7 +91,7 @@ test('"달라요" → invoice 숫자를 고치면 합계를 다시 본다', asyn
   await button(home, '저장').click();
   await expect(home.getByText('합계 맞음')).toBeVisible();
   await expect(button(home, '2박스 맞아요')).toBeVisible();
-  expect(await view(home)).toMatchObject({ sum: 1_200_000, problems: [], lines: [{ qty: 2, amount: 720_000 }, {}] });
+  await expect.poll(() => view(home)).toMatchObject({ sum: 1_200_000, problems: [], lines: [{ qty: 2, amount: 720_000 }, {}] });
 });
 
 test('애매한 것: 흐린 수량, 처음 보는 상품(묶기, 다른 상품 찾기, 새 상품), 무상, 안 온 물건을 하나씩 답한다', async ({ home }) => {
@@ -149,7 +149,7 @@ test('애매한 것: 흐린 수량, 처음 보는 상품(묶기, 다른 상품 �
   await expect(line(home, '허니버터 아몬드')).toContainText('48개');
   await expect(line(home, '얼큰 라면 큰사발')).toContainText('안 옴');
   await expect(button(home, '입고 완료')).toBeEnabled();
-  expect((await view(home)).canFinish).toBe(true);
+  await expect.poll(async () => (await view(home)).canFinish).toBe(true);
 });
 
 test('등록 안 된 회사면 읽은 이름이 채워진 거래처 추가가 열리고, 저장하면 확인으로 돌아온다', async ({ home }) => {
@@ -301,7 +301,7 @@ test('번호와 날짜를 못 읽으면 직접 넣는다', async ({ home }) => {
   await home.getByLabel('invoice 번호', { exact: true }).fill('A-77');
   await button(home, '저장').click();
   await expect(heading(home, '애매한 것을 다 봤어요')).toBeVisible();
-  expect(await view(home)).toMatchObject({ number: 'A-77', date: day.toISOString().slice(0, 10), problems: [] });
+  await expect.poll(() => view(home)).toMatchObject({ number: 'A-77', date: day.toISOString().slice(0, 10), problems: [] });
 });
 
 test('빠진 장을 알려주고, 찍으면 그 장도 읽는다', async ({ home }) => {
@@ -311,7 +311,7 @@ test('빠진 장을 알려주고, 찍으면 그 장도 읽는다', async ({ home
   await button(home, '2번째 장 찍기').click();
   await choose(home, '사진 고르기', [photo(await invoicePhoto({ made: paper([CHIPS], { page: [2, 2], charges: [['TOTAL', '156.00']] }) }))]);
   await expect(tab(home, /하나씩 확인 2$/)).toBeVisible({ timeout: 12_000 });
-  expect(await view(home)).toMatchObject({ missingPages: [], lines: [{ page: 1 }, { page: 2 }] });
+  await expect.poll(() => view(home)).toMatchObject({ missingPages: [], lines: [{ page: 1 }, { page: 2 }] });
 });
 
 test('줄이 많아도 지금 볼 상품은 늘 보인다', async ({ home }) => {

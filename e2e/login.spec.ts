@@ -52,10 +52,10 @@ test('비밀번호를 잊었으면 이메일로 링크를 보낸다', async ({ p
 test('메뉴는 오른쪽에서 열리고 다 만든 화면만 보인다', async ({ shop }) => {
   await shop.getByRole('button', { name: '메뉴 열기' }).click();
   const links = shop.getByRole('navigation', { name: '메뉴' }).getByRole('link');
-  await expect(links).toHaveText(['대시보드', '재고', '스캔', '발주서', '거래처', '설정']);
+  await expect(links).toHaveText(['대시보드', '재고', '스캔', '발주서', '입고', '거래처', '설정']);
   const box = (await links.first().boundingBox())!;
   expect(box.x).toBeGreaterThan(100);
-  await links.nth(5).click();
+  await links.nth(6).click();
   await expect(shop.getByRole('heading', { name: '설정' })).toBeVisible();
 });
 

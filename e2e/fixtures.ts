@@ -1,14 +1,14 @@
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
-import { STORE } from './store';
+import { STORE, TOKEN } from './store';
 
 const CONTROL = `http://127.0.0.1:${process.env.E2E_PORT ?? 4600}`;
 
 type Fixtures = {
   /** alike: also products that wait to be joined and counted. order: also companies with an email, and what they ask. receive: also the codes on the papers of one company. */
   more: 'alike' | 'order' | 'receive' | undefined;
-  /** Signs in. The dashboard is the first page. */
+  /** A phone that is signed in already: the form itself has its own tests. The dashboard is the first page. */
   home: Page;
-  /** Signs in and opens the shelves. */
+  /** The same phone with the shelves open. */
   shop: Page;
 };
 
@@ -21,7 +21,12 @@ export const test = base.extend<Fixtures>({
     await fetch(`${CONTROL}/done?url=${encodeURIComponent(url)}`);
   },
   home: async ({ page }, use) => {
-    await signIn(page);
+    await page.addInitScript((token) => {
+      // Only at the start: a test may sign out.
+      if (!sessionStorage.getItem('started')) localStorage.setItem('token', token);
+      sessionStorage.setItem('started', 'yes');
+    }, TOKEN);
+    await page.goto('/');
     await expect(page.getByRole('tab', { name: /^부족/ })).toBeVisible();
     await use(page);
   },
