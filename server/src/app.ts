@@ -1,10 +1,14 @@
+import multipart from '@fastify/multipart';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
 import { authRoutes } from './auth/routes';
 import { requireSession } from './auth/session';
+import { categoryRoutes } from './categories/routes';
 import type { Db } from './db';
 import { AppError } from './errors';
+import { fileRoutes } from './files/routes';
 import type { Mailer } from './mail';
+import { productRoutes } from './products/routes';
 import { stockRoutes } from './stock/routes';
 
 export interface Deps {
@@ -27,10 +31,12 @@ export function buildApp(deps: Deps): FastifyInstance {
   app.decorate('now', deps.now);
   app.decorate('publicUrl', deps.publicUrl);
   requireSession(app);
+  app.register(multipart, { attachFieldsToBody: 'keyValues', limits: { fileSize: MAX_FILE, files: 20 } });
 
   app.setErrorHandler((error: Error & { statusCode?: number }, req, reply) => {
     if (error instanceof AppError) return reply.code(error.status).send({ code: error.code, message: error.message });
     if (error instanceof ZodError) return reply.code(400).send({ code: 'bad_input', message: korean(error) });
+    if (error.statusCode === 413) return reply.code(413).send({ code: 'too_big', message: '파일이 너무 커요. 20MB까지 돼요.' });
     if (error.statusCode && error.statusCode < 500) {
       return reply.code(error.statusCode).send({ code: 'bad_input', message: BAD_INPUT });
     }
@@ -44,10 +50,14 @@ export function buildApp(deps: Deps): FastifyInstance {
     return { ok: true };
   });
   authRoutes(app);
+  categoryRoutes(app);
+  productRoutes(app);
   stockRoutes(app);
+  fileRoutes(app);
   return app;
 }
 
+const MAX_FILE = 20 * 1024 * 1024;
 const BAD_INPUT = '입력한 내용을 다시 봐 주세요.';
 
 /** Our own schema messages are Korean; Zod's built-in English ones are not for the screen. */

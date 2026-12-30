@@ -1,0 +1,107 @@
+import { z } from 'zod';
+import { ARTS, type Art } from './category';
+import type { Money, PriceUnit } from './money';
+import { MAX_COUNT } from './units';
+
+/** This many or fewer left means the product is running low. */
+export const LOW = 5;
+
+const Name = z.string('이름을 넣어 주세요').trim().min(1, '이름을 넣어 주세요').max(200);
+const Count = z.int().min(0).max(MAX_COUNT);
+const PerBox = z.int().min(1).max(MAX_COUNT);
+const Price = z.int().min(0);
+
+export const ProductInput = z.strictObject({
+  name: Name,
+  size: z.string().trim().max(100).default(''),
+  categoryId: z.uuid().nullable().default(null),
+  sub: z.string().default(''),
+  price: Price.nullable().default(null),
+  perBox: PerBox.nullable().default(null),
+  barcode: z.string().trim().min(1).optional(),
+  count: Count.optional(),
+});
+export type ProductInput = z.input<typeof ProductInput>;
+
+export const ProductPatch = z.strictObject({
+  name: Name.optional(),
+  size: z.string().trim().max(100).optional(),
+  categoryId: z.uuid().nullable().optional(),
+  sub: z.string().optional(),
+  price: Price.nullable().optional(),
+  perBox: PerBox.nullable().optional(),
+});
+export type ProductPatch = z.input<typeof ProductPatch>;
+
+export const CategoryInput = z.strictObject({ name: Name, art: z.enum(ARTS) });
+export type CategoryInput = z.input<typeof CategoryInput>;
+
+export interface Category {
+  /** `none` for the products that have no category. */
+  id: string;
+  name: string;
+  art: Art;
+  subs: string[];
+  total: number;
+  low: number;
+}
+
+export interface ProductRow {
+  id: string;
+  name: string;
+  size: string;
+  art: Art;
+  photoId: string | null;
+  categoryId: string | null;
+  sub: string;
+  /** null: nobody has counted it yet. */
+  stock: number | null;
+  perBox: number | null;
+  stoppedAt: string | null;
+}
+
+export interface SupplierItemRow {
+  id: string;
+  supplierId: string;
+  supplier: string;
+  code: string | null;
+  name: string;
+  size: string;
+  perBox: number | null;
+  last: { unit: PriceUnit; unitPrice: Money; eachPrice: Money | null; date: string } | null;
+}
+
+export interface HistoryRow {
+  date: string;
+  supplier: string;
+  qtyText: string;
+  eachPrice: Money | null;
+  kind: 'order' | 'invoice' | 'import';
+  /** Ordered and not here yet. */
+  open: boolean;
+  refId: string | null;
+}
+
+export interface ProductDetail extends ProductRow {
+  price: Money | null;
+  barcodes: string[];
+  items: SupplierItemRow[];
+  history: HistoryRow[];
+}
+
+export type ScanResult = { product: ProductDetail } | { product: null; key: string; suggest: ProductRow | null };
+
+export interface StockResult {
+  before: number | null;
+  after: number | null;
+  delta: number;
+  clipped: boolean;
+  movementId: number | null;
+}
+
+export interface Settings {
+  name: string;
+  email: string;
+  greeting: string;
+  closing: string;
+}

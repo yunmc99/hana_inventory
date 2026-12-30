@@ -64,6 +64,15 @@ export async function testApp(extra?: (app: FastifyInstance) => void) {
       post: (at: string, body: unknown = {}, requestId?: string | null) => call('POST', at, body, requestId),
       put: (at: string, body: unknown = {}, requestId?: string | null) => call('PUT', at, body, requestId),
       patch: (at: string, body: unknown = {}, requestId?: string | null) => call('PATCH', at, body, requestId),
+      upload: async (at: string, form: FormData) => {
+        const body = new Response(form);
+        return app.inject({
+          method: 'POST',
+          url: at,
+          headers: { authorization: `Bearer ${token}`, 'x-request-id': randomUUID(), 'content-type': body.headers.get('content-type')! },
+          payload: Buffer.from(await body.arrayBuffer()),
+        });
+      },
       del: (at: string, requestId?: string | null) => call('DELETE', at, undefined, requestId),
     };
   };

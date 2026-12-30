@@ -54,10 +54,12 @@ create table product (
   photo_id uuid references file,
   status text not null default 'active' check (status in ('active', 'stopped', 'merged')),
   merged_into uuid references product,
+  stopped_at timestamptz,
   created_at timestamptz not null default now(),
   check ((status = 'merged') = (merged_into is not null))
 );
 create index on product (category_id) where status = 'active';
+create index on product (merged_into) where merged_into is not null;
 
 create table barcode (
   key text primary key,
@@ -65,6 +67,8 @@ create table barcode (
   product_id uuid not null references product
 );
 create index on barcode (product_id);
+-- A case and the piece inside it differ only in the first and the last digit.
+create index on barcode (substr(key, 2, 12));
 
 create table supplier (
   id uuid primary key default gen_random_uuid(),
