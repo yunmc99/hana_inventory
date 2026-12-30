@@ -50,6 +50,35 @@ export interface DashboardData {
   coming: ComingOrder[];
 }
 
+/** One line of what the shop is about to order from one company. */
+export interface CartLine extends Choice, Pick<ProductRow, 'name' | 'size' | 'art' | 'photoId' | 'perBox'> {
+  productId: string;
+  /** For one box or one piece, the last time. null: unknown, or sold by weight. */
+  cost: Money | null;
+  costDate: string | null;
+}
+
+export interface CartSupplier {
+  supplierId: string;
+  supplier: string;
+  email: string | null;
+  minOrder: Money | null;
+  shipFee: Money | null;
+  lines: CartLine[];
+  /** From the last known prices. The invoice decides. */
+  total: Money;
+  /** Lines that `total` leaves out. */
+  unknownPrices: number;
+  /** What is missing to the smallest order the company takes. */
+  short: Money | null;
+}
+
+export interface CartData {
+  suppliers: CartSupplier[];
+  /** Picked before the product or the company was stopped. */
+  dropped: { name: string; why: string }[];
+}
+
 const comparable = (item: SupplierItemRow): Money | null => (item.last?.unit === 'lb' ? null : (item.last?.eachPrice ?? null));
 
 /** Cheapest piece first. What has no price for one piece (unknown, or sold by the pound) comes last, never missing. */

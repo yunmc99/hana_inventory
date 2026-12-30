@@ -1,4 +1,4 @@
-import { artOf, type ComingLine, type ComingOrder, type DashboardData, LOW, type LowRow, rankOffers } from '@hana/core';
+import { artOf, type Choice, type ComingLine, type ComingOrder, type DashboardData, LOW, type LowRow, rankOffers } from '@hana/core';
 import type { Db, Tx } from '../db';
 import { listRows, supplierItems } from '../products/queries';
 
@@ -6,7 +6,10 @@ import { listRows, supplierItems } from '../products/queries';
 export const OPEN_LINE = `select 1 from order_line l join purchase_order o on o.id = l.order_id join supplier_item i on i.id = l.supplier_item_id
   where i.product_id = p.id and l.state = 'open' and o.state = 'sent'`;
 
-export async function lowRows(db: Db | Tx): Promise<LowRow[]> {
+/** Whether a moment is on the same day as now, by the shop's calendar. Needs now as $1 and the time zone as $2. */
+export const TODAY = (column: string) => `(${column} at time zone $2)::date = ($1::timestamptz at time zone $2)::date`;
+
+export async function lowRows(db: Db | Tx, now: Date, timeZone: string): Promise<LowRow[]> {
   const products = await listRows(
     db,
     `p.status = 'active' and p.stock <= ${LOW} and not exists (${OPEN_LINE}) order by p.stock, p.name collate "ko-x-icu", p.id`,
@@ -14,12 +17,24 @@ export async function lowRows(db: Db | Tx): Promise<LowRow[]> {
   );
   const ids = products.map((p) => p.id);
   const items = await supplierItems(db, ids);
+  const picked = await picks(db, now, timeZone);
   const out = await outOfStock(db, ids);
   return products.map((p) => {
     const offers = rankOffers(items.get(p.id) ?? []);
     const first = offers[0]?.item;
-    return { ...p, offers, pick: first ? { supplierItemId: first.id, qty: 1, unit: 'box' } : null, lastOut: out.has(p.id) };
+    return { ...p, offers, pick: picked.get(p.id) ?? (first ? { supplierItemId: first.id, qty: 1, unit: 'box' } : null), lastOut: out.has(p.id) };
   });
+}
+
+/** What is in the draft, by product. "Not today" ends with the day. */
+async function picks(db: Db | Tx, now: Date, timeZone: string): Promise<Map<string, Choice>> {
+  const { rows } = await db.query<Choice & { productId: string }>(
+    `select i.product_id as "productId", l.supplier_item_id as "supplierItemId", l.qty, l.unit
+     from cart_line l join supplier_item i on i.id = l.supplier_item_id join supplier s on s.id = i.supplier_id
+     where s.status = 'active' and (l.qty > 0 or ${TODAY('l.updated_at')}) order by l.updated_at, i.id`,
+    [now, timeZone],
+  );
+  return new Map(rows.map(({ productId, ...choice }) => [productId, choice]));
 }
 
 /** Products whose latest order came to nothing because the company had none. */
@@ -55,6 +70,6 @@ export async function comingOrders(db: Db | Tx, now: Date, timeZone: string): Pr
 }
 
 export const dashboard = async (db: Db, now: Date, timeZone: string): Promise<DashboardData> => ({
-  low: await lowRows(db),
+  low: await lowRows(db, now, timeZone),
   coming: await comingOrders(db, now, timeZone),
 });
