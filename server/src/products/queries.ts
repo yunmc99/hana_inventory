@@ -25,19 +25,22 @@ export async function productDetail(db: Db | Tx, id: string): Promise<ProductDet
   );
   if (!rows[0]) return null;
   const { price, countedAt, barcodes, ...row } = rows[0];
-  return { ...toRow(row), countedAt: countedAt?.toISOString() ?? null, price, barcodes, items: await supplierItems(db, id), history: await history(db, id) };
+  return { ...toRow(row), countedAt: countedAt?.toISOString() ?? null, price, barcodes, items: (await supplierItems(db, [id])).get(id) ?? [], history: await history(db, id) };
 }
 
-async function supplierItems(db: Db | Tx, productId: string): Promise<SupplierItemRow[]> {
-  const { rows } = await db.query<SupplierItemRow>(
-    `select i.id, i.supplier_id as "supplierId", s.name as supplier, i.code, i.name, i.size, i.per_box as "perBox",
+/** What every company sells of these products, by product. */
+export async function supplierItems(db: Db | Tx, productIds: string[]): Promise<Map<string, SupplierItemRow[]>> {
+  const { rows } = await db.query<SupplierItemRow & { productId: string }>(
+    `select i.product_id as "productId", i.id, i.supplier_id as "supplierId", s.name as supplier, i.code, i.name, i.size, i.per_box as "perBox", s.status = 'stopped' as stopped,
        (select jsonb_build_object('unit', h.unit, 'unitPrice', h.unit_price, 'eachPrice', h.each_price, 'date', h.on_date)
         from price_history h where h.supplier_item_id = i.id order by h.on_date desc nulls last, h.created_at desc limit 1) as last
      from supplier_item i join supplier s on s.id = i.supplier_id
-     where i.product_id = $1 order by s.name collate "ko-x-icu", i.name, i.id`,
-    [productId],
+     where i.product_id = any($1) order by s.name collate "ko-x-icu", i.name, i.id`,
+    [productIds],
   );
-  return rows;
+  const byProduct = new Map<string, SupplierItemRow[]>();
+  for (const { productId, ...item } of rows) byProduct.set(productId, [...(byProduct.get(productId) ?? []), item]);
+  return byProduct;
 }
 
 async function history(db: Db | Tx, productId: string): Promise<HistoryRow[]> {

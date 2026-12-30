@@ -43,7 +43,7 @@ export async function testApp(extra?: (app: FastifyInstance) => void) {
   const clock = { at: new Date('2026-12-29T15:00:00Z').getTime(), add: (ms: number) => void (clock.at += ms) };
   const now = () => new Date(clock.at);
   const mailer = new MemoryMailer();
-  const app = buildApp({ db, mailer, now, publicUrl: 'https://hana.example' });
+  const app = buildApp({ db, mailer, now, timeZone: 'America/Denver', publicUrl: 'https://hana.example' });
   extra?.(app);
   await app.ready();
   await createStore(db, STORE);

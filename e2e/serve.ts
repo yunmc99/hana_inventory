@@ -36,7 +36,7 @@ async function open(alike: boolean) {
   await admin.query(`create database ${name} template ${template}`);
   const db = connect(urlOf(name));
   if (alike) await seedAlike(db);
-  const app = buildApp({ db, mailer: new MemoryMailer(), now: () => new Date(), publicUrl: 'https://hana.example', webDir });
+  const app = buildApp({ db, mailer: new MemoryMailer(), now: () => new Date(), timeZone: 'America/Denver', publicUrl: 'https://hana.example', webDir });
   const url = await app.listen({ port: 0, host: '127.0.0.1' });
   running.set(url, {
     app,

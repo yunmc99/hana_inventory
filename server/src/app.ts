@@ -4,6 +4,7 @@ import { ZodError } from 'zod';
 import { authRoutes } from './auth/routes';
 import { requireSession } from './auth/session';
 import { categoryRoutes } from './categories/routes';
+import { dashboardRoutes } from './dashboard/routes';
 import type { Db } from './db';
 import { AppError } from './errors';
 import { fileRoutes } from './files/routes';
@@ -18,6 +19,8 @@ export interface Deps {
   db: Db;
   mailer: Mailer;
   now: () => Date;
+  /** The shop's own, such as America/New_York. It decides which day it is. */
+  timeZone: string;
   /** Where phones reach this server, without a slash at the end. */
   publicUrl: string;
   /** The exported web app, when this server also serves it. */
@@ -26,7 +29,7 @@ export interface Deps {
 }
 
 declare module 'fastify' {
-  interface FastifyInstance extends Pick<Deps, 'db' | 'mailer' | 'now' | 'publicUrl'> {}
+  interface FastifyInstance extends Pick<Deps, 'db' | 'mailer' | 'now' | 'timeZone' | 'publicUrl'> {}
 }
 
 export function buildApp(deps: Deps): FastifyInstance {
@@ -34,6 +37,7 @@ export function buildApp(deps: Deps): FastifyInstance {
   app.decorate('db', deps.db);
   app.decorate('mailer', deps.mailer);
   app.decorate('now', deps.now);
+  app.decorate('timeZone', deps.timeZone);
   app.decorate('publicUrl', deps.publicUrl);
   requireSession(app);
   app.register(multipart, { attachFieldsToBody: 'keyValues', limits: { fileSize: MAX_FILE, files: 20 } });
@@ -62,6 +66,7 @@ export function buildApp(deps: Deps): FastifyInstance {
   setupRoutes(app);
   stockRoutes(app);
   fileRoutes(app);
+  dashboardRoutes(app);
   return app;
 }
 

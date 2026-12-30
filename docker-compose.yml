@@ -26,7 +26,7 @@ services:
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-}
-      TZ: ${TZ:-UTC}
+      TZ: ${TZ:?Set TZ in .env to the time zone of the shop}
     ports: ["8080:8080"]
 
   backup:

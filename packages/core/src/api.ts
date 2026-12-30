@@ -68,6 +68,8 @@ export interface SupplierItemRow {
   name: string;
   size: string;
   perBox: number | null;
+  /** The shop does not buy from this company any more. */
+  stopped: boolean;
   last: { unit: PriceUnit; unitPrice: Money; eachPrice: Money | null; date: string | null } | null;
 }
 

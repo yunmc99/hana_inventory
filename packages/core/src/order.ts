@@ -1,0 +1,78 @@
+import type { ProductRow, SupplierItemRow } from './api';
+import type { Money } from './money';
+
+export type OrderUnit = 'box' | 'each';
+
+/** What one company asks for one product. */
+export interface Offer {
+  item: SupplierItemRow;
+  /** The cheapest piece. Only when there is another price to compare with. */
+  best: boolean;
+}
+
+export interface Choice {
+  supplierItemId: string;
+  /** 0: not today. */
+  qty: number;
+  unit: OrderUnit;
+}
+
+/** A product that is running low and that nobody has ordered yet. */
+export interface LowRow extends ProductRow {
+  offers: Offer[];
+  /** What was picked, or else one box from the cheapest company. null: no company sells it. */
+  pick: Choice | null;
+  /** The company had none when it was ordered last. */
+  lastOut: boolean;
+}
+
+export interface ComingLine extends Pick<ProductRow, 'name' | 'size' | 'art' | 'photoId'> {
+  lineId: string;
+  productId: string;
+  qty: number;
+  /** Not here yet. */
+  left: number;
+  unit: OrderUnit;
+}
+
+export interface ComingOrder {
+  orderId: string;
+  supplierId: string;
+  supplier: string;
+  sentAt: string;
+  /** By the shop's calendar: 1 is yesterday, however late in the evening. */
+  days: number;
+  lines: ComingLine[];
+}
+
+export interface DashboardData {
+  low: LowRow[];
+  coming: ComingOrder[];
+}
+
+const comparable = (item: SupplierItemRow): Money | null => (item.last?.unit === 'lb' ? null : (item.last?.eachPrice ?? null));
+
+/** Cheapest piece first. What has no price for one piece (unknown, or sold by the pound) comes last, never missing. */
+export function rankOffers(items: SupplierItemRow[]): Offer[] {
+  const sorted = items
+    .filter((item) => !item.stopped)
+    .map((item) => ({ item, price: comparable(item) }))
+    .sort(
+      (a, b) =>
+        Number(a.price === null) - Number(b.price === null) ||
+        (a.price ?? 0) - (b.price ?? 0) ||
+        Number(!a.item.last) - Number(!b.item.last) ||
+        (b.item.last?.date ?? '').localeCompare(a.item.last?.date ?? ''),
+    );
+  const compared = sorted.filter((o) => o.price !== null).length > 1;
+  return sorted.map(({ item }, i) => ({ item, best: compared && i === 0 }));
+}
+
+/** What one box or one piece cost last time. null: unknown, or sold by weight. */
+export function unitCost(item: Pick<SupplierItemRow, 'last' | 'perBox'>, unit: OrderUnit): Money | null {
+  const { last, perBox } = item;
+  if (!last || last.unit === 'lb') return null;
+  if (last.unit === unit) return last.unitPrice;
+  if (unit === 'each') return last.eachPrice;
+  return perBox && last.unitPrice * perBox;
+}

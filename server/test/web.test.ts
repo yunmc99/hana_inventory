@@ -14,7 +14,7 @@ beforeAll(async () => {
   await mkdir(join(dir, '_expo'));
   await writeFile(join(dir, 'index.html'), '<title>하나마트 재고</title>');
   await writeFile(join(dir, '_expo/app-1a2b.js'), 'start()');
-  app = buildApp({ db: {} as Db, mailer: new NoMailer(), now: () => new Date(), publicUrl: 'https://hana.example', webDir: dir });
+  app = buildApp({ db: {} as Db, mailer: new NoMailer(), now: () => new Date(), timeZone: 'America/Denver', publicUrl: 'https://hana.example', webDir: dir });
   await app.ready();
 });
 afterAll(async () => {

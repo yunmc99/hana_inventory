@@ -9,11 +9,22 @@ const need = (name: string) => {
 export const config = () => ({
   databaseUrl: databaseUrl(),
   port: Number(process.env.PORT ?? 8080),
+  timeZone: timeZone(),
   publicUrl: need('PUBLIC_URL').replace(/\/$/, ''),
   smtpUrl: process.env.SMTP_URL,
   mailFrom: process.env.MAIL_FROM,
   webDir: process.env.WEB_DIR ? resolve(process.env.WEB_DIR) : undefined,
 });
+
+/** Which day it is in the shop. A misspelled name would quietly mean London time, so it stops the server. */
+function timeZone() {
+  const name = need('TZ');
+  try {
+    return new Intl.DateTimeFormat('en', { timeZone: name }).resolvedOptions().timeZone;
+  } catch {
+    throw new Error(`TZ=${name} is not a time zone. Use a name such as America/New_York.`);
+  }
+}
 
 /** The scripts that run on the server need only this. */
 export function databaseUrl() {

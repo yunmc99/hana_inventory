@@ -75,6 +75,7 @@ test('한 줄에서 상품, 거래처, 거래처 상품, 가격 기록이 하나
       name: '농심)새우깡 20/75g',
       size: '20/75G',
       perBox: 20,
+      stopped: false,
       last: { unit: 'box', unitPrice: 220000, eachPrice: 11000, date: '2026-10-17' },
     },
   ]);
