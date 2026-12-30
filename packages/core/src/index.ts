@@ -2,6 +2,7 @@ export * from './api';
 export * from './barcode';
 export * from './category';
 export * from './invoice';
+export * from './invoice-check';
 export * from './invoice-lines';
 export * from './invoice-read';
 export * from './money';
