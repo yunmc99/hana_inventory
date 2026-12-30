@@ -4,7 +4,7 @@ A Korean-language inventory and purchasing app for a single Korean grocery store
 
 The store's register runs on [Clover](https://www.clover.com/) POS. The first version works on its own and keeps its own stock counts. Connecting it to Clover is a later step.
 
-> **Status: stage 1 of 3 is built.** Login, inventory, scanning, product grouping, the first count, and settings work. Ordering and invoice receiving come next. The app has not been tried in the store yet.
+> **Status: all three stages of the first version are built.** Stock, ordering, and invoice receiving work. The app has not been tried in the store or on real phones yet, and it is not connected to Clover.
 
 ## Why
 
@@ -61,7 +61,7 @@ The first version is for one store. Until Clover is connected, a sale at the reg
 - [x] Write the implementation plans (in Korean)
 - [x] Stage 1, stock: login, inventory, scanning, product grouping, first count ([plan](docs/superpowers/plans/2026-12-29-1-stock.md))
 - [x] Stage 2, ordering: dashboard, price comparison, order emails ([plan](docs/superpowers/plans/2026-12-29-2-order.md))
-- [ ] Stage 3, receiving: invoice PDFs and photos, checklist, stock and price updates ([plan](docs/superpowers/plans/2026-12-29-3-receive.md))
+- [x] Stage 3, receiving: invoice PDFs and photos, checklist, stock and price updates ([plan](docs/superpowers/plans/2026-12-29-3-receive.md), [reading trial, in Korean](docs/read-test.md))
 - [ ] Try it in the store on real phones and adjust
 - [ ] Later: connect Clover so that sales lower the stock ([outline](docs/superpowers/plans/2026-12-29-4-clover-later.md))
 
