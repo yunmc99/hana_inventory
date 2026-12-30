@@ -10,7 +10,7 @@ create table cart_line (
 create table purchase_order (
   id uuid primary key default gen_random_uuid(),
   supplier_id uuid not null references supplier,
-  state text not null default 'sending' check (state in ('sending', 'sent', 'failed')),
+  state text not null default 'sending' check (state in ('sending', 'sent', 'failed', 'unsure')), -- unsure: the email may have gone out
   via text not null check (via in ('email', 'copy', 'phone')),
   mail_to text,
   subject text not null default '',

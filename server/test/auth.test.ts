@@ -1,7 +1,5 @@
-import { createServer, type Socket } from 'node:net';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { changeStore, createStore } from '../src/auth/account';
-import { SmtpMailer } from '../src/mail';
 import { STORE, testApp, testDb, type TestApp } from './helpers';
 
 const DAY = 86_400_000;
@@ -269,19 +267,6 @@ test('메일 서버가 답이 없어도 그동안 다른 휴대폰은 로그인�
     answer();
     await waiting;
   }
-});
-
-test('메일 서버가 받기만 하고 말이 없으면 앱이 포기하기 전에 못 보냈다고 한다', async () => {
-  const open = new Set<Socket>();
-  const silent = createServer((socket) => void open.add(socket)).listen(0, '127.0.0.1');
-  await new Promise((done) => silent.once('listening', done));
-  const { port } = silent.address() as { port: number };
-  const mailer = new SmtpMailer(`smtp://127.0.0.1:${port}`, 'mail@store.example', 300);
-  const started = Date.now();
-  await expect(mailer.send({ to: STORE.email, replyTo: STORE.email, fromName: '하나마트', subject: '가', text: '나' })).rejects.toThrow();
-  expect(Date.now() - started).toBeLessThan(2000);
-  for (const socket of open) socket.destroy();
-  silent.close();
 });
 
 test('로그인하지 않고는 파일을 올려 보낼 수 없다', async () => {

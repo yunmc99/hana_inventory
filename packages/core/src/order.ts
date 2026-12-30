@@ -77,6 +77,39 @@ export interface CartData {
   suppliers: CartSupplier[];
   /** Picked before the product or the company was stopped. */
   dropped: { name: string; why: string }[];
+  /** Today's orders, and every one that did not surely go out. */
+  orders: OrderNote[];
+}
+
+/** unsure: the email may have gone out. Only the mailbox can tell. */
+export type OrderState = 'sending' | 'sent' | 'failed' | 'unsure';
+export type OrderVia = 'email' | 'copy' | 'phone';
+
+export interface OrderNote {
+  orderId: string;
+  supplierId: string;
+  supplier: string;
+  state: OrderState;
+  via: OrderVia;
+  /** How many products. */
+  count: number;
+  /** Why it is not sent. */
+  message: string | null;
+}
+
+export interface OrderPreview {
+  supplier: string;
+  to: string | null;
+  subject: string;
+  text: string;
+  lines: Choice[];
+}
+
+export interface OrderResult {
+  orderId: string;
+  state: OrderState;
+  /** Why it is not sent. */
+  message?: string;
 }
 
 const comparable = (item: SupplierItemRow): Money | null => (item.last?.unit === 'lb' ? null : (item.last?.eachPrice ?? null));

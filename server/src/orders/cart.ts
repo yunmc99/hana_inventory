@@ -3,9 +3,10 @@ import { lowRows, TODAY } from '../dashboard/queries';
 import type { Db, Tx } from '../db';
 import { AppError } from '../errors';
 import { supplierItems } from '../products/queries';
+import { recentOrders } from './send';
 
 /** The shop has one draft, so its changes go one after another. Otherwise two phones could pick two companies for one product. */
-const lockCart = (tx: Tx) => tx.query(`select pg_advisory_xact_lock(hashtextextended('cart', 0))`);
+export const lockCart = (tx: Tx) => tx.query(`select pg_advisory_xact_lock(hashtextextended('cart', 0))`);
 
 export async function putLine(tx: Tx, productId: string, { supplierItemId, qty, unit }: Choice, now: Date) {
   await lockCart(tx);
@@ -42,7 +43,15 @@ export async function startCart(tx: Tx, now: Date, timeZone: string) {
 type Row = Omit<CartLine, 'art' | 'cost' | 'costDate'> &
   Pick<CartSupplier, 'supplierId' | 'supplier' | 'email' | 'minOrder' | 'shipFee'> & { art: string | null; sub: string; why: string | null };
 
-export async function cartData(db: Db | Tx): Promise<CartData> {
+/** Whatever is on its way is no longer about to be ordered, from no company. */
+export const dropOrdered = (tx: Tx, orderId: string) =>
+  tx.query(
+    `delete from cart_line where supplier_item_id in (
+       select other.id from order_line l join supplier_item i on i.id = l.supplier_item_id join supplier_item other on other.product_id = i.product_id where l.order_id = $1)`,
+    [orderId],
+  );
+
+export async function cartData(db: Db | Tx, now: Date, timeZone: string): Promise<CartData> {
   const { rows } = await db.query<Row>(
     `select l.supplier_item_id as "supplierItemId", l.qty, l.unit, p.id as "productId", p.name, p.size, c.art, p.sub, p.photo_id as "photoId", i.per_box as "perBox",
        s.id as "supplierId", s.name as supplier, s.email, s.min_order as "minOrder", s.ship_fee as "shipFee",
@@ -68,5 +77,5 @@ export async function cartData(db: Db | Tx): Promise<CartData> {
     else company.total += cost * line.qty;
     company.short = minOrder !== null && company.total < minOrder ? minOrder - company.total : null;
   }
-  return { suppliers: [...suppliers.values()], dropped };
+  return { suppliers: [...suppliers.values()], dropped, orders: await recentOrders(db, now, timeZone) };
 }
