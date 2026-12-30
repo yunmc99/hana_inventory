@@ -5,6 +5,7 @@ import { requireSession } from './auth/session';
 import type { Db } from './db';
 import { AppError } from './errors';
 import type { Mailer } from './mail';
+import { stockRoutes } from './stock/routes';
 
 export interface Deps {
   db: Db;
@@ -43,6 +44,7 @@ export function buildApp(deps: Deps): FastifyInstance {
     return { ok: true };
   });
   authRoutes(app);
+  stockRoutes(app);
   return app;
 }
 

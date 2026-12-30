@@ -107,16 +107,35 @@ create table price_history (
 );
 create index on price_history (supplier_item_id, on_date desc, created_at desc);
 
+-- One row for every change to product.stock. A null count means "nobody has counted it".
 create table stock_movement (
   id bigserial primary key,
   product_id uuid not null references product,
+  before int,
   delta int not null,
-  after int not null,
+  after int,
   reason text not null,
   ref uuid,
-  created_at timestamptz not null
+  created_at timestamptz not null,
+  check (delta = coalesce(after, 0) - coalesce(before, 0))
 );
 create index on stock_movement (product_id, id);
+create index on stock_movement (ref) where ref is not null;
+
+-- The database itself refuses a stock number that has no matching movement.
+create function check_stock() returns trigger language plpgsql as $$
+begin
+  if exists (
+    select 1 from product p
+    where p.id = new.id and p.stock is distinct from
+      (select m.after from stock_movement m where m.product_id = p.id order by m.id desc limit 1)
+  ) then
+    raise exception 'stock of product % does not match its last movement', new.id;
+  end if;
+  return null;
+end $$;
+create constraint trigger stock_has_movement after insert or update of stock on product
+  deferrable initially deferred for each row execute function check_stock();
 
 create table merge_log (
   id uuid primary key default gen_random_uuid(),
