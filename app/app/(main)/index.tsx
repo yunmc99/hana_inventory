@@ -109,6 +109,7 @@ export default function Dashboard() {
       <Footer>
         <Pill tone="light" icon="scan" height={54} size={18} style={{ flex: 1 }} onPress={() => router.navigate('/scan')}>스캔</Pill>
         {!coming && !!low && <Pill height={54} size={18} style={{ flex: 1.4 }} onPress={() => router.push('/order')}>한꺼번에 발주</Pill>}
+        {(coming || low === 0) && <Pill height={54} size={18} style={{ flex: 1.4 }} onPress={() => router.push('/receive')}>invoice 넣기</Pill>}
       </Footer>
       {arriving && <ReceiveSheet key={arriving.orderId} supplier={arriving.supplier} lines={arriving.lines} onClose={() => setReceiving(null)} />}
     </View>

@@ -1,4 +1,4 @@
-import { type CartData, type Category, countText, type DashboardData, type MergeGroup, type OrderPreview, type ProductDetail, type ProductRow, type ScanResult, type SetupCount, type StockResult, type StoreSettings, type SupplierDetail, type SupplierRow } from '@hana/core';
+import { type CartData, type Category, countText, type DashboardData, type InvoiceRow, type InvoiceView, type MergeGroup, type OrderPreview, type ProductDetail, type ProductRow, type ScanResult, type SetupCount, type StockResult, type StoreSettings, type SupplierDetail, type SupplierRow } from '@hana/core';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import type { CountChange } from '../stock/useCount';
 import { useToast } from '../ui/Toast';
@@ -46,6 +46,15 @@ export const usePreview = (supplierId: string) => useQuery({ queryKey: ['preview
 export const useSupplier = (id: string | undefined) => useQuery({ queryKey: ['supplier', id], queryFn: () => api.get<SupplierDetail>(`/api/suppliers/${id}`), enabled: id !== undefined });
 
 export const useSuppliers = () => useQuery({ queryKey: ['suppliers'], queryFn: () => api.get<SupplierRow[]>('/api/suppliers') });
+
+/** Reading goes on at the server, so while something is read we look often. */
+const READING = 1500;
+
+export const useInvoices = () =>
+  useQuery({ queryKey: ['invoices'], queryFn: () => api.get<InvoiceRow[]>('/api/invoices'), refetchInterval: (q) => (q.state.data?.some((v) => v.state === 'reading') ? READING : 15_000) });
+
+export const useInvoice = (id: string) =>
+  useQuery({ queryKey: ['invoice', id], queryFn: () => api.get<InvoiceView>(`/api/invoices/${id}`), refetchInterval: (q) => (q.state.data?.state === 'reading' ? READING : 15_000) });
 
 const scanned = (code: string) => ({ queryKey: ['scan', code], queryFn: () => api.get<ScanResult>(`/api/scan/${encodeURIComponent(code)}`) });
 

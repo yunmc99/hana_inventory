@@ -111,6 +111,14 @@ export async function scanPdf(made: Made = GANA): Promise<Buffer> {
 }
 
 /** The paper on a dark table, `tilt` degrees askew, taken with the phone turned by `turn`. */
+/** The same photo with only its left part, from a quarter down to a half, out of focus. */
+export async function smeared(photo: Buffer): Promise<Buffer> {
+  const { width: w, height: h } = await sharp(photo).metadata();
+  const box = { left: 0, top: Math.round(h / 4), width: Math.round(w / 2), height: Math.round(h / 4) };
+  const input = await sharp(photo).extract(box).blur(6).toBuffer();
+  return sharp(photo).composite([{ input, left: box.left, top: box.top }]).jpeg().toBuffer();
+}
+
 export async function invoicePhoto({ made = GANA, tilt = 0, turn = 0, blur = 0, light = 1 }: { made?: Made; tilt?: number; turn?: number; blur?: number; light?: number } = {}): Promise<Buffer> {
   const paper = await sharp(await invoicePicture(made)).rotate(tilt, { background: '#5b4636' }).toBuffer();
   const table = await sharp(paper).extend({ top: 120, bottom: 160, left: 90, right: 110, background: '#5b4636' }).toBuffer();

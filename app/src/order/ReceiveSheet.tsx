@@ -1,4 +1,5 @@
 import { type ComingLine, type LineStock, parseCount, qtyText } from '@hana/core';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useAct } from '../api/hooks';
@@ -27,6 +28,7 @@ const useReopen = (lines: WaitingLine[]) => {
 /** What came without an invoice, line by line. The rest goes on waiting. */
 export function ReceiveSheet({ supplier, lines, onClose }: { supplier: string; lines: WaitingLine[]; onClose: () => void }) {
   const toast = useToast();
+  const router = useRouter();
   const online = useOnline();
   // By the time someone takes it back, the line may be gone from the page.
   const [all] = useState(lines);
@@ -94,6 +96,7 @@ export function ReceiveSheet({ supplier, lines, onClose }: { supplier: string; l
       <View style={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 12 }}>
         <Title size={25}>{supplier}, 받은 개수</Title>
         <Txt size={18} tint={color.soft}>재고만 늘어요. 가격은 그대로예요.</Txt>
+        <TextButton onPress={() => (onClose(), router.push('/receive'))} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }}>invoice가 있어요</TextButton>
       </View>
       <OfflineBand />
       <Problem>{problem ?? save.error?.message}</Problem>

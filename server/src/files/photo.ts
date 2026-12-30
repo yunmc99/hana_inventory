@@ -51,20 +51,24 @@ const brightness = ({ data }: Grey) => {
 
 /**
  * Whether a photo is worth reading. Print that is sharp has far more detail on the big picture than on the small one;
- * print that is blurry looks the same on both. Paper without print says nothing.
+ * print that is blurry looks the same on both. A part without print says nothing, but a photo without any sharp print cannot be read.
+ * `area` is where the blurry print is; null when that is everywhere.
  */
 export async function checkPhoto(photo: Buffer): Promise<{ problem: PhotoProblem | null; area: Area | null }> {
   const [fine, coarse] = await Promise.all([grey(photo, 1300), grey(photo, 325)]);
   if (brightness(coarse) < DARK) return { problem: 'dark', area: null };
   const [columns, rows] = fine.width < fine.height ? [ACROSS, DOWN] : [DOWN, ACROSS];
   const blurry: Area[] = [];
+  let readable = false;
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < columns; column++) {
       const small = edges(coarse, [column, columns], [row, rows]);
       if (small.lively < PRINT) continue;
       if (edges(fine, [column, columns], [row, rows]).mean / small.mean < BLURRY) blurry.push({ x: column / columns, y: row / rows, w: 1 / columns, h: 1 / rows });
+      else readable = true;
     }
   }
+  if (!readable) return { problem: 'blurry', area: null };
   return blurry.length ? { problem: 'blurry', area: around(blurry) } : { problem: null, area: null };
 }
 

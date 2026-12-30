@@ -92,7 +92,7 @@ function ask(l: LoadedLine, kind: AskKind, like: LikeView[]): AskView {
 export async function invoiceList(db: Db, app: App): Promise<InvoiceRow[]> {
   type Row = Omit<InvoiceRow, 'createdAt' | 'doneAt'> & { createdAt: Date; doneAt: Date | null };
   const { rows } = await db.query<Row>(
-    `select v.id, v.state, s.name as supplier, v.number, v.on_date as date, v.total, v.created_at as "createdAt", v.done_at as "doneAt",
+    `select v.id, v.state, coalesce(s.name, v.supplier_name) as supplier, v.number, v.on_date as date, v.total, v.created_at as "createdAt", v.done_at as "doneAt",
        (select count(*)::int from invoice_page g where g.invoice_id = v.id) as pages,
        (select count(*)::int from invoice_line l where l.invoice_id = v.id and v.state = 'done' and l.state = 'later') as left
      from invoice v left join supplier s on s.id = v.supplier_id order by v.state = 'done', coalesce(v.done_at, v.created_at) desc, v.id limit 100`,

@@ -102,7 +102,7 @@ export type InvoiceState = 'reading' | 'failed' | 'checking' | 'done';
 export interface InvoiceRow {
   id: string;
   state: InvoiceState;
-  /** null: a company we do not know yet. */
+  /** As it is printed, when the company is not one we know. null: not read yet, or not found on the paper. */
   supplier: string | null;
   number: string | null;
   date: string | null;
