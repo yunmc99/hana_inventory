@@ -2,7 +2,7 @@ import { MAX_COUNT, type StockResult } from '@hana/core';
 import type { Tx } from '../db';
 import { AppError } from '../errors';
 
-export type StockReason = 'first_count' | 'adjust' | 'undo' | 'register' | 'merge' | 'receive' | 'receive_cancel';
+export type StockReason = 'first_count' | 'adjust' | 'undo' | 'register' | 'merge' | 'receive' | 'receive_cancel' | 'invoice' | 'invoice_cancel';
 
 export type StockChange = StockResult;
 

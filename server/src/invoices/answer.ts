@@ -6,6 +6,7 @@ import { AppError } from '../errors';
 import { createProduct } from '../products/create';
 import { lockProduct } from '../products/routes';
 import { refreshSearch } from '../products/search';
+import { finishLater, lockShop } from './finish';
 import { type InvoiceAnswers, type LineAnswers, type Loaded, type LoadedLine, loadInvoice, NO_INVOICE } from './load';
 import { matchLines } from './match';
 import { addLine, numberKey } from './reading';
@@ -79,25 +80,35 @@ const set = (tx: Tx, lineId: string, columns: Record<string, unknown>) => {
   return tx.query(`update invoice_line set ${all.map(([column], i) => `${column} = $${i + 2}`).join(', ')} where id = $1`, [lineId, ...all.map(([, value]) => value)]);
 };
 
+/** The invoice while it is checked, or a done one for a line that was put off. */
+async function openLine(tx: Tx, app: App, id: string, lineId: string): Promise<Loaded> {
+  if ((await lockInvoice(tx, id)) !== 'done') return openInvoice(tx, app, id);
+  await lockShop(tx, id);
+  const invoice = await loadInvoice(tx, app, id);
+  if (!invoice.lines.some((l) => l.id === lineId && l.waiting)) throw new AppError('done', NOT_CHECKING.done!, 409);
+  return invoice;
+}
+
 export async function answerLine(tx: Tx, app: App, id: string, lineId: string, input: z.output<typeof Answer>) {
-  const invoice = await openInvoice(tx, app, id);
+  const invoice = await openLine(tx, app, id, lineId);
   if (invoice.duplicate) throw new AppError('done', NOT_CHECKING.done!, 409);
   if (!invoice.supplierId) throw new AppError('no_supplier', '어느 거래처인지 먼저 골라 주세요.', 409);
-  if ('again' in input) {
+  if ('again' in input && invoice.state === 'checking') {
     // Also for a line that was put aside as no goods, which is no longer on the list.
     const { rowCount } = await tx.query(`update invoice_line set state = 'open', got = null, lb_count = null, answers = case when answers ? 'created' then '{"created": true}'::jsonb else '{}'::jsonb end where id = $1 and invoice_id = $2 and kind = 'item'`, [lineId, id]);
     if (!rowCount) throw noLine();
     return;
   }
   const line = invoice.lines.find((l) => l.id === lineId && l.kind === 'item');
-  if (!line) throw noLine();
+  if (!line || 'again' in input) throw noLine();
 
   await apply(tx, app, invoice.supplierId, line, input);
   const now = (await loadInvoice(tx, app, id)).lines.find((l) => l.id === lineId);
   // Whoever answered the last question about a line has looked at the paper and the goods.
-  if (now?.state === 'check' && line.asks.length) await set(tx, lineId, { got: came(now) });
+  if (now?.state === 'check' && (line.asks.length || line.later)) await set(tx, lineId, { got: came(now) });
   // What was agreed to about the total was about other numbers.
   if ('fix' in input || 'drop' in input) await tx.query(`update invoice set answers = answers - 'total' where id = $1`, [id]);
+  if (invoice.state === 'done') await finishLater(tx, app, id);
 }
 
 const noLine = () => new AppError('not_found', '없는 줄이에요.', 404);
@@ -169,12 +180,18 @@ async function bind(tx: Tx, supplierId: string, line: LoadedLine, productId: str
     );
     itemId = rows[0]!.id;
   }
-  await set(tx, line.id, { supplier_item_id: itemId, state: 'open' });
+  // Of a done invoice it stays put off until it is in the stock.
+  await set(tx, line.id, { supplier_item_id: itemId, ...(!line.waiting && { state: 'open' }) });
   for (const id of new Set([before, productId])) if (id) await refreshSearch(tx, id);
   await matchLines(tx, supplierId);
 }
 
 export async function answerProblem(tx: Tx, app: App, id: string, { kind, value }: z.output<typeof Problem>) {
+  if (kind === 'counted' && (await lockInvoice(tx, id)) === 'done') {
+    await lockShop(tx, id);
+    await tx.query(`update invoice set answers = jsonb_set(answers, '{counted}', $2) where id = $1`, [id, JSON.stringify(value)]);
+    return finishLater(tx, app, id);
+  }
   const { answers } = await openInvoice(tx, app, id);
   const fixed = (field: string) => tx.query('update invoice set fixed = array_append(array_remove(fixed, $2), $2) where id = $1', [id, field]);
   const answer = (more: InvoiceAnswers) => tx.query('update invoice set answers = $2 where id = $1', [id, JSON.stringify({ ...answers, ...more })]);

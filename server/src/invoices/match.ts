@@ -24,11 +24,11 @@ interface Line {
 
 const sameName = (x: { name: string; size: string | null }) => nameKey(`${x.name} ${x.size ?? ''}`);
 
-/** Finds what the company sells in the lines nobody has recognized yet, on every invoice of it that is being checked. */
+/** Finds what the company sells in the lines nobody has recognized yet, on every invoice of it that is being checked, and in those that were put off. */
 export async function matchLines(tx: Tx, supplierId: string) {
   const { rows: lines } = await tx.query<Line>(
     `select l.id, l.code, l.name, l.size, l.unit, l.unit_price as price, l.qty::float8 as qty, l.amount, l.unsure from invoice_line l join invoice v on v.id = l.invoice_id
-     where v.supplier_id = $1 and v.state = 'checking' and l.kind = 'item' and l.supplier_item_id is null`,
+     where v.supplier_id = $1 and (v.state = 'checking' or v.state = 'done' and l.state = 'later') and l.kind = 'item' and l.supplier_item_id is null`,
     [supplierId],
   );
   if (!lines.length) return;

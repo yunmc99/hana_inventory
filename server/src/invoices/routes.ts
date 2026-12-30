@@ -6,6 +6,8 @@ import { openPdf } from '../files/pdf';
 import { write } from '../once';
 import { idParam } from '../params';
 import { addMissedLine, Answer, answerLine, answerMissing, answerProblem, lockInvoice, Missing, NewLineInput, Problem } from './answer';
+import { cancelInvoice } from './cancel';
+import { finishInvoice } from './finish';
 import { NO_INVOICE } from './load';
 import { invoiceList, invoiceView } from './view';
 
@@ -130,6 +132,10 @@ export function invoiceRoutes(app: FastifyInstance) {
   write(app, 'POST', '/api/invoices/:id/problem', Problem, async (tx, input, req) => void (await answerProblem(tx, app, invoiceId(req), input)));
 
   write(app, 'POST', '/api/invoices/:id/missing', Missing, (tx, input, req) => answerMissing(tx, app, invoiceId(req), input));
+
+  write(app, 'POST', '/api/invoices/:id/finish', z.unknown(), (tx, _input, req) => finishInvoice(tx, app, invoiceId(req)));
+
+  write(app, 'POST', '/api/invoices/:id/cancel', z.unknown(), (tx, _input, req) => cancelInvoice(tx, app, invoiceId(req)));
 
   write(app, 'DELETE', '/api/invoices/:id', z.unknown(), async (tx, _input, req) => {
     const id = invoiceId(req);

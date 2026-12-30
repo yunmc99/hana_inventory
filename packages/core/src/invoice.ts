@@ -1,7 +1,7 @@
 import type { Alike } from './alike';
 import type { ProductRow } from './api';
 import type { AskKind, InvoiceProblem } from './invoice-check';
-import type { Money } from './money';
+import type { Money, PriceUnit } from './money';
 import type { OrderUnit } from './order';
 
 /** A place on a page, each number between 0 and 1. */
@@ -110,7 +110,7 @@ export interface InvoiceRow {
   pages: number;
   createdAt: string;
   doneAt: string | null;
-  /** Lines and questions that still wait for a person. */
+  /** Lines and questions that still wait for a person. When it is done: the lines that were put off. */
   left: number;
 }
 
@@ -171,6 +171,21 @@ export interface AskView {
   last: Money | null;
 }
 
+/** uncounted: nobody has counted the product yet. counted: it is in a later count already. received: it came in before its invoice. */
+export type NotAdded = 'uncounted' | 'counted' | 'received';
+
+/** What the invoice changed. */
+export interface DoneView {
+  stock: { productId: string; name: string; add: number; after: number }[];
+  /** Only prices that are the last ones now and were others before. `productId` null: something the shop uses itself. */
+  prices: { productId: string | null; name: string; unit: PriceUnit; before: Money; after: Money }[];
+  notAdded: { productId: string; name: string; count: number; why: NotAdded }[];
+  /** What the invoice says and did not come. */
+  short: { name: string; qty: number; unit: Unit }[];
+  /** Lines that still wait for somebody to say what they are. */
+  later: number;
+}
+
 export interface InvoiceView {
   id: string;
   state: InvoiceState;
@@ -197,6 +212,8 @@ export interface InvoiceView {
   leftToCheck: number;
   leftToAsk: number;
   canFinish: boolean;
+  /** null: not in the stock. */
+  done: DoneView | null;
 }
 
 /** What the last invoices know about a barcode that no product has. */

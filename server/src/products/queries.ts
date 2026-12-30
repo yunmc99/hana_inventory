@@ -51,11 +51,12 @@ export async function supplierItems(db: Db | Tx, productIds: string[]): Promise<
 
 /** What was bought and what was ordered, newest first. */
 async function history(db: Db | Tx, productId: string, timeZone: string): Promise<HistoryRow[]> {
-  type Row = Omit<HistoryRow, 'qtyText' | 'order'> & { lineId: string | null; state: LineState; qty: number; left: number; unit: OrderUnit; perBox: number | null; countedAt: Date | null };
+  type Row = Omit<HistoryRow, 'qtyText' | 'order'> & { lineId: string | null; state: LineState; qty: number | null; left: number; unit: OrderUnit | 'lb'; perBox: number | null; countedAt: Date | null };
   const { rows } = await db.query<Row>(
     `select date, supplier, "eachPrice", kind, "refId", "lineId", state, qty, "left", unit, "perBox", "countedAt" from (
        select h.on_date as date, s.name as supplier, h.each_price as "eachPrice", h.source as kind, h.source_id as "refId", h.created_at as at,
-         null::uuid as "lineId", null as state, null::int as qty, null::int as "left", null as unit, null::int as "perBox", null::timestamptz as "countedAt"
+         null::uuid as "lineId", null as state,
+         (select sum(l.got)::float8 from invoice_line l where l.invoice_id = h.source_id and l.supplier_item_id = i.id and l.unit = h.unit and not l.out and l.state = 'open') as qty, null::int as "left", h.unit as unit, null::int as "perBox", null::timestamptz as "countedAt"
        from price_history h join supplier_item i on i.id = h.supplier_item_id join supplier s on s.id = i.supplier_id
        where i.product_id = $1 and h.source in ('import', 'invoice')
        union all
@@ -67,7 +68,7 @@ async function history(db: Db | Tx, productId: string, timeZone: string): Promis
   );
   return rows.map(({ lineId, state, qty, left, unit, perBox, countedAt, ...row }) => ({
     ...row,
-    qtyText: lineId ? qtyText(qty, unit) : '',
-    order: lineId ? { lineId, state, left, unit, perBox, countedAt: countedAt?.toISOString() ?? null } : null,
+    qtyText: qty === null ? '' : qtyText(qty, unit),
+    order: lineId && unit !== 'lb' ? { lineId, state, left, unit, perBox, countedAt: countedAt?.toISOString() ?? null } : null,
   }));
 }

@@ -13,7 +13,7 @@ export interface OrderMailInput {
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-export const qtyText = (qty: number, unit: OrderUnit): string => `${countText(qty)}${unit === 'box' ? '박스' : '개'}`;
+export const qtyText = (qty: number, unit: OrderUnit | 'lb'): string => `${countText(qty)}${unit === 'box' ? '박스' : unit === 'lb' ? ' lb' : '개'}`;
 const qtyEnglish = (qty: number, unit: OrderUnit) => `${countText(qty)} ${unit === 'box' ? (qty === 1 ? 'box' : 'boxes') : qty === 1 ? 'pc' : 'pcs'}`;
 
 /** How the email of a company begins and ends unless someone changes it. The shop's own words are Korean. */

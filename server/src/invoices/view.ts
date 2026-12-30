@@ -5,10 +5,10 @@ import { listRows } from '../products/queries';
 import { likely } from './likely';
 import { type Loaded, type LoadedLine, loadInvoice } from './load';
 
-type App = Pick<FastifyInstance, 'timeZone'>;
+type App = Pick<FastifyInstance, 'now' | 'timeZone'>;
 
 const waiting = (v: Loaded) => ({
-  leftToCheck: v.state === 'checking' ? v.lines.filter((l) => l.kind === 'item' && l.state === 'check').length : 0,
+  leftToCheck: v.lines.filter((l) => l.kind === 'item' && l.state === 'check' && (v.state === 'checking' || l.waiting)).length,
   leftToAsk: v.problems.length + v.missing.length + v.lines.reduce((n, l) => n + l.asks.length, 0),
 });
 
@@ -50,6 +50,7 @@ export async function invoiceView(db: Db, app: App, id: string): Promise<Invoice
     asks,
     ...waiting(v),
     canFinish: settled(v),
+    done: v.applied && { ...v.applied.view, later: v.lines.filter((l) => l.waiting).length },
   };
 }
 
@@ -89,16 +90,20 @@ function ask(l: LoadedLine, kind: AskKind, like: LikeView[]): AskView {
 
 /** What is not finished comes first, the newest on top. */
 export async function invoiceList(db: Db, app: App): Promise<InvoiceRow[]> {
-  type Row = Omit<InvoiceRow, 'left' | 'createdAt' | 'doneAt'> & { createdAt: Date; doneAt: Date | null };
+  type Row = Omit<InvoiceRow, 'createdAt' | 'doneAt'> & { createdAt: Date; doneAt: Date | null };
   const { rows } = await db.query<Row>(
     `select v.id, v.state, s.name as supplier, v.number, v.on_date as date, v.total, v.created_at as "createdAt", v.done_at as "doneAt",
-       (select count(*)::int from invoice_page g where g.invoice_id = v.id) as pages
+       (select count(*)::int from invoice_page g where g.invoice_id = v.id) as pages,
+       (select count(*)::int from invoice_line l where l.invoice_id = v.id and v.state = 'done' and l.state = 'later') as left
      from invoice v left join supplier s on s.id = v.supplier_id order by v.state = 'done', coalesce(v.done_at, v.created_at) desc, v.id limit 100`,
   );
   const out: InvoiceRow[] = [];
   for (const { createdAt, doneAt, ...row } of rows) {
-    const { leftToCheck, leftToAsk } = row.state === 'checking' ? waiting(await loadInvoice(db, app, row.id)) : { leftToCheck: 0, leftToAsk: 0 };
-    out.push({ ...row, createdAt: createdAt.toISOString(), doneAt: doneAt?.toISOString() ?? null, left: leftToCheck + leftToAsk });
+    if (row.state === 'checking') {
+      const { leftToCheck, leftToAsk } = waiting(await loadInvoice(db, app, row.id));
+      row.left = leftToCheck + leftToAsk;
+    }
+    out.push({ ...row, createdAt: createdAt.toISOString(), doneAt: doneAt?.toISOString() ?? null });
   }
   return out;
 }

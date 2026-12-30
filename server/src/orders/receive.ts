@@ -106,13 +106,15 @@ const stockOf = async (tx: Tx, productId: string) => (await tx.query<{ stock: nu
 /**
  * Marks what a delivery brought as received, the oldest open order first. It does not touch the stock.
  * Goods that a `pre_receipt` already covers have settled their line, so leave them out.
+ * `sentBy`: orders that went out after that day are about other goods.
  */
-export async function settleOrders(tx: Tx, x: { supplierId: string; productId: string; boxes: number; each: number }): Promise<{ lineId: string; received: number }[]> {
+export async function settleOrders(tx: Tx, x: { supplierId: string; productId: string; boxes: number; each: number; sentBy?: { day: string; timeZone: string } }): Promise<{ lineId: string; received: number }[]> {
   const { rows } = await tx.query<{ id: string; left: number; unit: OrderUnit; per_box: number | null }>(
     `select l.id, l.qty - l.received as "left", l.unit, coalesce(i.per_box, l.per_box, p.per_box) as per_box
      from order_line l join purchase_order o on o.id = l.order_id join supplier_item i on i.id = l.supplier_item_id join product p on p.id = i.product_id
-     where o.supplier_id = $1 and i.product_id = $2 and o.state = 'sent' and l.state = 'open' order by o.sent_at, o.id, l.sort for update of l`,
-    [x.supplierId, x.productId],
+     where o.supplier_id = $1 and i.product_id = $2 and o.state = 'sent' and l.state = 'open' and ($3::date is null or (o.sent_at at time zone $4)::date <= $3)
+     order by o.sent_at, o.id, l.sort for update of l`,
+    [x.supplierId, x.productId, x.sentBy?.day ?? null, x.sentBy?.timeZone ?? 'UTC'],
   );
   let { boxes, each } = x;
   const settled: { lineId: string; received: number }[] = [];

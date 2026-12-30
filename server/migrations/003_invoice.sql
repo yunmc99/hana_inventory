@@ -16,6 +16,7 @@ create table invoice (
   fixed text[] not null default '{}', -- which of supplier, number, date and total a person decided. Reading a page again leaves them alone
   answers jsonb not null default '{}', -- pages, total: true. counted: whether the stock had these goods already. missing: order line -> whether it still comes
   error text,
+  applied jsonb, -- what the finish changed, so that it can be taken back
   created_at timestamptz not null,
   done_at timestamptz,
   check ((state = 'done') = (done_at is not null)),
@@ -63,7 +64,7 @@ create table invoice_line (
   answers jsonb not null default '{}', -- what a person said to math, free, negative and price_jump
   got numeric(10, 3), -- what really came, in `unit`. null: nobody has compared it yet
   lb_count int, -- pieces of goods that are sold by weight
-  state text not null default 'open' check (state in ('open', 'later', 'drop')) -- drop: no goods at all
+  state text not null default 'open' check (state in ('open', 'later', 'drop')) -- later: not in the stock although the invoice is done. drop: no goods at all
 );
 create index on invoice_line (invoice_id);
 create index on invoice_line (supplier_item_id);
