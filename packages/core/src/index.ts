@@ -4,5 +4,6 @@ export * from './category';
 export * from './money';
 export * from './order';
 export * from './order-mail';
+export * from './supplier';
 export * from './text';
 export * from './units';

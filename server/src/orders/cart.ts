@@ -61,7 +61,7 @@ export const dropOrdered = (tx: Tx, orderId: string) =>
 
 export async function cartData(db: Db | Tx, now: Date, timeZone: string): Promise<CartData> {
   const { rows } = await db.query<Row>(
-    `select l.supplier_item_id as "supplierItemId", l.qty, l.unit, p.id as "productId", p.name, p.size, c.art, p.sub, p.photo_id as "photoId", i.per_box as "perBox",
+    `select l.supplier_item_id as "supplierItemId", l.qty, l.unit, p.id as "productId", p.name, p.size, c.art, p.sub, p.photo_id as "photoId", coalesce(i.per_box, p.per_box) as "perBox",
        s.id as "supplierId", s.name as supplier, s.email, s.min_order as "minOrder", s.ship_fee as "shipFee",
        case when p.status <> 'active' then '판매 중지' when s.status = 'stopped' then '거래 중지' end as why
      from cart_line l join supplier_item i on i.id = l.supplier_item_id join supplier s on s.id = i.supplier_id
@@ -78,7 +78,7 @@ export async function cartData(db: Db | Tx, now: Date, timeZone: string): Promis
     }
     if (!suppliers.has(supplierId)) suppliers.set(supplierId, { supplierId, supplier, email, minOrder, shipFee, lines: [], total: 0, unknownPrices: 0, short: null });
     const item = items.get(line.supplierItemId)!;
-    const cost = unitCost(item, line.unit);
+    const cost = unitCost({ ...item, perBox: line.perBox }, line.unit);
     const company = suppliers.get(supplierId)!;
     company.lines.push({ ...line, art: artOf(art, sub), cost, costDate: item.last?.date ?? null });
     if (cost === null) company.unknownPrices++;

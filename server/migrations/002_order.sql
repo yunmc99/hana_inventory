@@ -1,3 +1,5 @@
+alter table supplier add column memo text not null default '';
+
 -- What the shop is about to order. The product is always the one the supplier item belongs to.
 create table cart_line (
   supplier_item_id uuid primary key references supplier_item,

@@ -10,6 +10,7 @@ import { AppError } from './errors';
 import { fileRoutes } from './files/routes';
 import type { Mailer } from './mail';
 import { orderRoutes } from './orders/routes';
+import { supplierRoutes } from './suppliers/routes';
 import { moveRoutes } from './products/move';
 import { productRoutes } from './products/routes';
 import { setupRoutes } from './setup/routes';
@@ -69,6 +70,7 @@ export function buildApp(deps: Deps): FastifyInstance {
   fileRoutes(app);
   dashboardRoutes(app);
   orderRoutes(app);
+  supplierRoutes(app);
   return app;
 }
 
