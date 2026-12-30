@@ -32,7 +32,7 @@ async function supplierItems(db: Db | Tx, productId: string): Promise<SupplierIt
   const { rows } = await db.query<SupplierItemRow>(
     `select i.id, i.supplier_id as "supplierId", s.name as supplier, i.code, i.name, i.size, i.per_box as "perBox",
        (select jsonb_build_object('unit', h.unit, 'unitPrice', h.unit_price, 'eachPrice', h.each_price, 'date', h.on_date)
-        from price_history h where h.supplier_item_id = i.id order by h.on_date desc, h.created_at desc limit 1) as last
+        from price_history h where h.supplier_item_id = i.id order by h.on_date desc nulls last, h.created_at desc limit 1) as last
      from supplier_item i join supplier s on s.id = i.supplier_id
      where i.product_id = $1 order by s.name collate "ko-x-icu", i.name, i.id`,
     [productId],
@@ -45,7 +45,7 @@ async function history(db: Db | Tx, productId: string): Promise<HistoryRow[]> {
     `select h.on_date as date, s.name as supplier, '' as "qtyText", h.each_price as "eachPrice", h.source as kind, false as open, h.source_id as "refId"
      from price_history h join supplier_item i on i.id = h.supplier_item_id join supplier s on s.id = i.supplier_id
      where i.product_id = $1 and h.source in ('import', 'invoice')
-     order by h.on_date desc, h.created_at desc`,
+     order by h.on_date desc nulls last, h.created_at desc`,
     [productId],
   );
   return rows;

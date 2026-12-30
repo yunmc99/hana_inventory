@@ -5,9 +5,14 @@ const need = (name: string) => {
 };
 
 export const config = () => ({
-  databaseUrl: need('DATABASE_URL'),
+  databaseUrl: databaseUrl(),
   port: Number(process.env.PORT ?? 8080),
   publicUrl: need('PUBLIC_URL').replace(/\/$/, ''),
   smtpUrl: process.env.SMTP_URL,
   mailFrom: process.env.MAIL_FROM,
 });
+
+/** The scripts that run on the server need only this. */
+export function databaseUrl() {
+  return need('DATABASE_URL');
+}

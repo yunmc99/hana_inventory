@@ -104,12 +104,12 @@ create table price_history (
   unit text not null check (unit in ('box', 'each', 'lb')),
   unit_price bigint not null,
   each_price bigint,
-  on_date date not null,
+  on_date date, -- null: the price is known, the day is not
   source text not null check (source in ('import', 'manual', 'invoice')),
   source_id uuid,
   created_at timestamptz not null default now()
 );
-create index on price_history (supplier_item_id, on_date desc, created_at desc);
+create index on price_history (supplier_item_id, on_date desc nulls last, created_at desc);
 
 -- One row for every change to product.stock. A null count means "nobody has counted it".
 create table stock_movement (
@@ -151,6 +151,7 @@ create table merge_log (
 
 create table group_suggestion (
   id uuid primary key default gen_random_uuid(),
+  key text unique, -- where it came from, so that importing again does not ask again
   product_ids uuid[] not null,
   state text not null default 'open' check (state in ('open', 'merged', 'separate')),
   sort int not null

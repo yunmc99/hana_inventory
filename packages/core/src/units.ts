@@ -12,14 +12,39 @@ function parts(size: string): string[] {
 
 const wholeNumber = (part: string | undefined) => (part && /^\d+$/.test(part) ? Number(part) : null);
 
-/** How many pieces one case holds, read from a supplier's size text such as "24/125g". */
-export function parsePerBox(size: string): number | null {
+/** The number of pieces in a case, and what is left of the text about one piece. */
+function split(size: string): { perBox: number | null; piece: string[] } {
   const all = parts(size);
-  if (all.length < 2 || !/\d/.test(all[1]!)) return null; // "75g", "1/LB"
+  if (all.length < 2 || !/\d/.test(all[1]!)) return { perBox: null, piece: all }; // "75g", "1/LB"
   const first = wholeNumber(all[0]);
-  if (first === null) return wholeNumber(all.at(-1)); // "12.5oz/12"
-  if (first === 1 && all.length >= 3) return wholeNumber(all[1]) ?? first; // "1/6/75G"
-  return first || null;
+  if (first === null) {
+    const last = wholeNumber(all.at(-1)); // "12.5oz/12"
+    return { perBox: last, piece: last === null ? all : all.slice(0, -1) };
+  }
+  const second = first === 1 && all.length >= 3 ? wholeNumber(all[1]) : null; // "1/6/75G"
+  return second === null ? { perBox: first || null, piece: all.slice(1) } : { perBox: second, piece: all.slice(2) };
+}
+
+/** How many pieces one case holds, read from a supplier's size text such as "24/125g". */
+export const parsePerBox = (size: string): number | null => split(size).perBox;
+
+const NICE: Record<string, string> = { gr: 'g', grs: 'g', lbs: 'lb', l: 'L', z: 'oz', '#': 'lb', fz: 'fl oz', floz: 'fl oz' };
+
+/** The size as it goes with a product name: "8/4/4.37oZ" is a case of eight, so one piece is "4.37oz x 4". */
+export function pieceSize(size: string): string {
+  const { perBox, piece } = split(size);
+  if (!perBox && piece.length !== 1) return size.trim();
+  const nice = piece.map((part) => {
+    if (/^\d+$/.test(part)) return `${part}개입`;
+    const m = /^\(?(\d+(?:\.\d+)?)\s*([a-z#]+(?:\s*oz)?)(?:\s*\*\s*(\d+)\)|\.|(?<!\(.*)\(.*)?$/i.exec(part);
+    if (!m) return part;
+    const unit = m[2]!.toLowerCase().replace(/\s/g, '');
+    if (/^(?:pc|pcs|p|ct|ea)$/.test(unit)) return `${Number(m[1])}개입`;
+    const one = `${Number(m[1])}${NICE[unit] ?? unit}`;
+    return m[3] ? `${one} x ${m[3]}` : one;
+  });
+  const last = nice.pop() ?? '';
+  return [last, ...nice.map((n) => n.replace(/개입$/, ''))].join(' x ');
 }
 
 interface Amount {

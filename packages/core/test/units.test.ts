@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { boxText, countText, parseCount, parsePerBox, sameSize, sizeKey } from '../src';
+import { boxText, countText, parseCount, parsePerBox, pieceSize, sameSize, sizeKey } from '../src';
 
 test('규격에서 1박스 개수를 찾는다', () => {
   expect(['6/75G', '1/6/75G', '12.5oz/12', '4/4/120G', '8X400 G', '10/7.8 OZ', '75g'].map(parsePerBox)).toEqual([6, 6, 12, 4, 8, 10, null]);
@@ -40,4 +40,33 @@ test('개수를 쉼표와 박스로 보여준다', () => {
   expect(boxText(5, null)).toBe('5개');
   expect(boxText(5, 1)).toBe('5개');
   expect(boxText(0, 20)).toBe('0개');
+});
+
+test('상품에 붙는 규격은 한 개의 크기만 남긴다', () => {
+  const cases: [string, string][] = [
+    ['20/72G', '72g'],
+    ['8/4/4.37oZ', '4.37oz x 4'],
+    ['4X5X4.23 OZ', '4.23oz x 5'],
+    ['10/(140G*3)', '140g x 3'],
+    ['1/10/100G', '100g'],
+    ['1/6/75G', '75g'],
+    ['15/300g(10.58oz)', '300g'],
+    ['14/3.6oz (2 IN CS)', '3.6oz'],
+    ['12.7oz/12', '12.7oz'],
+    ['15.00 #', '15lb'],
+    ['6/67.60 FZ', '67.6fl oz'],
+    ['12/500 ML', '500ml'],
+    ['6/2 L', '2L'],
+    ['12/300GR', '300g'],
+    ['20/12 PC', '12개입'],
+    ['4/4/', '4개입'],
+    ['1/LB', '1/LB'],
+    ['75g', '75g'],
+    ['10/1.5KG(3.3#', '1.5kg'],
+    ['6/75GRS', '75g'],
+    ['4/6/235ML.', '235ml x 6'],
+    ['8/40LBS', '40lb'],
+    ['', ''],
+  ];
+  for (const [from, to] of cases) expect(pieceSize(from), from).toBe(to);
 });

@@ -4,6 +4,16 @@ export const codeKey = (code: string): string => code.replace(/\s/g, '').toUpper
 /** Two names with the same key are the same name: spaces, punctuation and case do not count. */
 export const nameKey = (s: string): string => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
+/** A supplier's name for a product without its size and item number, for example "농심)신라면 4/4/120g". */
+export function tidyName(name: string): string {
+  const tidy = name
+    .replace(/\s*#\d{4,}\s*$/, '')
+    .replace(/(?<=[^\d\s])\s*(?<![\d./])\d+\/\d[\da-z.,/()#*\s]*$/i, '')
+    .replace(/^([^()\s]{2,8})\)\s*/, '$1 ')
+    .trim();
+  return tidy || name.trim();
+}
+
 const MAKERS =
   '농심|오뚜기|삼양|팔도|풀무원|청정원|대상|동원|해태|롯데|오리온|크라운|샘표|빙그레|매일|남양|종가집?|비비고|CJ|씨제이|하림|사조|해찬들|백설|동서|웅진|광동|한성';
 const MAKER = new RegExp(`\\((?:${MAKERS})\\)`, 'gi');

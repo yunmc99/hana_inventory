@@ -3,11 +3,11 @@
 import { createInterface } from 'node:readline/promises';
 import { createStore } from '../src/auth/account';
 import { hashPassword, MIN_PASSWORD } from '../src/auth/password';
-import { config } from '../src/config';
+import { databaseUrl } from '../src/config';
 import { connect } from '../src/db';
 import { migrate } from '../src/migrate';
 
-const db = connect(config().databaseUrl);
+const db = connect(databaseUrl());
 await migrate(db);
 const io = createInterface({ input: process.stdin, output: process.stdout });
 const ask = async (name: string, question: string) => process.env[name] ?? (await io.question(`${question}: `)).trim();

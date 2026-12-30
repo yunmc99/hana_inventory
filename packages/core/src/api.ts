@@ -68,11 +68,12 @@ export interface SupplierItemRow {
   name: string;
   size: string;
   perBox: number | null;
-  last: { unit: PriceUnit; unitPrice: Money; eachPrice: Money | null; date: string } | null;
+  last: { unit: PriceUnit; unitPrice: Money; eachPrice: Money | null; date: string | null } | null;
 }
 
 export interface HistoryRow {
-  date: string;
+  /** null: nobody knows the day. */
+  date: string | null;
   supplier: string;
   qtyText: string;
   eachPrice: Money | null;
