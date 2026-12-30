@@ -118,3 +118,12 @@ export async function invoicePhoto({ made = GANA, tilt = 0, turn = 0, blur = 0, 
   if (blur) photo = sharp(await photo.toBuffer()).blur(blur);
   return photo.linear(0.72 * light, 8 * light).jpeg({ quality: 90 }).toBuffer();
 }
+
+/** Everything on the made-up invoice that must come out letter by letter. */
+const MUST = [...GANA.lines.flatMap(([code, , , , , price, amount]) => [code!, price!, amount!]), GANA.number, '523.75'];
+
+/** What of it was not read. */
+export function missing(words: { t: string }[]): string[] {
+  const all = words.map((w) => w.t).join(' ');
+  return MUST.filter((m) => !all.includes(m));
+}
