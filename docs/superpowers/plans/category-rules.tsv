@@ -1,0 +1,52 @@
+category	sub	pattern
+생활용품		포장용기|TO GO BOX|젓가락(?!.*과자)|CHOPSTICK|냄비|수세미|장갑|GLOVE|봉투|비닐|호일|부탄|BUTANE|세제|DETERG|치약|비누|SOAP\b|샴푸|행주|이쑤시개|TOOTHPICK|빨대|종이컵|접시|그릇|주걱|도마|뚝배기|김발|BAMBOO MAT|돗자리|물티슈|휴지|키친타올|마스크팩|수저|스푼\b|칼\b|가위|불판|석쇠|랩\b|지퍼백|위생
+아이스크림		아이스크림|ICE ?CREAM|ICE ?BAR|ICE SLUSH|ICE CONE|아이스바|빙과|싸만코|SAMANCO|메로나|MELONA|비비빅|BIBIBIG|탱크보이|수박바|죠스바|스크류바|월드콘|부라보콘|구구콘|구구크|붕어싸|돼지바|누가바|쌍쌍바|바밤바|찰떡아이스|설레임|빵빠레|투게더|보석바|폴라포|더위사냥|옥동자|와일드바디|엔초|캔디바|스크류|팥빙수|빙수|슬러시|SHERBET|셔벗|모찌 ?아이스|MOCHI ICE|요맘때|OK-SUSU|메가톤|국화빵|티코|하드\b|호두마루|ICE POP|POPSICLE|뽕따|거북알|생귤탱귤|아맛나|서주
+과자	사탕과 젤리	캔디(?! ?소다)|사탕|CANDY|젤리|JELLY|\bGUM\b|껌|하이츄|HI ?CHEW|롤리팝|마이쮸|MYCHEW|구미\b|GUMM|호올스|HALLS|새콤달콤|양갱|YOKAN|엿\b|마시멜로|애니타임|카라멜|캬라멜
+과자	초콜릿	초콜[릿렛]|쵸코렛|초코렛|CHOCOLATE|빼빼로|PEPERO|포키|POCKY|프레츠|PRETZ|킷캣|KIT ?KAT|크런키|몽쉘|MONCHEL|오예스|초코파이|CHOCO ?PIE|칸쵸|KANCHO|헬로판다|카프리코|CAPLICO|알포트|ALFORT|빈츠|BINCH|브라우니|BROWNIE|화이트 ?하임|쿠쿠다스
+과자	쿠키와 빵	도라야키|DORAYAKI|스위스 ?롤|SWISS ROLL|샌드(?!위치)|롯샌|쿠키|COOKIE|비스킷|비스켓|BISCUIT|홈런볼|HOME ?RUN|마카롱|MACARON|후레시 ?베리|FRESH ?BERRY|카스타드|CUSTARD|카스테라|CASTELLA|케이크|케익|치즈케|\bCAKE\b(?<!RICE CAKE)(?<!FISH CAKE)|크래커|CRACKER|약과|YAKGWA|빅파이|후렌치파이|엄마손|그랑쉘|플랑|FLAN|델로스|버터링|버터코코넛|산도\b|고소미|웨하스|WAFER|와플|WAFFLE|마가렛|칙촉|참붕어빵|보름달|생크림디저트|건빵|만주\b|만쥬|찰떡쿠키|단팥빵|크림빵|말차빵|미니빵|PPANG|BREAD(?! CRUMB)|호두과자|도넛|타르트
+과자	스낵	스낵(?!면)|스넥|SNACK(?! RAM)|새우깡|고구마깡|감자깡|양파깡|옥수수깡|깡\b|칩\b|칩 |CHIPS?\b|꼬북칩|오!|양파링|맛동산|인디[안언]밥|치토스|CHITOS|CHEETOS|뿌셔|자가리코|자가비|JAGA|팝콘|POPCORN|예감|YEGAM|강정(?!용)|뻥튀기|누룽지팝|팝\b|벌집 핏자|센베|ARARE|아라레|쌀과자|커피땅콩|오징어땅콩|땅콩|PEANUT|아몬드(?!.*두유)|꿀꽈배기|바나나킥|죠리퐁|씨리얼|CEREAL
+김치와 반찬	절임과 반찬	단무지|쌈무
+소스와 양념	기름과 조미료	고[춧추]가루|고춧가루|설탕|식용유|(양파|마늘|생강|후추)가루|후추|육수|물엿|액젓
+음료	탄산과 주스	데미소다|DEMI|라무네|RAMUNE|쌕쌕|SAC SAC|활명수|WHAL MYUNG|누룽지차|해수|홍삼
+음료	커피와 차	레쓰비|LET.S BE|자스민차
+라면과 국수	봉지라면	사리곰탕|비빔면|안성탕면|짬뽕(?!.*(컵|큰컵|BOWL))
+음료	우유와 두유	두유|콩국물
+채소와 과일		콩나물|숙주나물|배추|당근|생복숭아
+고기와 생선	생선과 해물	깐새우|해물모듬|우렁이|소금구이|동그랑땡
+소스와 양념	소스	^(?!.*(떡볶이의|국물)).*(떡볶이 양념|찌개양념|사케|삼발)
+냉동식품	전과 튀김	감자전|감자채전|파전|부추전|땡초전|빈대떡|돈가스|타코야키|부침명장
+쌀과 가루	쌀과 잡곡	경기미|콩가루|모치코|모치고메|무세미
+김과 건어물	김	스시김|전장김|직화구이김|야끼노리
+라면과 국수	컵라면	신 컵|SHIN\(6
+즉석식품	떡볶이	라뽀끼
+생활용품		가스 스토브|대나무 찡기|안전 연료
+라면과 국수	컵라면	(컵|사발|큰컵|CUP|BOWL|왕뚜껑).*(라면|면|우동|짬뽕|RAM|NOOD|너구리|짜파)|(라면|면|우동|짬뽕|짜파게티|너구리|RAMYUN|RAMEN|NOODLE).*(컵|사발|큰컵|\bCUP|BOWL)|왕뚜껑|육개장.*사발|도시락 ?(라면|면)|큰사발
+즉석식품	밥과 죽	햇반|COOKED RICE|즉석밥|오뚜기밥|컵밥|CUPBAN|CUP ?BAHN|곤약.*밥|RICE BOWL|죽\b|죽\(|PORRIDGE|누룽지|전복죽|호박죽|단팥죽|비빔밥|BIBIMBAP|주먹밥|삼각김밥|냉동김밥|\bKIMBAP|김밥 
+두부와 떡	떡	떡국|떡볶이 ?떡|가래떡|송편|인절미|절편|시루떡|찹쌀떡|DAIFUKU|다이후쿠|모찌|MOCHI|경단|꿀떡|찰떡|백설기|약식|RICE ?CAKE|떡\(|떡 |떡국떡|떡살|조랭이
+냉동식품	만두	만두|DUMPLING|GYOZA|교자|\bMANDU|딤섬|SHUMAI|샤오마이|WONTON
+즉석식품	떡볶이	떡볶이|TOPOKKI|TTEOKBOKKI|라볶이
+소스와 양념	소스	소스|SAUCE|드레싱|DRESSING|마요|MAYO|케찹|케첩|KETCHUP|돈까스 ?소스|불고기 ?양념|갈비 ?양념|MARINADE|양념장|폰즈|PONZU|쯔유|TSUYU|우스터|라유|머스타드|MUSTARD|겨자|와사비|WASABI|타르타르|스리라차|청정원.*양념|초장|초고추장|맛있는 초|츠유|MENTSUYU|비빔장|육수|간장게장소스|탕수
+소스와 양념	장	고추장|된장|쌈장|춘장|간장|(?<!데)미소(?!국)|SOY ?SAUCE|BEAN PASTE|SOYBEAN PASTE|GOCHUJANG|PEPPER PASTE|청국장|MISO(?!.*SOUP)|HOT PEPPER P
+즉석식품	국과 찌개	미소국|MISO SOUP|찌개|국밥|곰탕|설렁탕|육개장|삼계탕|갈비탕|미역국|사골|해장국|된장국|북어국|탕\b|\bSOUP|\bSTEW|JJIGAE|우거지|추어탕|감자탕|부대찌개|무침국|전골
+즉석식품	카레	카레|CURRY|3분|짜장(?!면|라면|범벅).*소스|하이라이스|HAYASHI|레토르트|짜장\b
+라면과 국수	봉지라면	라면|RAMYUN|RAMEN|RAMYON|짜파|CHAPAG|너구리|짬뽕|CHAMP|불닭|볶음면|비빔면|안성탕|스낵면|진짜장|짜장|JJAJANG|무파마|사리면|쫄면|JJOL
+라면과 국수	국수와 당면	국수|소면|중면|메밀|SOBA|소바|우동|UDON|당면|냉면|NAENG|NOODLE|칼국수|SOMEN|VERMICELL|잡채|JAPCHAE|파스타|스파게티|SPAGH|PASTA|수제비|면발|면\b|라멘|SOMYUN|쌀국수|실곤약|SHIRATAKI|곤약면
+김과 건어물	김	(^|[\s\[\(\)])김(\s|\(|\)|\/|$|\])|김밥용|김밥 ?김|도시락 ?김|도시락김|파래김|돌김|재래김|김가루|김자반|자반|LAVER|SEAWEED (LAVER|SHEET)|\bNORI|노리|GIM\b|조미김|구운김|김스낵|김부각
+김과 건어물	미역과 멸치	미역|다시마|멸치|ANCHOV|KELP|톳|TANGLE|건새우|DRIED SHRIMP|황태|북어|먹태|노가리|쥐포|쥐치|오징어채|진미채|진미|건오징어|DRIED (SQUID|POLL|FISH|SEAW|FILE)|마른|가쓰오|KATSUO|BONITO|파래|매생이|한치채|명태채|문어발|아귀포|대구포|명엽채|건어|FURIKAKE|후리카케|WAKAME|HIJIKI|KOMBU
+김치와 반찬	김치	김치|KIMCHI|KIMCHEE|깍두기|총각|열무|갓김|석박지|동치미|겉절이
+김치와 반찬	젓갈	젓|명란|창란|POLL?OCK ROE|SALTED SHRIMP|낙지젓|액젓
+김치와 반찬	절임과 반찬	단무지|RADISH|쌈무|장아찌|PICKL|무침|SEASONED (PEP|BLACK|GAR|PLAT|PER|BUR|LEAV|SES|RAD|VEG|LOT|ZHA)|콩장|콩자반|콩조림|깻잎|PERILLA LEA|마늘쫑|우엉|연근|오이지|절임|생강초|GINGER (SUSHI|PICK)|GARI|반찬|조림|볶음김|짜사이|ZHACAI|락교|우메보시|UMEBOSHI|피클|나물 ?무|고춧잎
+두부와 떡	두부와 어묵	두부|TOFU|유부|FRIED BEAN CURD|어묵|오뎅|ODEN|FISH ?CAKE|맛살|CRAB (STICK|MEAT|FLAV)|IMITATION|낫토|NATTO|묵\b|도토리묵|청포묵|곤약|KONJAC|KONNYAKU|치쿠와|가마보코|KAMABOKO|크래미|게맛살|비지|순대|SOONDAE|SUNDAE
+음료	커피와 차	커피|COFFEE|라떼|LATTE|맥심|MAXIM|카누|KANU|녹차|GREEN TEA|보리차|홍차|\bTEA\b|TEA/|티백|T\.BAG|유자차|생강차|대추차|율무|둥굴레|옥수수 ?수염|옥수수차|우롱|OOLONG|쟈스민|재스민|헛개|마테|현미차|쌍화|꿀차|CITRON|유자|오미자|모과|한차|차 \(|차\(|호지차|HOJICHA|말차(?=.*(가루|파우더))|핫초코|코코아|COCOA
+음료	우유와 두유	두유|SOY ?MILK|SOYBE?A[NM]|베지밀|야쿠르트|요구르트|요거트|YOGURT|YAKULT|우유|\bMILK\b(?!.*(CAND|CHOC|COOK|BISC|TEA|CARAM|SNACK|CREAM))|바나나맛|바나나 ?우유|아침햇살|식혜|SIKHYE|수정과|막걸리|쿨피스|COOLPIS|바이오
+음료	탄산과 주스	음료|드링크|DRINK|BEVERAGE|\bSODA|사이다|콜라|COLA|밀키스|MILKIS|암바사|주스|쥬스|JUICE|에이드|\bADE\b|라무네|RAMUNE|칼피스|CALPI|웰치|박카스|BACCHUS|비타500|포카리|POCARI|이온|게토|생수|WATER|탄산|SPARKL|봉봉|갈아만든|알로에|ALOE|매실|홍삼|식초음료|미초|MICHO|비타민|캔디 ?소다|MATCH\b|토레타|맥콜|하늘보리|배도라지|숙취|컨디션|레몬
+과자	초콜릿	초콜[릿렛]|쵸코렛|초코렛|CHOCOLATE|초코(?!.*(빵|아이스))|쵸코|CHOCO|빼빼로|PEPERO|포키|POCKY|킷캣|KIT ?KAT|가나|크런키|CRUNKY|ABC|브라우니|BROWNIE|몽쉘|오예스|초코파이|카카오|CACAO|키세스
+과자	사탕과 젤리	캔디|사탕|CANDY|젤리|JELLY|\bGUM\b|껌|자일리톨|하이츄|HI ?CHEW|카라멜|캬라멜|CARAMEL|롤리팝|LOLL|마이쮸|MYCHEW|누룽지맛|구미|GUMM|멘토스|츄잉|호올스|츄파|새콤달콤|푸치|양갱|YOKAN|엿\b|마시멜로|MARSHM|사쿠마|쮸|PUDDING|푸딩
+과자	스낵	스낵|SNACK|과자|칩\b|CHIPS?\b|깡|쿠키|COOKIE|비스킷|비스켓|BISCUIT|크래커|CRACKER|샌드|파이|\bPIE\b|와플|WAFFLE|웨하스|WAFER|약과|YAKGWA|한과|강정|뻥튀기|팝콘|POPCORN|크래미콘|꼬북|홈런볼|HOME ?RUN|오징어땅콩|양파링|고래밥|새우|예감|YEGAM|포카칩|카스타드|CUSTARD|카스테라|CASTELLA|케이크|케익|\bCAKE|롤케|SWISS ROLL|빵|BREAD|BUN\b|호떡|HOTTEOK|칙촉|마가렛|후렌치파이|엄마손|오사쯔|칼로리|센베|SENBEI|아라레|ARARE|ARARARE|RICE CRACK|쌀과자|스윙칩|콘칩|꿀꽈배기|바나나킥|인디언밥|죠리퐁|조리퐁|콘샌드|제크|에이스|아이비|참크|다이제|DIGEST|플랑|오트|칸쵸|KANCHO|씨리얼|CEREAL|첵스|그래놀라|GRANOLA|땅콩|PEANUT|아몬드|ALMOND|견과|NUTS|호두과자|건빵|도넛|DONUT|타르트|TART|프레첼|스틱|STICK|콘스|자가비|JAGA|감자|POTATO CR|쟈가|도라야키|DORAYAKI|만쥬|MANJU|붕어빵|TAIYAKI|김부각
+쌀과 가루	쌀과 잡곡	쌀|RICE\b|현미|찹쌀|잡곡|보리|BARLEY|흑미|서리태|팥|RED BEAN|콩\b|\bBEANS?\b|기장|수수|조\b|귀리|OAT|퀴노아|렌틸|녹두|MUNG(?! SPR)|깨\b|검은깨|메주
+쌀과 가루	가루	가루|파우더|POWDER|FLOUR|\bMIX\b|믹스|밀가루|전분|STARCH|PANKO|빵가루|튀김|TEMPURA|미숫|호떡믹스|이스트
+소스와 양념	기름과 조미료	기름|\bOIL|참기름|들기름|식초|VINEGAR|미림|MIRIN|맛술|COOKING WINE|다시다|DASHIDA|미원|MSG|소금|SALT\b|설탕|SUGAR|물엿|SYRUP|시럽|올리고당|OLIGO|꿀\b|HONEY|후추|PEPPER POW|다시|DASHI|혼다시|HONDASHI|맛나|고춧|RED PEPPER|양념|SEASONING|조미|엑기스|잼|\bJAM\b|요리당|통깨|SESAME|카놀라|식용유|매실청|연두|참치액|쇠고기|양파분|시즈닝|마늘가루
+고기와 생선	생선과 해물	고등어|MACKEREL|삼치|갈치|조기|굴비|CROAKER|명태|동태|POLL?A?OCK|대구|\bCOD\b|오징어|SQUID|낙지|주꾸미|쭈꾸미|OCTOPUS|문어|새우|SHRIMP|조개|CLAM|굴\b|OYSTER|홍합|MUSSEL|게\b|\bCRAB|꽃게|장어|EEL|우나기|연어|SALMON|참치|TUNA|꽁치|SAURY|정어리|가자미|FLOUNDER|임연수|생선|\bFISH\b|전복|ABALONE|해물|SEAFOOD|날치알|\bROE\b|TOBIKO|MASAGO|골뱅이|소라|WHELK|미꾸라지|아구|MONKFISH|홍어|가오리|SKATE|병어|POMFRET|민어|코다리|아가미|해삼|멍게|가리비|SCALLOP|열빙어|방어|HAMACHI|YELLOWTAIL|도루묵|황석어|박대|양미리|쏘가리
+고기와 생선	고기와 햄	소시지|SAUSAGE|햄|\bHAM\b|스팸|SPAM|베이컨|BACON|돈까스|CUTLET|TONKATSU|치킨|CHICKEN|닭|오리|DUCK|족발|편육|갈비|\bRIB|불고기|BULGOGI|BEEF|PORK|삼겹|차돌|곱창|대창|막창|완자|미트볼|MEAT|너겟|후랑크|수육|제육|소불|육포|JERKY|떡갈비|동그랑|핫바|메추리|QUAIL|계란|EGG
+채소와 과일		배\b|배\(|PEAR|사과|APPLE|귤|단감|\bPERSIM|곶감|감\b|포도|GRAPE|딸기|멜론|MELON|망고|MANGO|나물|SPROUT|버섯|MUSHROOM|고사리|BRACKEN|FERN|시래기|시금치|고구마|SWEET POTATO|옥수수|CORN\b|마늘|GARLIC|대추|JUJUBE|밤\b|CHESTNUT|무청|고추\b|PEPPER\b|파\b|호박|PUMPKIN|도라지|토란|TARO|생강|GINGER|채소|VEGET|부추|쑥|은행|잣|호두|WALNUT|더덕|토란대|우거지|과일|FRUIT|배추|CABBAGE|열매|콩나물|에다마메|EDAMAME|풋콩|죽순|BAMBOO SH|연근|LOTUS
+냉동식품	전과 튀김	핫도그|HOT ?DOG|CORN ?DOG|전\b|부침개|PANCAKE|김말이|튀김|고로케|CROQUETTE|TAKOYAKI|타코야끼|피자|PIZZA|치즈|CHEESE|볶음밥|FRIED RICE|OKONOMI|롤\b|\bROLL

@@ -1,20 +1,22 @@
 # Hana Inventory
 
-A Korean-language inventory and purchasing app for a single Korean grocery store that runs on [Clover](https://www.clover.com/) POS. It is an Android and iPhone app, made to be used on the shop floor.
+A Korean-language inventory and purchasing app for a single Korean grocery store. It is an Android and iPhone app, made to be used on the shop floor.
 
-> **Status: design phase.** There is no application code yet. This document describes what the app is for and what the first version will do.
+The store's register runs on [Clover](https://www.clover.com/) POS. The first version works on its own and keeps its own stock counts. Connecting it to Clover is a later step.
+
+> **Status: design approved, implementation plan written.** There is no application code yet. This document describes what the app is for and what the first version will do.
 
 ## Why
 
 The store buys from several suppliers, and the same product often comes from more than one of them. Each supplier uses its own item code, its own product name, and sometimes a different barcode. Prices differ between suppliers and change from one invoice to the next.
 
-Clover tracks what is sold, but it does not know that two barcodes are the same product, which supplier was cheaper last time, or whether a low item has already been reordered. Today the owners keep track of that by hand. This app does it for them, in Korean.
+The register tracks what is sold, but it does not know that two barcodes are the same product, which supplier was cheaper last time, or whether a low item has already been reordered. Today the owners keep track of that by hand. This app does it for them, in Korean.
 
 ## What the first version does
 
 | # | Feature | Description |
 |---|---------|-------------|
-| 1 | **Clover sync** | Stock comes from Clover. When an item is sold at the register, the app shows the new quantity without anyone typing it in. |
+| 1 | **Stock management** | The app holds one stock count per product. The owner counts each product once at the start, then corrects a count by typing it or adding and removing pieces or boxes. Every change is recorded with its reason. |
 | 2 | **Low-stock dashboard** | Products with 5 or fewer left appear on the dashboard, marked as ordered or not ordered. Ordered products stay on the dashboard until the owner confirms they arrived and stock is updated. |
 | 3 | **Product grouping** | The same product under different names, codes, and barcodes is managed as one product with one stock count. |
 | 4 | **Supplier price comparison** | When reordering, the app shows the last price paid to each supplier so the owner can choose where to buy. |
@@ -29,8 +31,7 @@ After login the app opens on the dashboard. A drawer menu on the right leads to 
 
 ```mermaid
 flowchart LR
-    A[Sale at the register] --> B[Stock goes down]
-    B --> C{5 or fewer left?}
+    A[Owner updates the count] --> C{5 or fewer left?}
     C -- yes --> D[Low-stock alert]
     D --> E[Compare each supplier's last price]
     E --> F[Order emailed to the supplier]
@@ -44,20 +45,25 @@ flowchart LR
 - **Product:** what the owner thinks of as one item. It has one name and one stock count.
 - **Barcode:** a product can have many. Any of them leads to the same product.
 - **Supplier item:** how one supplier sells that product, with its own code, name, pack size, and price history.
+- **Stock movement:** one line for every change to a stock count, with the reason. Sales from Clover will arrive as one more reason.
 
 One product can have many barcodes and many supplier items. Grouping, supplier prices, and scanning all build on this structure.
 
 ## Scope
 
-The first version is for one store on one Clover account. Support for several stores, accounting, and customer-facing features are out of scope.
+The first version is for one store. Until Clover is connected, a sale at the register does not lower the count in the app, and a new product has to be added to the register separately. Support for several stores, accounting, and customer-facing features are out of scope.
 
 ## Roadmap
 
 - [x] Collect requirements from the store
 - [x] Agree on the workflow and data design ([design doc, in Korean](docs/superpowers/specs/2026-12-29-mart-inventory-app-design.md))
-- [ ] Choose the screen designs, one screen at a time
-- [ ] Build the beta
-- [ ] Test with the store's Clover account and real phones
+- [x] Choose the screen designs, one screen at a time
+- [x] Write the implementation plans (in Korean)
+- [ ] Stage 1, stock: login, inventory, scanning, product grouping, first count ([plan](docs/superpowers/plans/2026-12-29-1-stock.md))
+- [ ] Stage 2, ordering: dashboard, price comparison, order emails ([plan](docs/superpowers/plans/2026-12-29-2-order.md))
+- [ ] Stage 3, receiving: invoice PDFs and photos, checklist, stock and price updates ([plan](docs/superpowers/plans/2026-12-29-3-receive.md))
+- [ ] Try it in the store on real phones and adjust
+- [ ] Later: connect Clover so that sales lower the stock ([outline](docs/superpowers/plans/2026-12-29-4-clover-later.md))
 
 ## Data and privacy
 
