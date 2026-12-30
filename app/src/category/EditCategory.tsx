@@ -26,7 +26,7 @@ export function EditCategory({ category: c, again, onLeave }: Props) {
   const toast = useToast();
   const online = useOnline();
   const undo = useUndo();
-  const { form, change: put, saved } = useForm<Form>(`category/${c.id}`, formOf(c), '고친 내용 버림', again);
+  const { before, form, change: put, saved } = useForm<Form>(`category/${c.id}`, formOf(c), '고친 내용 버림', again);
   const [problem, setProblem] = useState<string | null>(null);
   const [open, setOpen] = useState<'art' | 'place' | null>(null);
   const [fresh, setFresh] = useState<string>();
@@ -54,9 +54,11 @@ export function EditCategory({ category: c, again, onLeave }: Props) {
     erase.reset();
   };
   const press = () => {
-    const typed = read(form);
-    if ('problem' in typed) setProblem(typed.problem);
-    else save.mutate(typed.patch);
+    const typed = read(before, form);
+    if ('problem' in typed) return setProblem(typed.problem);
+    if (Object.keys(typed.patch).length) return save.mutate(typed.patch);
+    saved();
+    onLeave();
   };
   const add = () => {
     const subs = addSub(form.subs);

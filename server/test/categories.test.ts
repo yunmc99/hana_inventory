@@ -90,7 +90,7 @@ test('종류마다 파는 상품이 몇 가지인지 나온다', async () => {
 test('종류 이름을 바꾸면 상품이 따라가고, 빼면 종류 없이 남고, 새 종류는 끝에 붙는다. 되돌리면 모두 돌아온다', async () => {
   const before = await byName('고기와 생선');
   for (const [name, sub] of [['고등어', '생선과 해물'], ['스팸', '고기와 햄'], ['무엇', '']] as const) await add({ name, categoryId: before.id, sub });
-  const res = await t.patch(`/api/categories/${before.id}`, { name: '고기, 생선', art: 'can', subs: [{ was: '생선과 해물', name: ' 생선 ' }, { name: '조개' }] });
+  const res = await t.patch(`/api/categories/${before.id}`, { name: '고기, 생선', art: 'can', seen: before.subs, subs: [{ was: '생선과 해물', name: ' 생선 ' }, { name: '조개' }] });
   expect(res.statusCode).toBe(200);
   expect(await byName('고기, 생선')).toMatchObject({ id: before.id, art: 'can', subs: ['생선', '조개'], counts: { 생선: 1 }, total: 3 });
   expect(await within(before.id)).toEqual([['고등어', '생선'], ['무엇', ''], ['스팸', '']]);
@@ -101,20 +101,20 @@ test('종류 이름을 바꾸면 상품이 따라가고, 빼면 종류 없이 �
 });
 
 test('두 종류의 이름을 서로 바꿔도 상품이 섞이지 않고, 순서를 바꿔도 된다', async () => {
-  const { id } = await byName('두부와 떡');
+  const { id, subs: seen } = await byName('두부와 떡');
   await add({ name: '두부', categoryId: id, sub: '두부와 어묵' });
   await add({ name: '떡국떡', categoryId: id, sub: '떡' });
-  const res = await t.patch(`/api/categories/${id}`, { subs: [{ was: '떡', name: '두부와 어묵' }, { was: '두부와 어묵', name: '떡' }] });
+  const res = await t.patch(`/api/categories/${id}`, { seen, subs: [{ was: '떡', name: '두부와 어묵' }, { was: '두부와 어묵', name: '떡' }] });
   expect(await within(id)).toEqual([['두부', '떡'], ['떡국떡', '두부와 어묵']]);
   await undo(res.json().undo);
   expect(await within(id)).toEqual([['두부', '두부와 어묵'], ['떡국떡', '떡']]);
   expect((await byName('두부와 떡')).subs).toEqual(['두부와 어묵', '떡']);
 });
 
-test('같은 종류 두 개와 빈 종류는 막고, 그 사이에 없어진 종류는 다시 보라고 한다', async () => {
+test('같은 종류 두 개와 빈 종류, 본 적 없는 종류는 막는다', async () => {
   const { id, subs } = await byName('쌀과 가루');
   const save = async (list: object[]) => {
-    const res = await t.patch(`/api/categories/${id}`, { subs: list });
+    const res = await t.patch(`/api/categories/${id}`, { seen: subs, subs: list });
     return [res.statusCode, res.json().message];
   };
   expect(await save([{ was: '가루', name: '가루' }, { name: '가 루' }])).toEqual([400, '같은 종류가 두 개 있어요']);
@@ -122,7 +122,30 @@ test('같은 종류 두 개와 빈 종류는 막고, 그 사이에 없어진 종
   expect(await save([{ name: '!!' }])).toEqual([400, '종류 이름을 넣어 주세요']);
   expect(await save([{ was: '없는 것', name: '새것' }])).toEqual([409, '그 사이에 바뀌었어요. 다시 열어 주세요.']);
   expect(await save([{ was: '가루', name: '밀가루' }, { was: '가루', name: '쌀가루' }])).toEqual([409, '그 사이에 바뀌었어요. 다시 열어 주세요.']);
+  expect((await t.patch(`/api/categories/${id}`, { subs: [] })).statusCode).toBe(400);
   expect((await byName('쌀과 가루')).subs).toEqual(subs);
+});
+
+test('다른 휴대폰이 그 사이에 넣은 종류를 모르고 지우지 않는다', async () => {
+  const { id, subs: seen } = await byName('즉석식품');
+  const kept = seen.map((name: string) => ({ was: name, name }));
+  expect((await t.patch(`/api/categories/${id}`, { seen, subs: [...kept, { name: '도시락' }] })).statusCode).toBe(200);
+  await add({ name: '김밥', categoryId: id, sub: '도시락' });
+
+  const late = await t.patch(`/api/categories/${id}`, { seen, subs: [...kept, { name: '샐러드' }] });
+  expect([late.statusCode, late.json().message]).toEqual([409, '그 사이에 바뀌었어요. 다시 열어 주세요.']);
+  expect((await t.patch(`/api/categories/${id}`, { art: 'rice' })).statusCode).toBe(200);
+  expect(await byName('즉석식품')).toMatchObject({ art: 'rice', subs: [...seen, '도시락'], counts: { 도시락: 1 } });
+});
+
+test('종류 이름을 되돌릴 때 그 사이에 들어온 상품은 종류 없이 남아서, 나중에 고칠 수 있다', async () => {
+  const { id, subs: seen } = await byName('냉동식품');
+  await add({ name: '왕만두', categoryId: id, sub: '만두' });
+  const res = await t.patch(`/api/categories/${id}`, { seen, subs: seen.map((was: string) => ({ was, name: was === '만두' ? '교자' : was })) });
+  const late = (await add({ name: '물만두', categoryId: id, sub: '교자' })).json().id;
+  expect((await undo(res.json().undo)).statusCode).toBe(200);
+  expect(await within(id)).toEqual([['물만두', ''], ['왕만두', '만두']]);
+  expect((await t.patch(`/api/products/${late}`, { price: 59_900 })).statusCode).toBe(200);
 });
 
 test('상품이 있는 카테고리는 옮길 곳을 주면 지워지고, 되돌리면 같은 자리에 상품까지 돌아온다', async () => {
@@ -150,7 +173,7 @@ test('상품이 있는 카테고리는 옮길 곳을 주면 지워지고, 되돌
 
 test('비어 있던 카테고리를 지웠다가 되돌리면 중지한 상품도 제자리로 간다', async () => {
   const { id } = (await t.post('/api/categories', { name: '차와 꿀', art: 'pill' })).json();
-  await t.patch(`/api/categories/${id}`, { subs: [{ name: '꿀' }] });
+  await t.patch(`/api/categories/${id}`, { seen: [], subs: [{ name: '꿀' }] });
   const stopped = (await add({ name: '벌꿀', categoryId: id, sub: '꿀' })).json().id;
   await t.post(`/api/products/${stopped}/stop`);
   const { undo: back } = (await t.del(`/api/categories/${id}`)).json();

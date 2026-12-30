@@ -47,9 +47,9 @@ export function PickBar({ products, here, onDone }: Props) {
   const off = !products.length || !online || move.isPending;
   return (
     <Footer>
-      <Pill style={{ flex: 1 }} busy={move.isPending} disabled={off} onPress={() => setAsking('place')}>옮기기</Pill>
-      <Pill tone="light" style={{ flex: 1 }} disabled={off} onPress={() => setAsking('stop')}>판매 중지</Pill>
-      <Pill tone="warn" style={{ flex: 1 }} disabled={off} onPress={() => setAsking('erase')}>완전 삭제</Pill>
+      <Pill style={styles.pill} busy={move.isPending} disabled={off} onPress={() => setAsking('place')}>옮기기</Pill>
+      <Pill tone="light" style={styles.pill} disabled={off} onPress={() => setAsking('stop')}>판매 중지</Pill>
+      <Pill tone="warn" style={styles.pill} disabled={off} onPress={() => setAsking('erase')}>완전 삭제</Pill>
       {asking === 'place' && <PlaceSheet title={`${n}가지를 어디로 옮길까요?`} here={here} onChoose={(to, name) => move.mutate({ to, name })} onClose={close} />}
       {asking === 'stop' && (
         <Ask title={`${n}가지 판매를 중지할까요?`} yes="판매 중지" busy={stop.isPending} disabled={!online} onYes={() => stop.mutate(undefined)} onClose={close}>
@@ -75,5 +75,7 @@ export function PickBar({ products, here, onDone }: Props) {
 }
 
 const styles = StyleSheet.create({
+  // Three words side by side on the smallest phone.
+  pill: { flex: 1, paddingHorizontal: 6 },
   shelf: { height: 92, marginHorizontal: -20, marginTop: 4, marginBottom: 14, overflow: 'hidden', backgroundColor: color.air, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', gap: 12 },
 });

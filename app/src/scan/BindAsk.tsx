@@ -1,10 +1,12 @@
 import { type ProductRow, ro } from '@hana/core';
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { useAct } from '../api/hooks';
 import { api, useOnline } from '../api/session';
-import { openFresh, type Way } from '../product/open';
+import { isElsewhere, openFresh, type Way } from '../product/open';
 import { Ask } from '../ui/Ask';
 import { useToast } from '../ui/Toast';
+import { Known } from './Known';
 
 /** A barcode nobody knew yet, or something that is moved off the product it was on. */
 export type What = { code: string; moving?: boolean } | { item: string };
@@ -16,7 +18,12 @@ export function BindAsk({ product, what, way, onClose }: Props) {
   const router = useRouter();
   const toast = useToast();
   const online = useOnline();
+  const [joined, setJoined] = useState(false);
   const fresh = 'code' in what && !what.moving;
+  const leave = () => {
+    onClose();
+    openFresh(router, product.id, way);
+  };
   const bind = useAct(
     () => {
       if ('item' in what) return api.write('POST', `/api/supplier-items/${what.item}/move`, { productId: product.id });
@@ -25,12 +32,13 @@ export function BindAsk({ product, what, way, onClose }: Props) {
     },
     {
       done: () => {
-        onClose();
         toast.show(fresh ? `${product.name}에 묶음` : `${ro(product.name)} 옮김`);
-        openFresh(router, product.id, way);
+        if (fresh && isElsewhere(way, product)) setJoined(true);
+        else leave();
       },
     },
   );
+  if (joined && 'into' in way) return <Known product={product} way={way} onClose={leave} />;
   const text = fresh
     ? `앞으로 이 바코드를 찍어도 ${ro(product.name)} 나오고, 재고도 하나로 합쳐요.`
     : 'item' in what

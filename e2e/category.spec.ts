@@ -1,3 +1,4 @@
+import type { Category } from '@hana/core';
 import type { Page } from '@playwright/test';
 import { call, expect, expectReadable, openMenu, test } from './fixtures';
 
@@ -108,13 +109,30 @@ test('고치다 나가면 버렸다고 알리고, 되돌리면 적던 것이 남
   await expect(box(shop, '이름')).toHaveValue('주전부리');
 });
 
-test('다른 휴대폰이 먼저 고쳤으면 저장하지 않고 알려준다', async ({ shop }) => {
+/** Another phone adds a finer kind to the drinks. */
+async function addElsewhere(page: Page, name: string) {
+  const { id, subs } = (await call<Category[]>(page, 'GET', '/api/categories')).find((c) => c.name === '음료')!;
+  await call(page, 'PATCH', `/api/categories/${id}`, { seen: subs, subs: [...subs.map((was) => ({ was, name: was })), { name }] });
+}
+
+test('다른 휴대폰이 먼저 종류를 고쳤으면, 여기서 고친 종류는 저장하지 않고 알려준다', async ({ shop }) => {
   await edit(shop, /^음료 1가지$/);
-  const [drinks] = (await call<{ id: string; name: string; subs: string[] }[]>(shop, 'GET', '/api/categories')).filter((c) => c.name === '음료');
-  await call(shop, 'PATCH', `/api/categories/${drinks!.id}`, { subs: drinks!.subs.slice(1).map((name) => ({ name, was: name })) });
-  await box(shop, '이름').fill('마실 것');
+  await addElsewhere(shop, '술');
+  await box(shop, '커피와 차 이름').fill('커피');
   await button(shop, '저장').click();
   await expectReadable(shop.getByText('그 사이에 바뀌었어요. 다시 열어 주세요.'));
+});
+
+test('이름만 고치면 다른 휴대폰이 넣은 종류는 그대로 있고, 아무것도 안 고치면 그냥 나간다', async ({ shop }) => {
+  await edit(shop, /^음료 1가지$/);
+  await addElsewhere(shop, '술');
+  await box(shop, '이름').fill('마실 것');
+  await button(shop, '저장').click();
+  await expect(shop.getByRole('status')).toContainText('저장함');
+  await button(shop, /^마실 것 1가지$/).click();
+  await expect(box(shop, '술 이름')).toBeVisible();
+  await button(shop, '저장').click();
+  await expect(heading(shop, '카테고리 정리')).toBeVisible();
 });
 
 test('카테고리 정리에서 새 카테고리를 만들고, 설정에서도 같은 화면으로 온다', async ({ shop }) => {

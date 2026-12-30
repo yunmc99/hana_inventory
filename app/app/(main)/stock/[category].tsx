@@ -41,6 +41,8 @@ export default function CategoryStock() {
   const picks = usePicks();
   useBackKey(picks.on ? picks.stop : undefined);
   const shown = (searching ? found.query.data : products.data) ?? [];
+  // Choosing all of what the last tab or the last words showed would choose the wrong goods.
+  const old = searching ? found.old : products.isPlaceholderData;
   const all = shown.length > 0 && shown.every((p) => picks.has(p.id));
   const title = searching ? found.title : category ? `${category.name} ${countText(category.total)}가지` : '재고';
   // Goods without a category are on this page too, but nothing is added to them.
@@ -58,11 +60,12 @@ export default function CategoryStock() {
           ? {
               title: picks.products.length ? `${countText(picks.products.length)}가지 고름` : '상품을 누르세요',
               back: { label: '그만 고르기', icon: 'close', go: picks.stop },
-              right: shown.length > 0 && <TextButton weight={700} onPress={() => (all ? picks.drop(shown) : picks.add(shown))}>{all ? '전부 빼기' : '전부 고르기'}</TextButton>,
+              right: shown.length > 0 && <TextButton weight={700} disabled={old} onPress={() => (all ? picks.drop(shown) : picks.add(shown))}>{all ? '전부 빼기' : '전부 고르기'}</TextButton>,
             }
           : { title, back })}
       >
         <SearchBar value={text} onChange={setText} right={!picks.on && <ScanButton />} />
+        {searching && picks.on && !!found.note && <Txt tint={color.soft} style={{ paddingTop: 10, paddingHorizontal: 20 }}>{found.note}</Txt>}
         {!searching && (
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6, marginBottom: -10 }}>
             <ScrollView horizontal role="tablist" showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ gap: 20, paddingHorizontal: 20 }}>

@@ -34,9 +34,9 @@ export const IconButton = ({ icon, label, onPress, size = 28, tint, style }: { i
   </Press>
 );
 
-export const TextButton = ({ children, label, onPress, tint, size = 17, weight = 600, underline = true, style }: { children: ReactNode; label?: string; onPress: () => void; tint?: string; size?: number; weight?: Weight; underline?: boolean; style?: StyleProp<ViewStyle> }) => (
-  <Press accessibilityLabel={label} onPress={onPress} style={[styles.text, style]}>
-    <Txt size={size} weight={weight} tint={tint} style={underline && { textDecorationLine: 'underline' }}>{children}</Txt>
+export const TextButton = ({ children, label, onPress, tint, size = 17, weight = 600, underline = true, disabled, style }: { children: ReactNode; label?: string; onPress: () => void; tint?: string; size?: number; weight?: Weight; underline?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle> }) => (
+  <Press accessibilityLabel={label} disabled={disabled} onPress={onPress} style={[styles.text, style]}>
+    <Txt size={size} weight={weight} tint={disabled ? color.off : tint} style={underline && { textDecorationLine: 'underline' }}>{children}</Txt>
   </Press>
 );
 

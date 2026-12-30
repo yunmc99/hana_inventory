@@ -28,10 +28,18 @@ export function addSub(subs: Sub[]): Sub[] {
 export const remove = (subs: Sub[], key: string): Sub[] => subs.filter((s) => s.key !== key || !isNew(s)).map((s) => (s.key === key ? { ...s, out: true } : s));
 export const restore = (subs: Sub[], key: string): Sub[] => subs.map(({ out, ...s }) => (out && s.key !== key ? { ...s, out } : s));
 
-export function read({ name, art, subs }: Form): { patch: CategoryPatch } | { problem: string } {
+/** Only what the person changed is sent, so another phone's change to the rest stays. */
+export function read(before: Form, { name, art, subs }: Form): { patch: CategoryPatch } | { problem: string } {
   if (!nameKey(name)) return { problem: '이름을 넣어 주세요' };
   const kept = subs.filter((s) => !s.out && !(isNew(s) && !s.name.trim()));
   if (kept.some((s) => !nameKey(s.name))) return { problem: '종류 이름을 넣어 주세요' };
   if (new Set(kept.map((s) => nameKey(s.name))).size < kept.length) return { problem: '같은 종류가 두 개 있어요' };
-  return { patch: { name: name.trim(), art, subs: kept.map((s) => ({ ...(!isNew(s) && { was: s.was }), name: s.name.trim() })) } };
+  const same = kept.length === before.subs.length && kept.every((s, i) => s.was === before.subs[i]!.was && !renamed(s));
+  return {
+    patch: {
+      ...(name.trim() !== before.name && { name: name.trim() }),
+      ...(art !== before.art && { art }),
+      ...(!same && { seen: before.subs.map((s) => s.name), subs: kept.map((s) => ({ ...(!isNew(s) && { was: s.was }), name: s.name.trim() })) }),
+    },
+  };
 }

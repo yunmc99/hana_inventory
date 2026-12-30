@@ -111,6 +111,28 @@ test('카메라에서도 바코드 없는 상품을 넣을 수 있고, 있는 �
   await expect(shop.getByText('봉지라면에 추가하는 중')).toBeVisible();
 });
 
+test('다른 카테고리에 있는 상품에 묶으면, 묶은 다음 여기로 옮길지 묻는다', async ({ shop }) => {
+  const bind = async (code: string) => {
+    await scan(shop, code);
+    await button(shop, '있는 상품에 묶기').click();
+    await shop.getByRole('searchbox', { name: '상품 찾기' }).fill('배 주스');
+    await button(shop, /^배 주스/).click();
+    await button(shop, '묶기').click();
+    await expect(shop.getByRole('dialog', { name: '이미 있는 상품이에요' })).toContainText('지금 음료, 탄산과 주스에 있어요');
+  };
+  await add(shop, '바코드 스캔', '봉지라면');
+  await bind(NEW);
+  await button(shop, '그대로 두기').click();
+  await expect(heading(shop, '배 주스')).toBeVisible();
+  await button(shop, '다음 스캔').click();
+  await bind('8800000000923');
+  await button(shop, '라면과 국수, 봉지라면으로 옮기기').click();
+  await expect(toast(shop)).toContainText('배 주스 옮김');
+  await expect(heading(shop, '라면과 국수 3가지')).toBeVisible();
+  await button(shop, '하나 더').click();
+  await expect(shop.getByText('봉지라면에 추가하는 중')).toBeVisible();
+});
+
 test('카테고리가 없는 상품들을 볼 때는 추가가 없고 여러 개 고르기만 있다', async ({ shop }) => {
   const [pie] = await found(shop, '초코 파이');
   await call(shop, 'PATCH', `/api/products/${pie!.id}`, { categoryId: null, sub: '' });

@@ -23,7 +23,7 @@
 > - Turned the needs of a Korean grocery store with seven suppliers into a working app for stock, purchase orders and invoice receiving, directing an AI coding agent through written specs, plans and test-first builds.
 > - Chose free on-server OCR over a paid AI API. On the 17 real invoices used to tune it (317 lines), 94% of lines were read fully right and every wrong or unread line was flagged for a person to check.
 > - Kept stock counts correct when several phones write at once, using PostgreSQL row locks, a movement ledger, a database trigger and idempotent requests.
-> - Covered the app with 648 automated tests, including integration tests on real PostgreSQL and Playwright browser tests, run on every push.
+> - Covered the app with 707 automated tests, including integration tests on real PostgreSQL and Playwright browser tests, run on every push.
 
 **한국어**
 
@@ -32,7 +32,7 @@
 > - 거래처 7곳에서 물건을 받는 마트의 요구를 정리해 재고, 발주, 입고 앱으로 만들었다. 설계서와 계획을 먼저 쓰고 AI 코딩 도구에 테스트부터 만들게 했다.
 > - 돈 드는 AI 대신 서버에서 무료로 도는 글자 인식(OCR)을 골랐다. 조정에 쓴 진짜 invoice 17장(317줄)에서 94%를 정확히 읽었고, 틀리거나 못 읽은 줄은 모두 사람에게 물었다.
 > - 여러 휴대폰이 동시에 고쳐도 재고가 틀리지 않게 했다. PostgreSQL 행 잠금, 재고 기록, 데이터베이스 트리거, 한 번만 처리하는 요청을 썼다.
-> - 자동 테스트 648개를 코드를 올릴 때마다 돌린다.
+> - 자동 테스트 707개를 코드를 올릴 때마다 돌린다.
 
 설명할 수 있는 줄만 남긴다. 면접관은 이력서의 모든 줄을 물어볼 수 있다.
 
@@ -164,6 +164,9 @@ flowchart LR
 **왜 `for update`(비관적 잠금)를 썼나? 낙관적 잠금(optimistic locking)은?**
 트랜잭션이 짧고 휴대폰이 몇 대뿐이라 기다리는 시간이 거의 없다. 낙관적 잠금은 부딪힐 때마다 다시 시도하는 코드가 필요하다. 같은 행에 몰리는 사용자가 아주 많아지면 다시 생각한다.
 
+**두 사람이 같은 카테고리를 고치면?**
+화면을 열어 놓고 고치는 동안은 잠글 수 없으니, 여기는 낙관적 방식이다. 앱은 바꾼 칸만 보내서 한 사람은 이름, 한 사람은 그림을 고쳐도 둘 다 남는다. 세부 종류는 목록 전체가 한 덩어리라, 앱이 화면에서 보고 있던 목록을 같이 보낸다. 서버의 지금 목록과 다르면 `409`로 거절하고 다시 열게 한다. 처음에는 늘 전부 보내서, 늦게 저장한 쪽이 먼저 넣은 종류를 말없이 지웠다. 코드 검토에서 찾아 고쳤다.
+
 **교착 상태(deadlock)는 어떻게 막나?**
 여러 행을 잠글 때 언제나 같은 순서로 잠근다. 입고를 끝낼 때는 invoice, 거래처, 열린 발주, 상품 순서이고, 같은 종류 안에서는 id 순서다. [`finish.ts`](../server/src/invoices/finish.ts)의 `lockShop`에 있다. 그래도 엇갈리면 PostgreSQL이 하나를 취소한다(`40P01`). 취소된 것은 아무것도 저장되지 않았으므로 서버가 많아야 세 번 다시 한다. [`once.ts`](../server/src/once.ts)
 
@@ -242,10 +245,10 @@ React Query가 받아 두고 15초마다 다시 묻는다. 바뀐 것이 없으�
 
 | 종류 | 개수 | 무엇을 |
 |---|---:|---|
-| 계산 (`packages/core`) | 108 | 바코드, 돈, invoice 읽기. 데이터베이스 없이 몇 초 |
-| 서버 (`server`) | 324 | 진짜 PostgreSQL로 저장, 잠금, 동시 요청 |
-| 앱 (`app`) | 93 | 화면과 요청 |
-| 브라우저 (`e2e`) | 123 | 웹으로 뽑은 앱, 진짜 서버, 진짜 데이터베이스를 처음부터 끝까지 |
+| 계산 (`packages/core`) | 109 | 바코드, 돈, invoice 읽기. 데이터베이스 없이 몇 초 |
+| 서버 (`server`) | 349 | 진짜 PostgreSQL로 저장, 잠금, 동시 요청 |
+| 앱 (`app`) | 98 | 화면과 요청 |
+| 브라우저 (`e2e`) | 151 | 웹으로 뽑은 앱, 진짜 서버, 진짜 데이터베이스를 처음부터 끝까지 |
 
 **왜 데이터베이스를 가짜(mock)로 안 했나?**
 이 앱의 위험은 잠금, 트리거, 트랜잭션에 있다. 가짜로는 그것을 시험할 수 없다. 테스트 파일마다 새 데이터베이스를 만들어 서로 섞이지 않는다.

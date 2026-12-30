@@ -64,15 +64,19 @@ export const CategoryInput = z.strictObject({ name: Name, art: z.enum(ARTS) });
 export type CategoryInput = z.input<typeof CategoryInput>;
 
 const Sub = z.string().trim().max(30).refine((name) => !!nameKey(name), '종류 이름을 넣어 주세요');
-export const CategoryPatch = z.strictObject({
-  ...CategoryInput.partial().shape,
-  /** All its finer kinds in their order. `was` is the name one has now. What is not in here is taken out. */
-  subs: z
-    .array(z.strictObject({ name: Sub, was: z.string().optional() }))
-    .max(50)
-    .refine((all) => new Set(all.map((s) => nameKey(s.name))).size === all.length, '같은 종류가 두 개 있어요')
-    .optional(),
-});
+export const CategoryPatch = z
+  .strictObject({
+    ...CategoryInput.partial().shape,
+    /** All its finer kinds in their order. `was` is the name one has now. What is not in here is taken out. */
+    subs: z
+      .array(z.strictObject({ name: Sub, was: z.string().optional() }))
+      .max(50)
+      .refine((all) => new Set(all.map((s) => nameKey(s.name))).size === all.length, '같은 종류가 두 개 있어요')
+      .optional(),
+    /** The finer kinds that the person was shown. Goes with `subs`, so one that somebody added since is not lost. */
+    seen: z.array(z.string()).optional(),
+  })
+  .refine((patch) => !patch.subs === !patch.seen);
 export type CategoryPatch = z.input<typeof CategoryPatch>;
 
 /** `to` is where its products go first. */

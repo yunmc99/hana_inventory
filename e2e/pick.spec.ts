@@ -134,3 +134,45 @@ test('고르는 사이에 없어진 상품은 빼고 나머지만 옮긴다', as
   await dialog(shop).getByRole('button', { name: /^아이스크림/ }).click();
   await expect(toast(shop)).toContainText('1가지를 아이스크림으로 옮김');
 });
+
+test('작은 휴대폰에서도 버튼 글자가 안 잘리고, 완전 삭제 창의 버튼이 화면 안에 있다', async ({ shop }) => {
+  await orderByPhone(shop, '바삭 새우칩');
+  await shop.setViewportSize({ width: 320, height: 568 });
+  await pick(shop);
+  await button(shop, '전부 고르기').click();
+  for (const name of ['옮기기', '판매 중지', '완전 삭제']) {
+    expect(await shop.getByText(name, { exact: true }).evaluate((text) => text.scrollWidth <= text.clientWidth), name).toBe(true);
+  }
+  await button(shop, '완전 삭제').click();
+  await expect(heading(shop, '4가지를 완전히 지울까요?')).toBeVisible();
+  await expect(dialog(shop).getByRole('button', { name: '취소' })).toBeInViewport({ ratio: 1 });
+  const rest = dialog(shop).getByRole('checkbox', { name: '이 1가지는 판매 중지할게요' });
+  await rest.scrollIntoViewIfNeeded();
+  await rest.click();
+  const yes = dialog(shop).getByRole('button', { name: '4가지 완전 삭제' });
+  await expect(yes).toBeInViewport({ ratio: 1 });
+  await yes.click();
+  await expect(toast(shop)).toContainText('4가지 지움');
+});
+
+test('다른 종류를 불러오는 동안에는 전부 고르기를 못 누른다. 앞 종류의 상품이 골라지면 안 된다', async ({ shop }) => {
+  let answer = () => {};
+  const asked = new Promise<void>((resolve) => (answer = resolve));
+  await shop.route(/\/api\/products\?.*sub=/, async (route) => (await asked, await route.continue()));
+  await pick(shop);
+  await shop.getByRole('tab', { name: '초콜릿' }).click();
+  await expect(button(shop, '전부 고르기')).toBeDisabled();
+  answer();
+  await button(shop, '전부 고르기').click();
+  await expect(heading(shop, '1가지 고름')).toBeVisible();
+});
+
+test('찾은 것이 너무 많으면 앞의 50가지만 고른다고 알려준다', async ({ shop }) => {
+  await Promise.all(Array.from({ length: 51 }, (_, i) => call(shop, 'POST', '/api/products', { name: `별사탕 ${i + 1}호` })));
+  await pick(shop);
+  await shop.getByRole('searchbox', { name: '상품 찾기' }).fill('별사탕');
+  await expect(shop.getByTestId('goods').first()).toContainText('별사탕');
+  await expect(shop.getByText('50가지 넘게 찾아서 앞의 50가지만 보여요')).toBeVisible();
+  await button(shop, '전부 고르기').click();
+  await expect(heading(shop, '50가지 고름')).toBeVisible();
+});

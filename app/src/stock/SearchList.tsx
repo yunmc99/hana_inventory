@@ -16,7 +16,15 @@ export function useFound(text: string) {
   }, [wanted]);
   const query = useSearch(q);
   const n = query.data?.length ?? 0;
-  return { query, title: !query.data ? '찾는 중' : n < MOST ? `${n}가지 찾음` : `${MOST}가지 넘게 찾음` };
+  const cut = n >= MOST;
+  return {
+    query,
+    title: !query.data ? '찾는 중' : cut ? `${MOST}가지 넘게 찾음` : `${n}가지 찾음`,
+    /** What is shown still belongs to the words before. */
+    old: q !== wanted || query.isPlaceholderData,
+    /** Said when somebody chooses from what was found. */
+    note: cut ? `${MOST}가지 넘게 찾아서 앞의 ${MOST}가지만 보여요` : null,
+  };
 }
 
 type Props = { found: ReturnType<typeof useFound>; onPick: (product: ProductRow) => void; /** While several are being chosen: whether this one is. */ picked?: (id: string) => boolean; top?: ReactElement };

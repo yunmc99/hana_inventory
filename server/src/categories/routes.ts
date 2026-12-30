@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { CATEGORIES, CategoryInput, CategoryPatch, type Category, EraseCategory, LOW, nameKey, type TidyResult } from '@hana/core';
 import type { FastifyInstance } from 'fastify';
 import type { Db, Tx } from '../db';
@@ -31,10 +32,11 @@ async function lockCategory(tx: Tx, id: string): Promise<CategoryRow> {
 }
 
 /** Gives the finer kinds their new names, and the products with them. Says which products it changed. */
-async function renameSubs(tx: Tx, id: string, now: string[], next: { name: string; was?: string }[]): Promise<Move[]> {
+async function renameSubs(tx: Tx, id: string, now: string[], next: { name: string; was?: string }[], seen: string[] | undefined): Promise<Move[]> {
   const kept = new Map(next.flatMap((s) => (s.was === undefined ? [] : [[s.was, s.name]])));
+  const same = kept.size === next.filter((s) => s.was !== undefined).length && [...kept.keys()].every((was) => now.includes(was));
   // Another phone was here first.
-  if (kept.size < next.filter((s) => s.was !== undefined).length || [...kept.keys()].some((was) => !now.includes(was))) {
+  if (!same || !isDeepStrictEqual(now, seen)) {
     throw new AppError('changed', '그 사이에 바뀌었어요. 다시 열어 주세요.', 409);
   }
   const moves = now
@@ -83,12 +85,12 @@ export function categoryRoutes(app: FastifyInstance) {
     return { id: rows[0].id };
   });
 
-  write(app, 'PATCH', '/api/categories/:id', CategoryPatch, async (tx, { name, art, subs }, req): Promise<Pick<TidyResult, 'undo'>> => {
+  write(app, 'PATCH', '/api/categories/:id', CategoryPatch, async (tx, { name, art, subs, seen }, req): Promise<Pick<TidyResult, 'undo'>> => {
     const id = idParam(req, NO_CATEGORY);
     const was = await lockCategory(tx, id);
     const now = { ...was, name: name ?? was.name, art: art ?? was.art, subs: subs?.map((s) => s.name) ?? was.subs };
     const key = await freeName(tx, now.name, id);
-    const moves = subs ? await renameSubs(tx, id, was.subs, subs) : [];
+    const moves = subs ? await renameSubs(tx, id, was.subs, subs, seen) : [];
     await tx.query('update category set name = $2, name_key = $3, art = $4, subs = $5 where id = $1', [id, now.name, key, now.art, now.subs]);
     return { undo: await saveUndo(tx, { category: { id, was, now }, moves }, app.now()) };
   });

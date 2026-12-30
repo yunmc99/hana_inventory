@@ -1,23 +1,34 @@
-import { countText, type Place, type ProductRow, ro } from '@hana/core';
+import { countText, type ProductRow, ro } from '@hana/core';
+import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useAct, useCategories } from '../api/hooks';
 import { api, useOnline } from '../api/session';
 import { ProductPicture } from '../art/ProductPicture';
 import { placeText } from '../category/placeText';
+import { homeOf, shelfOf, type Way } from '../product/open';
 import { Pill } from '../ui/Press';
 import { OfflineBand } from '../ui/Screen';
 import { Sheet } from '../ui/Sheet';
 import { color } from '../ui/theme';
+import { useToast } from '../ui/Toast';
 import { Title, Txt } from '../ui/Txt';
 
-type Props = { product: ProductRow; to: Place; onMoved: () => void; onClose: () => void };
+type Props = { product: ProductRow; way: Extract<Way, { into: string }>; onClose: () => void };
 
 /** Goods that were to be added here stand on another shelf already. */
-export function Known({ product: p, to, onMoved, onClose }: Props) {
+export function Known({ product: p, way, onClose }: Props) {
+  const router = useRouter();
+  const toast = useToast();
   const online = useOnline();
   const categories = useCategories().data;
   const now = placeText(categories, p);
-  const move = useAct(() => api.write('POST', '/api/products/move', { ids: [p.id], ...to }), { done: () => (onClose(), onMoved()) });
+  const to = { categoryId: way.into, sub: way.sub };
+  const move = useAct(() => api.write('POST', '/api/products/move', { ids: [p.id], ...to }), {
+    done: () => {
+      toast.show(`${p.name} 옮김`, () => router.push(homeOf(way)), '하나 더');
+      router.dismissTo(shelfOf(way));
+    },
+  });
   return (
     <Sheet label="이미 있는 상품이에요" onClose={onClose}>
       <Title size={25}>이미 있는 상품이에요</Title>

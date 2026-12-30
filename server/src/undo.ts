@@ -49,6 +49,8 @@ export function undoRoutes(app: FastifyInstance) {
     await tx.query('select 1 from product where id = any($1) order by id for update', [ids]);
     let n = 0;
     for (const move of moves) n += await moveBack(tx, move);
+    // Somebody may have put a product under a finer kind that is gone again now.
+    if (category) await tx.query(`update product set sub = '' where category_id = $1 and sub <> '' and sub <> all($2)`, [category.id, category.was.subs]);
     if (stops) {
       const back = await tx.query(`update product set status = 'active', stopped_at = null where id = any($1) and status = 'stopped' and stopped_at = $2`, [stops.ids, stops.at]);
       n += back.rowCount!;

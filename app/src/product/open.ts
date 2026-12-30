@@ -1,3 +1,4 @@
+import type { ProductRow } from '@hana/core';
 import type { Href, useRouter } from 'expo-router';
 
 /** Where the person came from: the camera, the shelves, or counting everything for the first time. */
@@ -11,6 +12,9 @@ export const wayOf = ({ from, into, sub = '' }: Params): Way => ({ from: from ==
 
 /** The shelf that goods are being added to. */
 export const shelfOf = (way: Way): Href => ('into' in way ? { pathname: '/stock/[category]', params: { category: way.into } } : '/stock');
+
+/** Whether goods that were to be added to a shelf stand on another one. Those no longer sold stand on none. */
+export const isElsewhere = (way: Way, p: ProductRow) => 'into' in way && !p.stoppedAt && (p.categoryId !== way.into || (!!way.sub && p.sub !== way.sub));
 
 export function homeOf(way: Way): Href {
   if (way.from === 'count') return '/settings/count';
