@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectReadable, found, loseAnswers, test } from './fixtures';
+import { expect, expectReadable, found, look, loseAnswers, setStock, test } from './fixtures';
 
 const open = (page: Page, category: string) => page.getByRole('button', { name: new RegExp(`^${category}`) }).click();
 const goods = (page: Page) => page.getByTestId('goods');
@@ -128,14 +128,16 @@ const saved = (page: Page, name: string, size: string, n: string) => expect(page
 
 test('답을 못 받은 저장 뒤에 같은 숫자를 다시 저장하면 정말로 저장된다', async ({ shop, browser, baseURL }) => {
   const other = await (await browser.newContext({ baseURL, storageState: await shop.context().storageState() })).newPage();
-  const count = async (page: Page, n: string) => {
+  const count = async (page: Page, now: string, n: string) => {
     await page.getByRole('button', { name: /^바삭 새우칩/ }).click();
+    // Filling in what the box shows already is no typing for the browser, so the fresh number has to be there first.
+    await expect(panel(page)).toContainText(`저장된 개수${now}개`);
     await page.getByLabel('지금 개수').fill(n);
     await page.getByRole('button', { name: '개수 저장' }).click();
   };
   await open(shop, '과자');
   const listen = await loseAnswers(shop, '**/api/products/*/stock');
-  await count(shop, '40');
+  await count(shop, '3', '40');
   await expectReadable(shop.getByText('됐는지 확인 못 했어요. 다시 연결되면 봐 주세요.'));
   await expect(panel(shop)).toContainText('인터넷이 끊겼어요');
   // As soon as the server answers, the phone shows what the server has. The save did arrive.
@@ -145,15 +147,27 @@ test('답을 못 받은 저장 뒤에 같은 숫자를 다시 저장하면 정�
 
   await other.goto('/');
   await open(other, '과자');
-  await count(other, '55');
+  await count(other, '40', '55');
   await saved(other, '바삭 새우칩', '75g', '55');
-  await shop.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await look(shop);
   await saved(shop, '바삭 새우칩', '75g', '55');
-  await count(shop, '40');
+  await count(shop, '55', '40');
   await expect(sheet(shop)).toHaveCount(0);
   await saved(shop, '바삭 새우칩', '75g', '40');
   expect((await found(shop, '바삭 새우칩')).map((p) => p.stock)).toEqual([40]);
   await other.context().close();
+});
+
+test('개수 칸을 누른 뒤에 새 숫자가 와도, 치는 숫자가 그 뒤에 붙지 않는다', async ({ shop }) => {
+  await open(shop, '과자');
+  await shop.getByRole('button', { name: /^바삭 새우칩/ }).click();
+  const box = shop.getByLabel('지금 개수');
+  await box.click();
+  await setStock(shop, '바삭 새우칩', 55);
+  await look(shop);
+  await expect(box).toHaveValue('55');
+  await shop.keyboard.type('40');
+  await expect(box).toHaveValue('40');
 });
 
 test('개수를 저장하지 못하면 열려 있는 창 위에 이유가 보인다', async ({ shop }) => {
@@ -172,7 +186,7 @@ test('와이파이는 되는데 서버가 답이 없으면 띠가 나오고, 다
   await saved(shop, '바삭 새우칩', '75g', '3');
   const all = /\/(api|health)/;
   await shop.route(all, (route) => route.abort());
-  await shop.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await look(shop);
   await expect(shop.getByRole('status')).toHaveText('인터넷이 끊겼어요. 연결되면 다시 바꿀 수 있어요.');
   await saved(shop, '바삭 새우칩', '75g', '3');
 

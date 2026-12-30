@@ -41,8 +41,21 @@ export async function loseAnswers(page: Page, url: string) {
   return () => page.unroute(url);
 }
 
+/** Coming back to the app reads everything again. */
+export const look = (page: Page) => page.evaluate(() => void window.dispatchEvent(new Event('visibilitychange')));
+
+/** What another phone would do. */
+export async function setStock(page: Page, name: string, n: number) {
+  const [product] = await found(page, name);
+  const body = JSON.stringify({ set: n });
+  await page.evaluate(
+    ([url, sent]) => fetch(url!, { method: 'POST', body: sent, headers: { authorization: `Bearer ${localStorage.getItem('token')}`, 'content-type': 'application/json', 'x-request-id': crypto.randomUUID() } }),
+    [`/api/products/${product!.id}/stock`, body],
+  );
+}
+
 /** What the server itself has under a name, whatever the screen says. */
-export const found = (page: Page, name: string): Promise<{ stock: number | null }[]> =>
+export const found = (page: Page, name: string): Promise<{ id: string; stock: number | null }[]> =>
   page.evaluate(async (q) => (await fetch(`/api/search?q=${encodeURIComponent(q)}`, { headers: { authorization: `Bearer ${localStorage.getItem('token')}` } })).json(), name);
 
 /** Being in the page is not enough for a note: nothing may lie on top of it. */

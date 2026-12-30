@@ -1,12 +1,12 @@
 import { boxText, countText } from '@hana/core';
-import type { Ref } from 'react';
-import { StyleSheet, TextInput, type TextInputInstance, View } from 'react-native';
+import { useLayoutEffect, useRef } from 'react';
+import { Platform, StyleSheet, TextInput, type TextInputInstance, View } from 'react-native';
 import type { Count } from '../stock/useCount';
 import { Press } from './Press';
 import { color, face } from './theme';
 import { Txt } from './Txt';
 
-type Props = { count: Count; perBox: number | null; label?: string; autoFocus?: boolean; onDone?: () => void; ref?: Ref<TextInputInstance> };
+type Props = { count: Count; perBox: number | null; label?: string; autoFocus?: boolean; onDone?: () => void };
 
 const cased = (perBox: number | null): perBox is number => perBox !== null && perBox > 1;
 
@@ -22,13 +22,21 @@ export const stepsOf = (perBox: number | null) => [
 export const casesText = (n: number | null, perBox: number | null) => (cased(perBox) ? [n === null ? '' : boxText(n, perBox), `1박스에 ${countText(perBox)}개`].filter(Boolean).join(', ') : '');
 
 /** A large count that can be typed, or moved by one piece or one case. */
-export function CountBox({ count, perBox, label = '지금 개수', autoFocus, onDone, ref }: Props) {
+export function CountBox({ count, perBox, label = '지금 개수', autoFocus, onDone }: Props) {
+  const input = useRef<TextInputInstance>(null);
+  // A fresh number can arrive while the box is in use. It stays selected as a whole, or what is typed would go behind it: 55 and 40 make 5,540.
+  useLayoutEffect(() => {
+    const box = input.current;
+    if (count.touched || !box?.isFocused()) return;
+    if (Platform.OS === 'web') (box as unknown as HTMLInputElement).select();
+    else box.setSelection(0, count.text.length);
+  }, [count.text]);
   const box = casesText(count.n, perBox) || '1박스에 몇 개인지 몰라요';
   const words = count.n !== null ? box : count.touched ? '개수를 넣어 주세요' : `아직 안 셌어요, ${box}`;
   return (
     <View>
       <TextInput
-        ref={ref}
+        ref={input}
         accessibilityLabel={label}
         value={count.text}
         onChangeText={count.type}
