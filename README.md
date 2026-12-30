@@ -79,12 +79,15 @@ docker compose up -d --build
 
 [docs/run.md](docs/run.md) (in Korean) covers the store account, loading the supplier table, opening the app on a phone, and putting a backup back.
 
+To run it on the internet instead, [docs/deploy.md](docs/deploy.md) (in Korean) puts the server on Google Cloud Run and the database on Neon, step by step, within their free tiers.
+
 | Folder | What is in it |
 |---|---|
 | `app` | The Expo app for Android, iPhone, and the web |
 | `server` | The Fastify API and its PostgreSQL migrations |
 | `packages/core` | Calculations both sides share: barcodes, pack sizes, money, Korean text |
 | `e2e` | Browser tests against the exported web app and a real server |
+| `deploy` | The script that puts the server on Google Cloud Run |
 
 ## Data and privacy
 

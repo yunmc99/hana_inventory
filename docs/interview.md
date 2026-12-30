@@ -7,7 +7,7 @@
 1. [이력서에 쓸 문장](#1-이력서에-쓸-문장)
 2. [30초 소개](#2-30초-소개)
 3. [구조와 기술을 고른 이유](#3-구조와-기술을-고른-이유)
-4. [자신 있게 말할 이야기 다섯 개](#4-자신-있게-말할-이야기-다섯-개)
+4. [자신 있게 말할 이야기 여섯 개](#4-자신-있게-말할-이야기-여섯-개)
 5. [기술 질문](#5-기술-질문)
 6. [어려운 질문](#6-어려운-질문)
 7. [면접 전에 해 볼 것](#7-면접-전에-해-볼-것)
@@ -23,7 +23,7 @@
 > - Turned the needs of a Korean grocery store with seven suppliers into a working app for stock, purchase orders and invoice receiving, directing an AI coding agent through written specs, plans and test-first builds.
 > - Chose free on-server OCR over a paid AI API. On the 17 real invoices used to tune it (317 lines), 94% of lines were read fully right and every wrong or unread line was flagged for a person to check.
 > - Kept stock counts correct when several phones write at once, using PostgreSQL row locks, a movement ledger, a database trigger and idempotent requests.
-> - Covered the app with 630 automated tests, including integration tests on real PostgreSQL and Playwright browser tests, run on every push.
+> - Covered the app with 648 automated tests, including integration tests on real PostgreSQL and Playwright browser tests, run on every push.
 
 **한국어**
 
@@ -32,7 +32,7 @@
 > - 거래처 7곳에서 물건을 받는 마트의 요구를 정리해 재고, 발주, 입고 앱으로 만들었다. 설계서와 계획을 먼저 쓰고 AI 코딩 도구에 테스트부터 만들게 했다.
 > - 돈 드는 AI 대신 서버에서 무료로 도는 글자 인식(OCR)을 골랐다. 조정에 쓴 진짜 invoice 17장(317줄)에서 94%를 정확히 읽었고, 틀리거나 못 읽은 줄은 모두 사람에게 물었다.
 > - 여러 휴대폰이 동시에 고쳐도 재고가 틀리지 않게 했다. PostgreSQL 행 잠금, 재고 기록, 데이터베이스 트리거, 한 번만 처리하는 요청을 썼다.
-> - 자동 테스트 630개를 코드를 올릴 때마다 돌린다.
+> - 자동 테스트 648개를 코드를 올릴 때마다 돌린다.
 
 설명할 수 있는 줄만 남긴다. 면접관은 이력서의 모든 줄을 물어볼 수 있다.
 
@@ -42,7 +42,7 @@
 |---|---|
 | "매장에서 쓰고 있다", "시간을 몇 % 줄였다" | 아직 매장에서 쓰지 않았고 잰 적이 없다 |
 | "정확도 94%"만 따로 | 읽는 방법을 조정한 invoice로 잰 값이다. 처음 보는 invoice에서는 낮을 수 있다 |
-| "앱 스토어에 출시했다", "클라우드에서 운영한다" | 아직 올리지 않았다 |
+| "앱 스토어에 출시했다", "클라우드에서 운영한다" | 아직 올리지 않았다. 올리는 스크립트와 [안내서](deploy.md)까지 있다 |
 | "Clover POS와 연동했다" | 계획만 있다 |
 | "OCR 모델을 만들었다" | 이미 있는 모델(PP-OCRv4)을 썼다. 만든 것은 글자를 invoice 줄로 바꾸고 검사하는 부분이다 |
 
@@ -78,12 +78,13 @@ flowchart LR
 | PostgreSQL | 재고, 가격, 발주가 한 번에 같이 바뀌어야 해서 트랜잭션(transaction)과 제약(constraint)이 필요하다 | MongoDB는 관계가 많은 이 자료에 덜 맞는다 |
 | ORM 없이 SQL | 잠금과 "거래처별 마지막 가격" 같은 질의를 그대로 적고 읽을 수 있다 | Prisma는 편하지만 이런 질의는 결국 SQL로 쓴다 |
 | PP-OCRv4 + ONNX Runtime | 무료이고, invoice가 밖으로 나가지 않는다 | 유료 AI나 Google Vision. 양이 늘면 돈이 들고 사진을 밖으로 보낸다 |
+| Google Cloud Run + Neon (올릴 곳) | 부를 때만 켜져서 매장 하나는 무료 한도 안이다. 글자 인식에 필요한 메모리(4GB)도 준다 | 늘 켜 두는 서버(VPS)는 매달 돈이 든다. Cloudflare Workers는 메모리가 작아 이 글자 인식을 못 돌린다 |
 
 표(table)는 21개다. 중심은 `product`(상품)이고, 상품 하나에 `barcode`(바코드)와 `supplier_item`(거래처마다의 코드와 이름)이 여러 개 붙는다. 이 모양 하나로 묶기, 가격 비교, 스캔이 모두 풀린다.
 
-## 4. 자신 있게 말할 이야기 다섯 개
+## 4. 자신 있게 말할 이야기 여섯 개
 
-문제, 고른 것, 결과 순서로 1~2분 안에 말한다. 다섯 개 중 두세 개만 완전히 자기 것으로 만들어도 충분하다.
+문제, 고른 것, 결과 순서로 1~2분 안에 말한다. 여섯 개 중 두세 개만 완전히 자기 것으로 만들어도 충분하다.
 
 코드는 AI 도구가 썼다([6번](#6-어려운-질문)). 그래서 "내가 짰다"가 아니라 "이렇게 만들었고, 까닭은 이렇다"고 말한다. 코드를 읽고 직접 돌려 본 이야기만 쓴다.
 
@@ -144,6 +145,18 @@ flowchart LR
 - **코드:** [`e2e/serve.ts`](../e2e/serve.ts), 고친 커밋은 `baa5318`
 - **In English:** "The CI failure was reproduced locally by limiting the CPUs before anything was changed, so we knew the fix addressed the cause."
 
+### 이야기 6. 부를 때만 켜지는 서버에서 30초짜리 일 하기
+
+- **문제:** Cloud Run은 열린 요청이 없으면 CPU를 거의 안 준다. 그래서 무료에 가깝다. 그런데 invoice 읽기는 휴대폰에 답을 먼저 보내고 뒤에서 20~40초 일한다. 그대로 올리면 읽다가 멈춘다.
+- **고른 것:**
+  - 읽는 동안 서버가 자기 주소로 요청 하나를 보내서 열어 둔다. 다 읽으면 닫는다. 늘 켜 두거나 작업 줄(queue) 서비스를 붙이지 않아도 된다.
+  - Neon의 무료 한도는 한 달에 보내는 양 5GB다. 재 보니 상품 목록 화면 하나가 한 시간에 60MB를 읽었다. 데이터베이스의 변경 번호(`pg_current_snapshot`)를 ETag로 써서, 바뀐 것이 없으면 목록을 읽지 않고 304로 답한다.
+  - 매일 백업이 사진까지 보내면 두 달쯤 뒤에 한도를 넘는다고 계산했다. 사진을 데이터베이스 밖(Cloud Storage)으로 뺐다.
+- **결과:** 열린 요청이 없으면 컨테이너를 얼리는 중계기를 만들어 시험했다. 휴대폰은 0.02초 만에 답을 받았고, 아무도 묻지 않아도 사진 한 장을 22초에 끝까지 읽은 다음 얼었다. 안 바뀐 목록은 331KB에서 0이 됐다.
+- **꼭 같이 말할 것:** 진짜 Cloud Run이 아니라 내 컴퓨터에서 흉내 낸 시험이다. 올린 뒤에 진짜 숫자로 바꾼다.
+- **코드:** [`awake.ts`](../server/src/invoices/awake.ts), [`unchanged.ts`](../server/src/unchanged.ts), [`files/store.ts`](../server/src/files/store.ts), [`deploy/google.sh`](../deploy/google.sh)
+- **In English:** "The platform only gives CPU while a request is open, so the server holds one request to itself while it reads. We proved it by freezing the container whenever no request was open."
+
 ## 5. 기술 질문
 
 ### 데이터베이스
@@ -173,7 +186,7 @@ PostgreSQL의 advisory lock을 쓴다. 요청 번호는 처음 올 때 표에 �
 이름 검색은 `like '%…%'`라서 인덱스를 못 쓴다. 상품이 천 몇백 개라 지금은 괜찮다. 수만 개가 되면 `pg_trgm` 인덱스를 붙인다.
 
 **사진을 왜 데이터베이스에 넣었나?**
-서버 하나와 백업 하나로 끝나고, invoice와 사진이 같은 트랜잭션으로 저장된다. 대신 데이터베이스가 커진다. 그래서 입고가 끝나면 읽기용 큰 사진은 지운다. 많아지면 S3 같은 파일 저장소로 옮긴다.
+컴퓨터 한 대에서 쓸 때는 서버 하나와 백업 하나로 끝나고, invoice와 사진이 같은 트랜잭션으로 저장되기 때문이다. 인터넷에 올릴 때는 데이터베이스의 한도가 작아서 사진만 파일 저장소에 둔다. 파일은 트랜잭션으로 못 묶으므로 행을 먼저 넣고 그 번호로 파일을 쓴다. 저장이 취소되면 주인 없는 파일이 남고, 청소가 한 달 뒤에 지운다. [`files/store.ts`](../server/src/files/store.ts)
 
 **표 구조는 어떻게 바꾸나?**
 번호가 붙은 SQL 파일을 서버가 켜질 때 순서대로 한 번씩 실행한다. advisory lock으로 잠가서 서버 두 대가 같이 켜져도 한 번만 돈다. [`migrate.ts`](../server/src/migrate.ts)
@@ -195,7 +208,7 @@ Node.js는 자바스크립트를 한 번에 하나씩 처리해서(single thread
 ### 앱
 
 **서버의 자료를 앱에서 어떻게 관리하나?**
-React Query가 받아 두고 15초마다 다시 묻는다. WebSocket은 연결 관리가 필요한데, 휴대폰 몇 대에는 15초면 충분하다.
+React Query가 받아 두고 15초마다 다시 묻는다. 바뀐 것이 없으면 서버가 304로 답해서 목록을 다시 받지 않는다. WebSocket은 연결 관리가 필요하고 부를 때만 켜지는 서버를 계속 켜 두게 만든다. 휴대폰 몇 대에는 15초면 충분하다.
 
 **인터넷이 끊기면?**
 마지막 숫자는 보여 주고, 바꾸는 버튼은 막는다. 연결되면 화면의 숫자를 모두 새로 읽은 뒤에 푼다. 오프라인에서 고친 것을 나중에 합치면 남이 바꾼 재고를 덮을 수 있어서 일부러 안 넣었다. [`session.ts`](../app/src/api/session.ts)
@@ -224,8 +237,8 @@ React Query가 받아 두고 15초마다 다시 묻는다. WebSocket은 연결 �
 | 종류 | 개수 | 무엇을 |
 |---|---:|---|
 | 계산 (`packages/core`) | 108 | 바코드, 돈, invoice 읽기. 데이터베이스 없이 몇 초 |
-| 서버 (`server`) | 307 | 진짜 PostgreSQL로 저장, 잠금, 동시 요청 |
-| 앱 (`app`) | 92 | 화면과 요청 |
+| 서버 (`server`) | 324 | 진짜 PostgreSQL로 저장, 잠금, 동시 요청 |
+| 앱 (`app`) | 93 | 화면과 요청 |
 | 브라우저 (`e2e`) | 123 | 웹으로 뽑은 앱, 진짜 서버, 진짜 데이터베이스를 처음부터 끝까지 |
 
 **왜 데이터베이스를 가짜(mock)로 안 했나?**
@@ -245,7 +258,7 @@ React Query가 받아 두고 15초마다 다시 묻는다. WebSocket은 연결 �
 **매장이 100곳이 되면 무엇을 바꾸나?**
 1. 모든 표에 매장 번호를 넣고 로그인과 묶는다. 지금은 매장 하나만 된다.
 2. 글자 인식을 따로 떼어 작업 줄(queue)로 만든다. 지금은 서버 한 대가 자기 메모리에 할 일을 적어 두어서, 서버가 두 대면 같은 invoice를 둘 다 읽을 수 있다. `for update skip locked`로 하나씩 가져가게 한다.
-3. 사진을 파일 저장소로 옮긴다.
+3. 늘 한 대만 켜지게 한 제한을 풀고, 데이터베이스를 유료로 바꾼다.
 4. 직원별 계정과 권한을 만든다.
 
 **마이크로서비스(microservices)로 안 나눈 까닭은?**
@@ -282,7 +295,7 @@ React Query가 받아 두고 15초마다 다시 묻는다. WebSocket은 연결 �
 **지금 가장 큰 약점은?**
 - 계산대에서 팔린 것이 재고에서 저절로 안 빠진다. Clover를 잇기 전에는 사람이 고친다.
 - 매장 계정이 하나라 누가 고쳤는지 모른다.
-- 로그인 잠금은 이메일 주소를 몰라도 서버에 닿는 사람이면 걸 수 있다. 인터넷에 올릴 때는 주소(IP)별 제한이 필요하다.
+- 로그인 잠금은 이메일 주소를 몰라도 서버에 닿는 사람이면 걸 수 있다. 아직 주소(IP)별 제한이 없다. 이미 로그인한 휴대폰은 계속 된다.
 - 웹에서는 토큰을 브라우저 저장소(localStorage)에 둔다. 웹 화면은 시험용이다.
 
 알고도 미룬 것은 [decisions.md](decisions.md)에 모두 적어 두었다.
@@ -332,7 +345,7 @@ React Query가 받아 두고 15초마다 다시 묻는다. WebSocket은 연결 �
 
 | 단계 | 끝나면 더할 이야기 |
 |---|---|
-| 서버를 인터넷에 올리기 | 어디에 왜 올렸나, 한 달 비용, https, 서버 밖 백업 |
+| 서버를 인터넷에 올리기 (준비 끝, 아직 안 올림) | 이야기 6의 숫자를 진짜로 바꾸기, 한 달 비용, 자다가 깰 때 처음 여는 시간 |
 | 매장에서 써 보기 | 예상과 달랐던 것, 사장님 의견으로 바꾼 것 |
 | 스토어 시험 배포 | TestFlight와 Google Play 내부 테스트 |
 | Clover 연동 | 더하기가 없는 외부 API와 재고 맞추기, 호출 제한(rate limit) 다루기 |

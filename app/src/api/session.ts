@@ -34,6 +34,7 @@ export const signIn = (next: string) => setToken(next);
 export function signOut() {
   setToken(null);
   queries.clear();
+  api.forget();
 }
 
 export const useSignedIn = () => useSyncExternalStore(listen, () => token !== null);

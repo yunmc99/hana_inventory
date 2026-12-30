@@ -58,9 +58,9 @@ export function invoiceRoutes(app: FastifyInstance) {
         for (const [i, photoId] of input.photoIds.entries()) await addPhotoPage(tx, id, i + 1, photoId);
         return { id };
       }
-      const pdf = await tx.query<{ bytes: Buffer }>(`select bytes from file where id = $1 and mime = 'application/pdf'`, [input.pdfId]);
-      if (!pdf.rows[0]) throw new AppError('not_found', 'PDF를 다시 올려 주세요.', 404);
-      const doc = await openPdf(pdf.rows[0].bytes);
+      const pdf = await app.files.read(tx, input.pdfId);
+      if (pdf?.mime !== 'application/pdf') throw new AppError('not_found', 'PDF를 다시 올려 주세요.', 404);
+      const doc = await openPdf(pdf.bytes);
       const pages = Math.min(doc.numPages, MOST_PAGES);
       await doc.loadingTask.destroy();
       await tx.query('insert into invoice_page (invoice_id, n, original_id, pdf_page) select $1, n, $2, n from generate_series(1, $3::int) n', [id, input.pdfId, pages]);

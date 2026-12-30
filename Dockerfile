@@ -34,7 +34,7 @@ COPY --from=tools /tools/ /usr/local/
 RUN ldconfig
 COPY --from=server /app /app
 WORKDIR /app/server
-ENV NODE_ENV=production PORT=8080 WEB_DIR=../app/dist
+ENV NODE_ENV=production PORT=8080 WEB_DIR=../app/dist NPM_CONFIG_UPDATE_NOTIFIER=false
 EXPOSE 8080
 USER node
 HEALTHCHECK CMD node -e "fetch('http://127.0.0.1:' + process.env.PORT + '/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"

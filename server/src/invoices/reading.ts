@@ -3,7 +3,6 @@ import { barcodeKey, codeKey, type KnownSupplier, type Layout, MAX_COUNT, mergeP
 import type { FastifyInstance } from 'fastify';
 import { dayIn } from '../day';
 import { type Db, inTx, type Tx } from '../db';
-import { saveFile } from '../files/routes';
 import { matchLines } from './match';
 
 const NO_LINES = '상품 줄을 못 찾았어요. invoice 전체가 보이게 다시 찍어 주세요.';
@@ -11,21 +10,21 @@ const BROKEN = '읽다가 잘못됐어요. 다시 읽거나 다시 찍어 주세
 const NOT_READ = (n: number) => `${n}번째 장을 못 읽었어요. 다시 읽거나 다시 찍어 주세요.`;
 
 export interface Reading {
-  /** Reads the pages of an invoice that nobody has read yet. Call it after they are in the database. */
-  start(invoiceId: string): void;
+  /** Reads the pages of an invoice that nobody has read yet. Call it after they are in the database. Settles when it goes on by itself, long before it is done. */
+  start(invoiceId: string): Promise<void>;
   /** Goes on with what was being read when the server stopped. */
   resume(): Promise<void>;
   /** Until nothing is being read. */
   idle(): Promise<void>;
 }
 
-type App = Pick<FastifyInstance, 'db' | 'reader' | 'now' | 'timeZone' | 'log'>;
+type App = Pick<FastifyInstance, 'db' | 'files' | 'reader' | 'now' | 'timeZone' | 'log'>;
 
-export function invoiceReading(app: App): Reading & { stop(): Promise<void> } {
+export function invoiceReading(app: App): Reading & { busy(): boolean; stop(): Promise<void> } {
   const running = new Map<string, Promise<void>>();
   const stopping = new AbortController();
 
-  const start = (id: string) => {
+  const start = async (id: string) => {
     const mine: Promise<void> = (running.get(id) ?? Promise.resolve())
       .then(() => readInvoice(app, id, stopping.signal))
       .catch((error) => giveUp(app, id, error, stopping.signal))
@@ -40,9 +39,10 @@ export function invoiceReading(app: App): Reading & { stop(): Promise<void> } {
   return {
     start,
     idle,
+    busy: () => running.size > 0,
     async resume() {
       const { rows } = await app.db.query<{ id: string }>(`select id from invoice where state = 'reading' order by created_at`);
-      for (const { id } of rows) start(id);
+      await Promise.all(rows.map(({ id }) => start(id)));
     },
     async stop() {
       stopping.abort();
@@ -67,8 +67,8 @@ async function giveUp(app: App, id: string, error: unknown, stopping: AbortSigna
 
 async function readInvoice(app: App, id: string, stopping: AbortSignal) {
   for (;;) {
-    const { rows } = await app.db.query<{ n: number; original_id: string; pdf_page: number | null; bytes: Buffer }>(
-      `select g.n, g.original_id, g.pdf_page, f.bytes from invoice_page g join invoice v on v.id = g.invoice_id join file f on f.id = g.original_id
+    const { rows } = await app.db.query<{ n: number; original_id: string; pdf_page: number | null }>(
+      `select g.n, g.original_id, g.pdf_page from invoice_page g join invoice v on v.id = g.invoice_id
        where g.invoice_id = $1 and v.state = 'reading' and g.read is null order by g.n limit 1`,
       [id],
     );
@@ -80,12 +80,14 @@ async function readInvoice(app: App, id: string, stopping: AbortSignal) {
     }
     const suppliers = await knownSuppliers(app.db);
     try {
-      const { page, image, width, height } = next.pdf_page ? await app.reader.pdfPage(next.bytes, next.pdf_page, suppliers) : await app.reader.photo(next.bytes, suppliers);
+      const file = await app.files.read(app.db, next.original_id);
+      if (!file) throw new Error('The photo is gone.');
+      const { page, image, width, height } = next.pdf_page ? await app.reader.pdfPage(file.bytes, next.pdf_page, suppliers) : await app.reader.photo(file.bytes, suppliers);
       await inTx(app.db, async (tx) => {
         // The page may have been photographed again, or the whole invoice deleted, while we read.
         const still = await tx.query('select 1 from invoice_page where invoice_id = $1 and n = $2 and original_id = $3 for update', [id, next.n, next.original_id]);
         if (!still.rowCount) return;
-        const fileId = await saveFile(tx, 'image/jpeg', image, app.now());
+        const fileId = await app.files.save(tx, 'image/jpeg', image, app.now());
         await tx.query('update invoice_page set read = $3, file_id = $4, width = $5, height = $6, page_no = $7, fresh = true where invoice_id = $1 and n = $2', [
           id,
           next.n,

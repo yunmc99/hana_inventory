@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import pg from 'pg';
-import { buildApp } from '../src/app';
+import { buildApp, type Deps } from '../src/app';
 import { createStore } from '../src/auth/account';
 import { openSession } from '../src/auth/session';
 import { connect, type Db } from '../src/db';
@@ -39,13 +39,13 @@ export type TestApp = Awaited<ReturnType<typeof testApp>>;
 
 export const STORE = { name: '하나마트', email: 'shop@store.example', password: 'mart-1234' };
 
-export async function testApp(extra?: (app: FastifyInstance) => void) {
+export async function testApp(extra?: (app: FastifyInstance) => void, more: Partial<Deps> = {}) {
   const { db, url, drop } = await testDb();
   const clock = { at: new Date('2026-12-29T15:00:00Z').getTime(), add: (ms: number) => void (clock.at += ms) };
   const now = () => new Date(clock.at);
   const mailer = new MemoryMailer();
   const reader = fakeReader();
-  const app = buildApp({ db, mailer, reader, now, timeZone: 'America/Denver', publicUrl: 'https://hana.example' });
+  const app = buildApp({ db, mailer, reader, now, timeZone: 'America/Denver', publicUrl: 'https://hana.example', ...more });
   extra?.(app);
   await app.ready();
   await createStore(db, STORE);

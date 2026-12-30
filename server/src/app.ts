@@ -8,7 +8,9 @@ import { dashboardRoutes } from './dashboard/routes';
 import type { Db } from './db';
 import { AppError } from './errors';
 import { fileRoutes } from './files/routes';
+import { Files } from './files/store';
 import type { InvoiceReader } from './invoices/reader';
+import { stayAwake } from './invoices/awake';
 import { invoiceReading, type Reading } from './invoices/reading';
 import { invoiceRoutes } from './invoices/routes';
 import type { Mailer } from './mail';
@@ -18,6 +20,7 @@ import { moveRoutes } from './products/move';
 import { productRoutes } from './products/routes';
 import { setupRoutes } from './setup/routes';
 import { stockRoutes } from './stock/routes';
+import { sendLess } from './unchanged';
 import { NOT_FOUND, webRoutes } from './web';
 
 export interface Deps {
@@ -30,13 +33,18 @@ export interface Deps {
   timeZone: string;
   /** Where phones reach this server, without a slash at the end. */
   publicUrl: string;
+  /** Where photos and PDFs are kept. Without it they are in the database. */
+  filesDir?: string;
   /** The exported web app, when this server also serves it. */
   webDir?: string;
+  /** The server gets the processor only while a request is open, as on Cloud Run. */
+  onlyWhileAsked?: boolean;
   log?: boolean;
 }
 
 declare module 'fastify' {
   interface FastifyInstance extends Pick<Deps, 'db' | 'mailer' | 'reader' | 'now' | 'timeZone' | 'publicUrl'> {
+    files: Files;
     reading: Reading;
   }
 }
@@ -44,15 +52,25 @@ declare module 'fastify' {
 export function buildApp(deps: Deps): FastifyInstance {
   const app = Fastify({ logger: deps.log ?? false });
   app.decorate('db', deps.db);
+  app.decorate('files', new Files(deps.filesDir));
   app.decorate('mailer', deps.mailer);
   app.decorate('reader', deps.reader);
   app.decorate('now', deps.now);
   app.decorate('timeZone', deps.timeZone);
   app.decorate('publicUrl', deps.publicUrl);
   const reading = invoiceReading(app);
-  app.decorate('reading', reading);
   app.addHook('onClose', () => reading.stop());
   requireSession(app);
+  sendLess(app);
+  const awake = deps.onlyWhileAsked ? stayAwake(app, reading) : async () => {};
+  app.decorate('reading', {
+    idle: reading.idle,
+    start: async (id: string) => void (await Promise.all([reading.start(id), awake()])),
+    resume: async () => {
+      await reading.resume();
+      await awake();
+    },
+  });
   app.register(multipart, { attachFieldsToBody: 'keyValues', limits: { fileSize: MAX_FILE, files: 20 } });
 
   app.setErrorHandler((error: Error & { statusCode?: number }, req, reply) => {

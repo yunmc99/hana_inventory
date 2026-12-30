@@ -58,7 +58,7 @@ export function supplierRoutes(app: FastifyInstance) {
   };
 
   app.get('/api/suppliers', async () => supplierList(app.db, app.timeZone));
-  app.get('/api/suppliers/:id', async (req) => supplierDetail(app.db, supplierId(req), app.timeZone));
+  app.get('/api/suppliers/:id', { config: { long: true } }, async (req) => supplierDetail(app.db, supplierId(req), app.timeZone));
   app.get('/api/suppliers/:id/stop-preview', async (req) => stopPreview(app.db, supplierId(req)));
 
   write(app, 'POST', '/api/suppliers', Input, async (tx, input) => {

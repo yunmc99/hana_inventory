@@ -1,6 +1,6 @@
 import { ApiError, createApi } from './client';
 
-const reply = (status: number, body: unknown) => ({ ok: status < 400, status, json: async () => body }) as Response;
+const reply = (status: number, body: unknown, etag?: string) => ({ ok: status < 300, status, headers: new Headers(etag ? { etag } : {}), json: async () => body }) as Response;
 /** Answers in order. A string is a broken connection. */
 function server(...answers: (Response | string)[]) {
   const seen: { url: string; method: string; headers: Record<string, string>; body?: string }[] = [];
@@ -73,4 +73,16 @@ test('읽기는 요청 번호 없이 한 번만 보낸다', async () => {
   await expect(api.get('/api/products')).rejects.toMatchObject({ code: 'offline' });
   expect(seen).toHaveLength(1);
   expect(id(seen[0]!)).toBeUndefined();
+});
+
+test('받은 목록에 번호가 있으면 다음에 같이 보내고, 바뀐 게 없으면 전에 받은 것을 돌려준다', async () => {
+  const { api, seen } = server(reply(200, [{ stock: 3 }], 'a1'), reply(304, {}, 'a1'), reply(200, [{ stock: 4 }], 'a2'), reply(200, {}), reply(200, [], 'b1'));
+  const first = await api.get('/api/products');
+  expect(await api.get('/api/products')).toBe(first);
+  expect(await api.get('/api/products')).toEqual([{ stock: 4 }]);
+  await api.get('/api/categories');
+  // Nothing of the shop stays behind after signing out.
+  api.forget();
+  await api.get('/api/products');
+  expect(seen.map((s) => s.headers['if-none-match'])).toEqual([undefined, 'a1', 'a1', undefined, undefined]);
 });

@@ -9,7 +9,8 @@ export type Db = pg.Pool;
 export type Tx = pg.PoolClient;
 
 export function connect(url: string): Db {
-  const pool = new pg.Pool({ connectionString: url, max: 10 });
+  // For now pg checks the certificate for `require` too, and prints a warning about it. This says what it does.
+  const pool = new pg.Pool({ connectionString: url.replace(/\bsslmode=require\b/, 'sslmode=verify-full'), max: 10 });
   // When the database restarts, every open connection reports an error. Without a listener that would stop the
   // whole server. The running request fails on its own, and the pool opens new connections for the next one.
   const lost = (error: Error) => console.error(`Lost a database connection: ${error.message}`);

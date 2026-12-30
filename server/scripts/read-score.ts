@@ -1,6 +1,7 @@
 import { type AskKind, codeKey, type Money, type ReadPart, toMoney, unread } from '@hana/core';
 import type { FastifyInstance } from 'fastify';
-import { readingPhoto, saveFile } from '../src/files/routes';
+import { readingPhoto } from '../src/files/routes';
+import { Files } from '../src/files/store';
 import { openPdf } from '../src/files/pdf';
 import { type LoadedLine, loadInvoice } from '../src/invoices/load';
 import { compose, knownSuppliers } from '../src/invoices/reading';
@@ -102,7 +103,7 @@ export async function tryInvoice(shop: Shop, bytes: Buffer): Promise<Tried> {
     const suppliers = await knownSuppliers(tx);
     const { rows } = await tx.query<{ id: string }>('insert into invoice (created_at) values ($1) returning id', [shop.now()]);
     const { id } = rows[0]!;
-    const original = await saveFile(tx, 'image/jpeg', Buffer.from('trial'), shop.now());
+    const original = await new Files().save(tx, 'image/jpeg', Buffer.from('trial'), shop.now());
     let n = 0;
     const add = async ({ page, width, height }: Awaited<ReturnType<Shop['reader']['photo']>>) =>
       tx.query('insert into invoice_page (invoice_id, n, original_id, read, width, height, page_no) values ($1, $2, $3, $4, $5, $6, $7)', [id, ++n, original, JSON.stringify(page), width, height, page.pageNo]);

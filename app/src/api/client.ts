@@ -27,19 +27,32 @@ const TRIES = 3;
 const READ = 10_000;
 const WRITE = 12_000;
 const UPLOAD = 45_000;
+/** This many long lists stay here, to be shown again when the server says that nothing changed. */
+const KEPT = 8;
 
 export type Api = ReturnType<typeof createApi>;
 
 export function createApi({ baseUrl, getToken, onSignedOut, onSilent, newId, fetch = globalThis.fetch.bind(globalThis), wait = (ms) => new Promise((done) => setTimeout(done, ms)) }: Options) {
+  const kept = new Map<string, { tag: string; data: unknown }>();
+  function keep(url: string, tag: string, data: unknown) {
+    kept.delete(url);
+    kept.set(url, { tag, data });
+    if (kept.size > KEPT) kept.delete(kept.keys().next().value!);
+  }
+
   async function call<T>(method: string, url: string, limit: number, headers: Record<string, string>, body?: BodyInit): Promise<T> {
     const token = getToken();
+    const had = method === 'GET' ? kept.get(url) : undefined;
     const stop = new AbortController();
     const timer = setTimeout(() => stop.abort(), limit);
     let res: Response;
     try {
-      res = await fetch(baseUrl + url, { method, headers: { ...(token && { authorization: `Bearer ${token}` }), ...headers }, body, signal: stop.signal });
+      res = await fetch(baseUrl + url, { method, headers: { ...(token && { authorization: `Bearer ${token}` }), ...(had && { 'if-none-match': had.tag }), ...headers }, body, signal: stop.signal });
       if (res.status >= 502) throw new Error('The server did not answer');
+      if (had && res.status === 304) return had.data as T;
       const data = await res.json().catch(() => ({}));
+      const tag = method === 'GET' && res.ok && res.headers.get('etag');
+      if (tag) keep(url, tag, data);
       if (res.ok) return data as T;
       if (res.status === 401 && data.code === 'login') onSignedOut();
       throw new ApiError(data.code ?? 'error', data.message ?? '잘 안 됐어요. 잠시 뒤에 다시 해 주세요.', res.status, data);
@@ -66,6 +79,8 @@ export function createApi({ baseUrl, getToken, onSignedOut, onSilent, newId, fet
   }
 
   return {
+    /** Drops every list that stayed here. */
+    forget: () => kept.clear(),
     get: <T>(url: string) => call<T>('GET', url, READ, {}),
     /** Where a photo is, and what has to be sent along to be allowed to see it. */
     file: (id: string) => ({ uri: `${baseUrl}/api/files/${id}`, headers: { authorization: `Bearer ${getToken()}` } }),

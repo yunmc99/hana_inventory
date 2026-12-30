@@ -33,7 +33,7 @@ export async function lockProduct(tx: Tx, id: string) {
 }
 
 export function productRoutes(app: FastifyInstance) {
-  app.get('/api/products', async (req) => {
+  app.get('/api/products', { config: { long: true } }, async (req) => {
     const { category, sub, sort, status } = List.parse(req.query);
     const order = status === 'stopped' ? 'p.stopped_at desc,' : SORT[sort];
     return listRows(
@@ -122,7 +122,7 @@ export function productRoutes(app: FastifyInstance) {
   write(app, 'POST', '/api/products/:id/photo', z.object({ photo: z.instanceof(Buffer) }), async (tx, { photo }, req) => {
     const id = idParam(req);
     const { photo_id: old } = await lockProduct(tx, id);
-    const photoId = await savePhoto(tx, photo, app.now());
+    const photoId = await savePhoto(tx, app.files, photo, app.now());
     await tx.query('update product set photo_id = $2 where id = $1', [id, photoId]);
     if (old) await tx.query('delete from file where id = $1', [old]);
     return { photoId };

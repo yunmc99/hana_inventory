@@ -16,7 +16,7 @@ export function write<S extends z.ZodType>(
   url: string,
   schema: S,
   fn: (tx: Tx, input: z.output<S>, req: FastifyRequest) => Promise<unknown>,
-  { done, ...config }: { open?: boolean; done?: (body: never, req: FastifyRequest) => void } = {},
+  { done, ...config }: { open?: boolean; done?: (body: never, req: FastifyRequest) => void | Promise<void> } = {},
 ) {
   app.route({
     method,
@@ -33,7 +33,7 @@ export function write<S extends z.ZodType>(
         await tx.query('insert into request_log (id, body, created_at) values ($1, $2, $3)', [id, JSON.stringify(body), app.now()]);
         return body;
       });
-      done?.(answer as never, req);
+      await done?.(answer as never, req);
       return answer;
     },
   });
