@@ -34,9 +34,11 @@ export function readPage(words: Word[], size: { width: number; height: number },
   const { supplier, hits } = findSupplier(flat, all, sums, suppliers);
   const table = findRows(all, sums, hits);
   const { rows } = table;
-  const layout = findLayout(rows, sums, supplier?.layout ?? null);
+  const layout = findLayout(table, sums, supplier?.layout ?? null);
   const lines = readRows(rows, sums, layout, table);
-  const last = rows.at(-1)?.row ?? null;
+  // What is out of stock can stand under the total.
+  const gone = lines.filter(({ line }) => line.out).map(({ row }) => row);
+  const last = (rows.findLast((row) => !gone.includes(row)) ?? rows.at(-1))?.row ?? null;
   const head = readHead(flat, all, last);
   const page = head.pageNo ?? 1;
   const items = lines.map(({ row, line }) => ({ ...line, page, area: areaOf([...row.own, ...row.more], size) }));
@@ -45,7 +47,7 @@ export function readPage(words: Word[], size: { width: number; height: number },
     supplier: supplier ? null : printedName(flat),
     ...head,
     layout,
-    lines: [...items, ...readCharges(all, sums, rows, size).map((line) => ({ ...line, page }))],
+    lines: [...items, ...readCharges(all, sums, last, new Set(gone.flatMap((row) => row.own)), size).map((line) => ({ ...line, page }))],
   };
 }
 
@@ -177,7 +179,10 @@ function findRows(all: Piece[], sums: Map<Piece, Sum>, hits: Hit[]): Table {
       else if (after && after.row - p.row < Math.min(0.38 * space, 1.5 * h)) after.more.push(p);
     }
   }
-  for (const r of rows) r.own.sort((a, b) => a.x - b.x);
+  for (const r of rows) {
+    r.own.sort((a, b) => a.x - b.x);
+    r.more = group(r.more, 0.4 * h).flatMap((line) => line.sort((a, b) => a.x - b.x));
+  }
   return { rows, titles, reach };
 }
 
@@ -222,23 +227,35 @@ const wholeTimes = (price: number, amount: number): number | null => {
 };
 
 /** The two places where price times quantity gives the amount most often. */
-function findLayout(rows: Row[], sums: Map<Piece, Sum>, known: Layout | null): Layout | null {
-  const lines = rows.map((row) => ({ m: sumsOf(row, sums), counts: row.own.flatMap((p) => printedCount(p.t)?.value ?? []) })).filter((l) => l.m.length > 1);
+function findLayout({ rows, titles }: Table, sums: Map<Piece, Sum>, known: Layout | null): Layout | null {
+  const lines = rows
+    .filter((row) => !saysOut(row.own))
+    .map((row) => ({ row: row.row, m: sumsOf(row, sums), counts: row.own.flatMap((p) => printedCount(p.t)?.value ?? []), weighed: row.own.some((p) => printedUnit(p.t) === 'lb') }))
+    .filter((l) => l.m.length > 1);
   if (!lines.length) return known;
   const usual = (n: number) => lines.filter((l) => l.m.length === n).length;
   const n = known && usual(known.n) * 3 >= lines.length ? known.n : lines.map((l) => l.m.length).sort((a, b) => usual(b) - usual(a) || a - b)[0]!;
+  // "10.00" can be a quantity. Times the price it gives the amount as well as the price times it does.
+  const isCount = Array.from({ length: n }, (_, i) => {
+    const column = lines.filter((l) => l.m.length === n).map(({ row, m }) => ({ row, at: m[i]!.piece.x }));
+    const off = (t: Piece) => Math.abs(t.x - around(t.row, column));
+    const title = [...titles].sort((a, b) => off(a) - off(b))[0];
+    return title !== undefined && COUNTED.test(title.t) && off(title) < 4 * title.h;
+  });
   let best: Layout | null = null;
   let most = -Infinity;
   for (let price = 0; price < n; price++) {
     for (let amount = 0; amount < n; amount++) {
-      if (price === amount) continue;
+      if (price === amount || isCount[price] || isCount[amount]) continue;
       let score = known?.n === n && known.price === price && known.amount === amount ? 3 : 0;
-      for (const { m, counts } of lines) {
+      // Without titles the price is the one next to the amount.
+      if (amount === price + 1) score += 0.5;
+      for (const { m, counts, weighed } of lines) {
         if (m.length !== n || !m[price]!.value) continue;
         const [p, a] = [m[price]!.value, m[amount]!.value];
         const times = wholeTimes(p, a);
         if (times !== null) score += counts.some((c) => Math.abs(c) === Math.abs(times)) ? 2 : 1;
-        else score += counts.some((c) => c % 1 && lineAmount(c, p) === a) ? 2 : -1;
+        else score += counts.some((c) => c % 1 && lineAmount(c, p) === a) ? (weighed ? 2 : 1) : -1;
       }
       if (score > most) [best, most] = [{ n, price, amount }, score];
     }
@@ -246,17 +263,25 @@ function findLayout(rows: Row[], sums: Map<Piece, Sum>, known: Layout | null): L
   return best;
 }
 
+/** What stands over the quantities. */
+const COUNTED = /^(?:QTY|QUANTIT|SHIPPED)/i;
+
+/** "OUT OF STOCK", also when a letter of it was not read. */
+const OUT = /UT?OFST?OCK|OUTFSTOCK|SOLDOUT|BACKORDER/;
+const saysOut = (words: Piece[]) => OUT.test(lettersOf(words)) || ['OUT', 'STOCK'].every((w) => words.some((p) => lettersOf([p]) === w));
+
 type Read = { row: Row; line: Omit<ReadLine, 'page' | 'area'> };
 
 function readRows(rows: Row[], sums: Map<Piece, Sum>, layout: Layout | null, { titles, reach }: Table): Read[] {
   const h = median(rows.flatMap((r) => r.own.map((p) => p.h)));
   // Where each sum ends, learned from the lines on which all of them were read.
-  const full = layout ? rows.map((row) => ({ row, m: sumsOf(row, sums) })).filter(({ m }) => m.length === layout.n) : [];
+  const isFull = (row: Row) => sumsOf(row, sums).length === layout?.n && !saysOut(row.own);
+  const full = rows.filter(isFull).map((row) => ({ row, m: sumsOf(row, sums) }));
   const edges = Array.from({ length: layout?.n ?? 0 }, (_, i) => full.map(({ row, m }) => ({ row: row.row, at: m[i]!.piece.right })));
   const pick = (row: Row): [Sum | null, Sum | null] => {
     const m = sumsOf(row, sums);
     if (!layout) return [null, null];
-    if (m.length === layout.n) return [m[layout.price]!, m[layout.amount]!];
+    if (isFull(row)) return [m[layout.price]!, m[layout.amount]!];
     if (!full.length) return [null, null];
     const at = edges.map((e) => around(row.row, e));
     const apart = Math.min(...at.slice(1).map((x, i) => x - at[i]!), Infinity);
@@ -282,11 +307,11 @@ function readRows(rows: Row[], sums: Map<Piece, Sum>, layout: Layout | null, { t
     if (unitPiece) used.add(unitPiece);
 
     // A heading such as "OUT OF STOCK" is about the lines under it, unless this very line has nothing to pay.
-    const says = (words: Piece[]) => OUT.test(lettersOf(words)) || ['OUT', 'STOCK'].every((w) => words.some((p) => lettersOf([p]) === w));
-    const saysOut = says(row.own) || says(row.more);
+    const [here, close] = [saysOut(row.own), saysOut(row.more)];
     const nothing = !amount?.value && !price?.value;
-    const out = nothing && (saysOut || gone || count?.value === 0);
-    gone = !nothing ? saysOut : gone || (saysOut && !says(row.own));
+    // "Item out of stock" can stand where the amount would be, after the price.
+    const out = (nothing && (close || gone || count?.value === 0)) || (here && !amount?.value);
+    gone = !nothing ? here || close : gone || (close && !here);
 
     const unsure = new Set<ReadPart>();
     if (!row.code || !row.code.sure) unsure.add('code');
@@ -307,6 +332,7 @@ function readRows(rows: Row[], sums: Map<Piece, Sum>, layout: Layout | null, { t
     }
     const unit = count?.unit ?? (unitPiece && printedUnit(unitPiece.t)) ?? counts.titled(row) ?? (seen ? null : 'box');
     if (!unit && !out) unsure.add('unit');
+    if (!out && unit !== 'lb' && Number(qty) % 1) unsure.add('qty');
     const order: ReadPart[] = ['code', 'qty', 'unit', 'unitPrice', 'amount'];
     return {
       row,
@@ -325,9 +351,6 @@ function readRows(rows: Row[], sums: Map<Piece, Sum>, layout: Layout | null, { t
   });
 }
 
-/** "OUT OF STOCK", also when a letter of it was not read. */
-const OUT = /UT?OFST?OCK|OUTFSTOCK|SOLDOUT|BACKORDER/;
-
 type Paid = { row: Row; price: Sum | null; amount: Sum | null; times: number | null };
 
 /** Finds the quantities: the numbers that, times the price, give the amount stand in one or two columns. */
@@ -343,7 +366,7 @@ function findCounts(paid: Paid[], titles: Piece[], h: number) {
     }),
   );
   let main: { at: number; row: number }[] = crowd(points, 1.5 * h);
-  if (!main.length) main = titles.filter((t) => /^(?:QTY|QUANTIT|SHIPPED)/i.test(t.t)).map((t) => ({ at: t.x, row: t.row }));
+  if (!main.length) main = titles.filter((t) => COUNTED.test(t.t)).map((t) => ({ at: t.x, row: t.row }));
   const inMain = (row: Row) => row.own.some((p) => main.length > 0 && near(p.x, around(row.row, main), 1.5 * h) && thin(p));
   const other = crowd(points.filter((p) => !inMain(p.from)), 1.5 * h);
 
@@ -424,10 +447,9 @@ function areaOf(words: Piece[], { width, height }: { width: number; height: numb
 }
 
 /** Delivery, fuel, taxes and discounts. They stand under the goods, one to a line. */
-function readCharges(all: Piece[], sums: Map<Piece, Sum>, rows: Row[], size: { width: number; height: number }): Omit<ReadLine, 'page'>[] {
+function readCharges(all: Piece[], sums: Map<Piece, Sum>, last: number | null, not: Set<Piece>, size: { width: number; height: number }): Omit<ReadLine, 'page'>[] {
   const h = median(all.map((p) => p.h));
-  const last = rows.at(-1)?.row ?? -Infinity;
-  return group(all.filter((p) => p.row > last + 0.6 * h), 0.4 * h).flatMap((line) => {
+  return group(all.filter((p) => p.row > (last ?? -Infinity) + 0.6 * h && !not.has(p)), 0.4 * h).flatMap((line) => {
     const words = [...line].sort((a, b) => a.x - b.x);
     const text = lettersOf(words);
     const sum = words.flatMap((p) => sums.get(p) ?? []).at(-1);

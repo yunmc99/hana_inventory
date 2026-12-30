@@ -11,7 +11,8 @@
     "account": "tsx --env-file-if-exists=../.env scripts/account.ts",
     "import": "tsx --env-file-if-exists=../.env scripts/import.ts",
     "backup": "tsx --env-file-if-exists=../.env scripts/backup.ts",
-    "restore": "tsx --env-file-if-exists=../.env scripts/restore.ts"
+    "restore": "tsx --env-file-if-exists=../.env scripts/restore.ts",
+    "read-test": "tsx --env-file-if-exists=../.env scripts/read-test.ts"
   },
   "dependencies": {
     "@fastify/multipart": "^10.1.10",

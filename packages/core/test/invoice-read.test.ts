@@ -101,6 +101,47 @@ test('개당 가격 칸이 같이 있어도 단가와 금액은 곱이 맞는 �
   for (const page of [after, before]) expect(items(page).map((l) => [l.qty, l.unitPrice, l.amount])).toEqual(GOODS.map((g) => [g[2], g[6], g[7]]));
 });
 
+// ---- A paper that prints quantities as "10.00". Columns: line, code, shipped, unit, name, pack, unit price, total, price of one piece.
+
+const CENTS = [60, 160, 420, 540, 700, 1300, 1600, 1850, 2150];
+const CENT_TITLES = ['No', 'ITEM#', 'QTY', 'UOM', 'DESCRIPTION', 'PACK', 'Unit Price', 'TOTAL', 'Unit Pr(EA)'];
+const cents = (rows: string[][]) => rows.map(([no, code, qty, unit, , name, price, amount, one]) => [no!, code!, qty!, unit!, name!, '12/ 10 OZ', price!, amount!, one!]);
+const WHOLE = cents([
+  ['1', 'NS2140', '10.00', 'EA', '', 'SHRIMP CHIPS SPICY', '25.00', '250.00', '25.00'],
+  ['2', 'NS2155', '1.00', 'CS', '', 'CHOCO STICK ORIGINAL', '48.00', '48.00', '4.00'],
+  ['3', 'JM0310', '1.00', 'CS', '', 'HOT NOODLE BOWL', '60.00', '60.00', '5.00'],
+  ['4', 'GR7702', '8.00', 'EA', '', 'SESAME OIL ROASTED', '4.00', '32.00', '4.00'],
+]);
+const numbers = (page: ReadPage) => items(page).map((l) => [l.qty, l.unitPrice, l.amount, l.unsure]);
+
+test('수량을 10.00처럼 적는 종이에서 수량과 단가를 바꿔 읽지 않는다', () => {
+  const right = [['10', '25.00', '250.00', []], ['1', '48.00', '48.00', []], ['1', '60.00', '60.00', []], ['8', '4.00', '32.00', []]];
+  // The title of the column says it, also when we remembered it wrong.
+  expect(numbers(read(sheet(WHOLE, { columns: CENTS, titles: CENT_TITLES })))).toEqual(right);
+  expect(numbers(read(sheet(WHOLE, { columns: CENTS, titles: CENT_TITLES }), [{ ...GANA, layout: { n: 4, price: 0, amount: 2 } }]))).toEqual(right);
+  // Without titles: the price is the one next to the amount.
+  expect(numbers(read(sheet(WHOLE, { columns: CENTS, titles: [] })))).toEqual(right);
+  // Without titles, and the quantity after the price: only prices have cents.
+  const turned = WHOLE.map((row, i) => [row[0]!, row[1]!, i ? row[6]! : '25.50', row[3]!, row[4]!, row[5]!, row[2]!, i ? row[7]! : '255.00', '']);
+  expect(numbers(read(sheet(turned, { columns: CENTS, titles: [] })))).toEqual([['10', '25.50', '255.00', []], ...right.slice(1)]);
+});
+
+test('줄 끝에 "Item out of stock"이라고 적힌 줄은 단가가 있어도 품절이다', () => {
+  const gone = ['5', 'GR7719', '1.00', 'CS', 'SOY SAUCE JIN', '15/ 17 OZ', '21.00', 'Item out of stock', ''];
+  const look = { columns: CENTS, titles: CENT_TITLES };
+  const out = { code: 'GR7719', qty: '1', out: true, unsure: [] };
+  expect(items(read(sheet([...WHOLE, gone], look)))[4]).toMatchObject(out);
+  // Also on a page of its own, where no line has an amount.
+  expect(items(read(sheet([gone, ['6', 'PK1008', ...gone.slice(2)]], look)))).toMatchObject([out, { ...out, code: 'PK1008' }]);
+  // The sums can stand between the goods and what is out.
+  const sum = (name: string, amount: string) => ['', '', '', '', '', '', name, amount, ''];
+  const page = read(sheet([...WHOLE, sum('SUBTOTAL', '390.00'), sum('DELIVERY', '15.00'), sum('TOTAL', '405.00'), [], gone], { ...look, foot: [] }));
+  expect(page).toMatchObject({ total: '405.00' });
+  expect(page.lines.map((l) => [l.kind, l.code ?? l.name, l.out])).toEqual([...WHOLE.map((row) => ['item', row[1], false]), ['item', 'GR7719', true], ['charge', 'DELIVERY', false]]);
+  // Not when the line is paid for.
+  expect(items(read(sheet(change(4, { 5: 'SOY SAUCE JIN WAS OUT OF STOCK' }))))[4]).toMatchObject({ qty: '4', amount: '167.20', out: false, unsure: [] });
+});
+
 test('수량이 안 읽혔는데 단가와 금액이 같으면 1이다. 다르면 금액 ÷ 단가를 넣어 두고 묻는다', () => {
   expect(items(read(sheet(change(2, { 2: '' }))))[2]).toMatchObject({ qty: '1', unsure: [] });
   // "2.00" for "22.00" would make this 11 boxes, so nobody takes it for granted.
@@ -174,6 +215,9 @@ test('단가와 금액이 0이면 무상, 품절이라고 적혔거나 보낸 �
 test('"OUT OF STOCK ITEMS"라는 제목 아래에 가격 없이 나온 줄은 품절이다', () => {
   const rows = [...GOODS.slice(0, 6), ['', '', '', '', '', 'OUT OF STOCK ITEMS', '', '', ''], ['7', 'DR5501', '2', 'CS', '24/500ML', 'BARLEY TEA', '', '', '']];
   expect(items(read(sheet(rows))).map((l) => [l.code, l.out, l.unsure])).toEqual([...GOODS.slice(0, 6).map((g) => [g[1], false, []]), ['DR5501', true, []]]);
+  // Its words can come in any order, with a space lost.
+  const turned = sheet([...GOODS.slice(0, 6), ['', '', '', 'OUT', '', 'OFSTOCK', 'ITEMS', '', ''], rows[7]!]).sort((a, b) => Number(a.t === 'OUT') - Number(b.t === 'OUT'));
+  expect(items(read(turned)).at(-1)).toMatchObject({ code: 'DR5501', out: true, unsure: [] });
   // The title and the line can also end up in one row.
   expect(items(read(sheet(change(6, { 3: 'OUT', 5: 'BARLEY TEA', 6: 'OF', 7: 'STOCK' }))))[6]).toMatchObject({ code: 'DR5501', out: true, unsure: [] });
 });
@@ -196,6 +240,8 @@ test('빼기나 괄호가 붙은 금액은 음수다', () => {
 test('무게로 파는 줄은 lb이고 수량은 소수다. 센트에서 반올림한 금액은 맞는 것으로 본다', () => {
   const lb = items(read(sheet(change(3, { 2: '12.35', 3: 'LB', 6: '3.99', 7: '49.28' }))))[3];
   expect(lb).toMatchObject({ qty: '12.35', unit: 'lb', unitPrice: '3.99', amount: '49.28', unsure: [] });
+  // Nobody sends 12.35 boxes.
+  expect(items(read(sheet(change(3, { 2: '12.35', 3: 'CS', 6: '3.99', 7: '49.28' }))))[3]).toMatchObject({ unit: 'box', unsure: ['qty'] });
 });
 
 test('단위가 수량에 붙어 있거나, 칸 제목이 CASE와 EACH면 그것으로 안다. 이 종이에 단위가 아예 없으면 박스다', () => {

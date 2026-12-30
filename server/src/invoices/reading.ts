@@ -94,7 +94,7 @@ async function readInvoice(app: App, id: string, stopped: { now: boolean }) {
   }
 }
 
-async function knownSuppliers(db: Db): Promise<KnownSupplier[]> {
+export async function knownSuppliers(db: Db | Tx): Promise<KnownSupplier[]> {
   const { rows } = await db.query<KnownSupplier>(
     `select s.id, s.name, s.invoice_layout as layout, array(select i.code from supplier_item i where i.supplier_id = s.id and i.code is not null order by i.code) as codes from supplier s order by s.id`,
   );

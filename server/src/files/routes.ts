@@ -36,18 +36,22 @@ export async function savePhoto(tx: Tx, photo: Buffer, at: Date): Promise<string
   return saveFile(tx, 'image/jpeg', small, at);
 }
 
+/** An invoice photo the way it is kept for reading: upright, and no larger than that needs. */
+export const readingPhoto = (photo: Buffer) =>
+  sharp(photo)
+    .rotate()
+    .resize({ width: READING_SIDE, height: READING_SIDE, fit: 'outside', withoutEnlargement: true })
+    .jpeg({ quality: 88 })
+    .toBuffer({ resolveWithObject: true })
+    .catch(noPhoto);
+
 const noPhoto = () => {
   throw new AppError('bad_photo', '사진 파일이 아니에요.');
 };
 
 export function fileRoutes(app: FastifyInstance) {
   write(app, 'POST', '/api/photos', z.object({ photo: z.instanceof(Buffer) }), async (tx, { photo }): Promise<PhotoAdded> => {
-    const { data, info } = await sharp(photo)
-      .rotate()
-      .resize({ width: READING_SIDE, height: READING_SIDE, fit: 'outside', withoutEnlargement: true })
-      .jpeg({ quality: 88 })
-      .toBuffer({ resolveWithObject: true })
-      .catch(noPhoto);
+    const { data, info } = await readingPhoto(photo);
     return { photoId: await saveFile(tx, 'image/jpeg', data, app.now()), width: info.width, height: info.height, ...(await checkPhoto(data)) };
   });
 

@@ -17,7 +17,7 @@ export const config = () => ({
 });
 
 /** Which day it is in the shop. A misspelled name would quietly mean London time, so it stops the server. */
-function timeZone() {
+export function timeZone() {
   const name = need('TZ');
   try {
     return new Intl.DateTimeFormat('en', { timeZone: name }).resolvedOptions().timeZone;
