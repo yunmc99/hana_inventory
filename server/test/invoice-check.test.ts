@@ -255,10 +255,8 @@ test('박스당 개수, 무게로 파는 것의 개수, 무상, 반품, 크게 �
   v = await view(id);
   expect(v.lines.map((l) => [l.state, l.got, l.lbCount])).toEqual([['ok', 2, null], ['ok', 12.35, 4], ['ok', 0, null], ['ok', -1, null], ['ok', 2, null]]);
   expect(v.lines[0]!.perBox).toBe(24);
-  // The beef and the tea were counted today, after the invoice.
-  expect(v).toMatchObject({ problems: ['counted'], leftToCheck: 0, canFinish: false });
-  await problem(id, 'counted', false);
-  expect((await view(id)).canFinish).toBe(true);
+  // The beef and the tea were counted today, but as new products: those were these goods.
+  expect(v).toMatchObject({ problems: [], leftToCheck: 0, canFinish: true });
   expect(chips).toBe(v.lines[4]!.product!.id);
 });
 
