@@ -3,6 +3,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { type Sort, useCategories, useProducts } from '../../../src/api/hooks';
+import { wayOf } from '../../../src/product/open';
+import { AddSheet } from '../../../src/scan/AddSheet';
 import { CountSheet } from '../../../src/stock/CountSheet';
 import { PickBar } from '../../../src/stock/PickBar';
 import { ScanButton, SearchBar } from '../../../src/stock/SearchBar';
@@ -30,6 +32,7 @@ export default function CategoryStock() {
   const [sub, setSub] = useState('');
   const [order, setOrder] = useState(0);
   const [text, setText] = useState('');
+  const [adding, setAdding] = useState(false);
   const [picked, setPicked] = useState<ProductRow | null>(null);
   const { sort, name: sortName } = SORTS[order]!;
   const products = useProducts({ category: id, sub, sort });
@@ -40,6 +43,12 @@ export default function CategoryStock() {
   const shown = (searching ? found.query.data : products.data) ?? [];
   const all = shown.length > 0 && shown.every((p) => picks.has(p.id));
   const title = searching ? found.title : category ? `${category.name} ${countText(category.total)}가지` : '재고';
+  // Goods without a category are on this page too, but nothing is added to them.
+  const own = category && id !== 'none' ? category : null;
+  const add = (pathname: '/scan' | '/scan/new') => {
+    setAdding(false);
+    router.push({ pathname, params: wayOf({ from: 'stock', into: id, sub }) });
+  };
   const press = picks.on ? picks.toggle : setPicked;
   const back = { label: '전체 카테고리로', go: () => goBack(router, '/stock') };
   return (
@@ -58,7 +67,7 @@ export default function CategoryStock() {
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6, marginBottom: -10 }}>
             <ScrollView horizontal role="tablist" showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ gap: 20, paddingHorizontal: 20 }}>
               {['', ...(category?.subs ?? [])].map((s) => (
-                <Press key={s} accessibilityRole="tab" accessibilityState={{ selected: s === sub }} onPress={() => setSub(s)} style={[styles.tab, s === sub && { borderBottomColor: color.ink }]}>
+                <Press key={s} accessibilityRole="tab" aria-selected={s === sub} onPress={() => setSub(s)} style={[styles.tab, s === sub && { borderBottomColor: color.ink }]}>
                   <Txt size={18} weight={700} tint={s === sub ? color.ink : color.muted}>{s || '전체'}</Txt>
                 </Press>
               ))}
@@ -82,7 +91,7 @@ export default function CategoryStock() {
               air={PRODUCT_AIR}
               label={PRODUCT_LABEL}
               cell={(p) => <ProductCell product={p} picked={picks.on ? picks.has(p.id) : undefined} onPress={press} />}
-              empty={<Empty title="아직 상품이 없어요">{sub ? '상품을 고칠 때 이 종류를 고르세요.' : '새 상품을 넣을 때 이 카테고리를 고르세요.'}</Empty>}
+              empty={<Empty title="아직 상품이 없어요">{own ? '아래 “상품 추가”를 누르세요.' : '모든 상품에 카테고리가 있어요.'}</Empty>}
             />
           )}
         </Loaded>
@@ -92,8 +101,10 @@ export default function CategoryStock() {
       ) : (
         <Footer>
           <Pill tone="light" style={{ flex: 1 }} onPress={picks.start}>여러 개 고르기</Pill>
+          {own && <Pill icon="plus" style={{ flex: 1 }} onPress={() => setAdding(true)}>상품 추가</Pill>}
         </Footer>
       )}
+      {adding && own && <AddSheet place={[own.name, sub].filter(Boolean).join(', ')} onScan={() => add('/scan')} onBare={() => add('/scan/new')} onClose={() => setAdding(false)} />}
       {picked && <CountSheet key={picked.id} product={picked} onClose={() => setPicked(null)} />}
     </>
   );

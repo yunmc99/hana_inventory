@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { useAct, useProduct, useUndo } from '../../../src/api/hooks';
 import { api, queries, useOnline } from '../../../src/api/session';
 import { type Ended, EraseSheet } from '../../../src/product/EraseSheet';
-import { type From, fromOf, leave } from '../../../src/product/open';
+import { leave, type Way, wayOf } from '../../../src/product/open';
 import { Parts } from '../../../src/product/Parts';
 import { ProductForm } from '../../../src/product/ProductForm';
 import { Ask } from '../../../src/ui/Ask';
@@ -16,7 +16,7 @@ import { Header } from '../../../src/ui/Screen';
 import { color } from '../../../src/ui/theme';
 import { useToast } from '../../../src/ui/Toast';
 
-function End({ product: p, from, onStopped }: { product: ProductDetail; from: From; onStopped: () => void }) {
+function End({ product: p, way, onStopped }: { product: ProductDetail; way: Way; onStopped: () => void }) {
   const router = useRouter();
   const toast = useToast();
   const online = useOnline();
@@ -36,7 +36,7 @@ function End({ product: p, from, onStopped }: { product: ProductDetail; from: Fr
       return onStopped();
     }
     toast.show(`${p.name} 지움`);
-    leave(router, from);
+    leave(router, way);
     queries.removeQueries({ queryKey: ['product', p.id] });
   };
   return (
@@ -55,10 +55,10 @@ function End({ product: p, from, onStopped }: { product: ProductDetail; from: Fr
 
 export default function Edit() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ id: string; from?: string }>();
-  const from = fromOf(params.from);
+  const params = useLocalSearchParams<{ id: string; from?: string; into?: string; sub?: string }>();
+  const way = wayOf(params);
   const product = useProduct(params.id);
-  const back = { label: '뒤로', go: () => goBack(router, { pathname: '/product/[id]', params: { id: params.id, from } }) };
+  const back = { label: '뒤로', go: () => goBack(router, { pathname: '/product/[id]', params: { id: params.id, ...way } }) };
   return (
     <>
       {!product.data && <Header title="상품 고치기" back={back} />}
@@ -72,8 +72,8 @@ export default function Edit() {
             onSaved={back.go}
             below={
               <>
-                <Parts product={p} from={from} />
-                <End product={p} from={from} onStopped={back.go} />
+                <Parts product={p} way={way} />
+                <End product={p} way={way} onStopped={back.go} />
               </>
             }
           />

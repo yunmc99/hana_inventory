@@ -2,7 +2,7 @@ import type { ProductRow } from '@hana/core';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useSimilar } from '../../../src/api/hooks';
-import { fromOf } from '../../../src/product/open';
+import { wayOf } from '../../../src/product/open';
 import { BindAsk, type What } from '../../../src/scan/BindAsk';
 import { SearchBar } from '../../../src/stock/SearchBar';
 import { SearchList, useFound } from '../../../src/stock/SearchList';
@@ -18,7 +18,7 @@ const Hint = ({ children }: { children: string }) => <Txt weight={700} tint={col
 /** Picks the product that a barcode or a supplier's item belongs to. `name` puts the products that sound alike first. */
 export default function Bind() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ code?: string; item?: string; moving?: string; name?: string; size?: string; from?: string }>();
+  const params = useLocalSearchParams<{ code?: string; item?: string; moving?: string; name?: string; size?: string; from?: string; into?: string; sub?: string }>();
   const [text, setText] = useState('');
   const [picked, setPicked] = useState<ProductRow | null>(null);
   const found = useFound(text);
@@ -52,7 +52,7 @@ export default function Bind() {
       ) : (
         <Empty title={ask} />
       )}
-      {picked && <BindAsk product={picked} what={what} from={fromOf(params.from)} onClose={() => setPicked(null)} />}
+      {picked && <BindAsk product={picked} what={what} way={wayOf(params)} onClose={() => setPicked(null)} />}
     </>
   );
 }

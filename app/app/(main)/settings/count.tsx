@@ -146,7 +146,7 @@ export default function FirstCount() {
         </Sheet>
       )}
       {fixing && <CountSheet key={fixing.id} product={fixing} onClose={() => setFixing(null)} />}
-      {scanning && <Scanner from="count" onProduct={found} close={{ label: '목록으로', go: () => setScanning(false) }} />}
+      {scanning && <Scanner way={{ from: 'count' }} onProduct={found} close={{ label: '목록으로', go: () => setScanning(false) }} />}
     </>
   );
 }

@@ -8,8 +8,8 @@ import { BindAsk } from './BindAsk';
 import { Finder } from './Finder';
 import { TypeCode } from './TypeCode';
 import { Unknown } from './Unknown';
-import type { From } from '../product/open';
-import { Icon } from '../ui/Icon';
+import type { Way } from '../product/open';
+import { Icon, type IconName } from '../ui/Icon';
 import { useBackKey } from '../ui/back';
 import { IconButton } from '../ui/Press';
 import { MenuButton, OfflineBand } from '../ui/Screen';
@@ -21,14 +21,18 @@ import { Title, Txt } from '../ui/Txt';
 const SHOW = 500;
 
 type Props = {
-  from: From;
+  way: Way;
   onProduct: (product: ProductDetail) => void;
   /** Set when the camera covers another screen. */
-  close?: { label: string; go: () => void };
+  close?: { label: string; icon?: IconName; go: () => void };
+  /** The shelf that goods are being added to. */
+  adding?: string;
+  /** Something is asked over the camera, so it must not read on. */
+  paused?: boolean;
 };
 
 /** The camera with everything that can follow a barcode: a product, a new one, or a question where it belongs. */
-export function Scanner({ from, onProduct, close }: Props) {
+export function Scanner({ way, onProduct, close, adding, paused = false }: Props) {
   useBackKey(close?.go);
   const router = useRouter();
   const toast = useToast();
@@ -75,12 +79,22 @@ export function Scanner({ from, onProduct, close }: Props) {
     }
   };
 
+  const bare = () => {
+    setTyping(false);
+    router.push({ pathname: '/scan/new', params: way });
+  };
+
   return (
     <View style={{ flex: 1, backgroundColor: '#2A211A' }}>
-      <Finder shown={shown} active={shown && !typing && !busy && !unknown} onCode={(raw) => look(raw, true)} onType={() => setTyping(true)} />
+      <Finder shown={shown} active={shown && !typing && !busy && !unknown && !paused} onCode={(raw) => look(raw, true)} onType={() => setTyping(true)} onBare={adding ? bare : undefined} />
       <Title style={styles.unseen}>바코드 스캔</Title>
-      {!unknown && close && <IconButton icon="back" label={close.label} tint={color.white} onPress={close.go} style={[styles.round, { position: 'absolute', left: 12, top: top + 12 }]} />}
+      {!unknown && close && <IconButton icon={close.icon ?? 'back'} label={close.label} tint={color.white} onPress={close.go} style={[styles.round, { position: 'absolute', left: 12, top: top + 12 }]} />}
       {!unknown && <MenuButton tint={color.white} style={[styles.round, { position: 'absolute', right: 12, top: top + 12 }]} />}
+      {!unknown && adding && (
+        <View style={[styles.adding, { top: top + 12 }]}>
+          <View style={styles.pill}><Txt size={18} weight={700} numberOfLines={1} style={{ flexShrink: 1 }}>{adding}에 추가하는 중</Txt></View>
+        </View>
+      )}
       <View style={{ position: 'absolute', left: 0, right: 0, top: top + 76 }}><OfflineBand /></View>
       {name && (
         <View role="status" aria-live="polite" style={styles.found}>
@@ -96,13 +110,13 @@ export function Scanner({ from, onProduct, close }: Props) {
           suggest={unknown.suggest}
           fromInvoice={unknown.fromInvoice}
           onClose={() => setCode(null)}
-          onNew={() => router.push({ pathname: '/scan/new', params: { code: unknown.code, from } })}
-          onBind={() => router.push({ pathname: '/scan/bind', params: { code: unknown.code, from } })}
+          onNew={() => router.push({ pathname: '/scan/new', params: { code: unknown.code, ...way } })}
+          onBind={() => router.push({ pathname: '/scan/bind', params: { code: unknown.code, ...way } })}
           onSuggest={() => setAsking(unknown.suggest)}
         />
       )}
-      {typing && <TypeCode busy={busy} problem={problem} onFind={(raw) => look(raw, false)} onClose={() => (setTyping(false), setProblem(null))} onNew={() => (setTyping(false), router.push({ pathname: '/scan/new', params: { from } }))} />}
-      {asking && unknown && <BindAsk product={asking} what={{ code: unknown.code }} from={from} onClose={() => setAsking(null)} />}
+      {typing && <TypeCode busy={busy} problem={problem} onFind={(raw) => look(raw, false)} onClose={() => (setTyping(false), setProblem(null))} onNew={bare} />}
+      {asking && unknown && <BindAsk product={asking} what={{ code: unknown.code }} way={way} onClose={() => setAsking(null)} />}
     </View>
   );
 }
@@ -111,5 +125,6 @@ const styles = StyleSheet.create({
   unseen: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
   round: { width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(20,28,32,0.55)' },
   found: { position: 'absolute', left: 16, right: 16, top: '65%', alignItems: 'center' },
-  pill: { minHeight: 52, maxWidth: '100%', paddingLeft: 16, paddingRight: 22, borderRadius: 26, backgroundColor: color.yellow, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  adding: { position: 'absolute', left: 74, right: 74, alignItems: 'center' },
+  pill: { minHeight: 52, maxWidth: '100%', paddingHorizontal: 20, borderRadius: 26, backgroundColor: color.yellow, flexDirection: 'row', alignItems: 'center', gap: 8 },
 });

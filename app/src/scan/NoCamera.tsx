@@ -5,9 +5,9 @@ import { Title, Txt } from '../ui/Txt';
 import { Barcode } from './Barcode';
 import { Controls } from './Controls';
 
-type Props = { title: string; reason: string; onType: () => void; allow?: { name: string; go: () => void } };
+type Props = { title: string; reason: string; onType: () => void; onBare?: () => void; allow?: { name: string; go: () => void } };
 
-export const NoCamera = ({ title, reason, onType, allow }: Props) => (
+export const NoCamera = ({ title, reason, onType, onBare, allow }: Props) => (
   <>
     <View style={styles.middle}>
       <Barcode tint="rgba(255,255,255,0.28)" width={210} height={96} />
@@ -15,7 +15,7 @@ export const NoCamera = ({ title, reason, onType, allow }: Props) => (
       <Txt size={18} tint={color.white} center line={1.55} style={{ marginTop: 8 }}>{reason}</Txt>
       {allow && <Pill tone="white" onPress={allow.go} style={{ marginTop: 24, paddingHorizontal: 30 }}>{allow.name}</Pill>}
     </View>
-    <Controls onType={onType} />
+    <Controls onType={onType} onBare={onBare} />
   </>
 );
 

@@ -7,7 +7,7 @@ import { api, useOnline } from '../../../src/api/session';
 import { ProductPicture } from '../../../src/art/ProductPicture';
 import { ReceiveSheet } from '../../../src/order/ReceiveSheet';
 import { orderText, wasBought } from '../../../src/product/history';
-import { type From, fromOf, HOME, leave } from '../../../src/product/open';
+import { homeOf, leave, type Way, wayOf } from '../../../src/product/open';
 import { Top } from '../../../src/product/Top';
 import { useCount } from '../../../src/stock/useCount';
 import { goBack } from '../../../src/ui/back';
@@ -36,7 +36,8 @@ function Bought({ row, onReceive }: { row: HistoryRow; onReceive: () => void }) 
   );
 }
 
-function Product({ product: p, from }: { product: ProductDetail; from: From }) {
+function Product({ product: p, way }: { product: ProductDetail; way: Way }) {
+  const { from } = way;
   const router = useRouter();
   const online = useOnline();
   const count = useCount(p.stock);
@@ -52,8 +53,8 @@ function Product({ product: p, from }: { product: ProductDetail; from: From }) {
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ flex: 1 }}>
         <Top
           title={p.name}
-          back={{ label: from === 'scan' ? '카메라로' : '뒤로', go: () => goBack(router, HOME[from]) }}
-          action={<TextButton onPress={() => router.push({ pathname: '/product/edit', params: { id: p.id, from } })}>고치기</TextButton>}
+          back={{ label: from === 'scan' ? '카메라로' : '뒤로', go: () => goBack(router, homeOf(way)) }}
+          action={<TextButton onPress={() => router.push({ pathname: '/product/edit', params: { id: p.id, ...way } })}>고치기</TextButton>}
           picture={<ProductPicture product={p} width={96} />}
         >
           {!!p.size && <Txt tint={color.soft}>{p.size}</Txt>}
@@ -87,7 +88,7 @@ function Product({ product: p, from }: { product: ProductDetail; from: From }) {
       ) : from === 'scan' ? (
         <Footer>
           {!p.stoppedAt && <Pill tone="light" style={{ width: 128 }} onPress={order}>발주하기</Pill>}
-          <Pill icon="scan" style={{ flex: 1 }} onPress={() => leave(router, 'scan')}>다음 스캔</Pill>
+          <Pill icon="scan" style={{ flex: 1 }} onPress={() => leave(router, way)}>다음 스캔</Pill>
         </Footer>
       ) : !p.stoppedAt ? (
         <Footer>
@@ -101,13 +102,13 @@ function Product({ product: p, from }: { product: ProductDetail; from: From }) {
 
 export default function ProductPage() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ id: string; from?: string }>();
-  const from = fromOf(params.from);
+  const params = useLocalSearchParams<{ id: string; from?: string; into?: string; sub?: string }>();
+  const way = wayOf(params);
   const product = useProduct(params.id);
   return (
     <>
-      {!product.data && <Header title="상품" back={{ label: '뒤로', go: () => goBack(router, HOME[from]) }} />}
-      <Loaded query={product}>{(p) => <Product key={p.id} product={p} from={from} />}</Loaded>
+      {!product.data && <Header title="상품" back={{ label: '뒤로', go: () => goBack(router, homeOf(way)) }} />}
+      <Loaded query={product}>{(p) => <Product key={p.id} product={p} way={way} />}</Loaded>
     </>
   );
 }

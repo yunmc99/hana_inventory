@@ -27,13 +27,15 @@ type Props = {
   /** The name on an English invoice, which also says what kind of goods it is. */
   hint?: string;
   onSaved: (id: string) => void;
+  /** Set when goods are added to a shelf one after another. It goes back to the shelf then, and `more` starts the next one. */
+  shelf?: { back: () => void; more: () => void };
   /** Shown above and below the lines. Both can look at what is typed. */
   above?: (form: Form) => ReactNode;
   below?: ReactNode;
 };
 
 /** Adds a product, or changes one when `initial` has an id. */
-export function ProductForm({ title, back, initial = {}, barcode, make, hint = '', onSaved, above, below }: Props) {
+export function ProductForm({ title, back, initial = {}, barcode, make, hint = '', onSaved, shelf, above, below }: Props) {
   const { id } = initial;
   const toast = useToast();
   const online = useOnline();
@@ -81,8 +83,9 @@ export function ProductForm({ title, back, initial = {}, barcode, make, hint = '
     {
       quiet: true,
       done: ({ saved, lost }) => {
-        toast.show(`${form.name.trim()} ${id ? '고침' : make ? '추가함' : '등록함'}${lost ? '. 사진은 못 올렸어요' : ''}`);
-        onSaved(saved);
+        toast.show(`${form.name.trim()} ${id ? '고침' : make || shelf ? '추가함' : '등록함'}${lost ? '. 사진은 못 올렸어요' : ''}`, shelf?.more, '하나 더');
+        if (shelf) shelf.back();
+        else onSaved(saved);
       },
     },
   );
@@ -112,7 +115,7 @@ export function ProductForm({ title, back, initial = {}, barcode, make, hint = '
         {above?.(form)}
         <Line label="이름" labelWidth={96} value={form.name} onChangeText={(name) => change({ name })} maxLength={200} autoFocus={!id && !form.name} placeholder="예: 새우칩" />
         <Line label="규격" labelWidth={96} value={form.size} onChangeText={(size) => change({ size })} maxLength={100} placeholder="예: 120g" />
-        <CategoryField {...kind} onChange={(next) => (setChosen(true), change(next))} />
+        <CategoryField {...kind} note={shelf && kind.categoryId === before.categoryId && kind.sub === before.sub ? '보고 있던 곳으로 골라 뒀어요' : undefined} onChange={(next) => (setChosen(true), change(next))} />
         <Line label="판매가" labelWidth={96} value={form.price} onChangeText={(price) => change({ price })} inputMode="decimal" maxLength={12} placeholder="나중에 넣어도 돼요" />
         <Line label="1박스 개수" labelWidth={96} value={form.perBox} onChangeText={(perBox) => change({ perBox })} inputMode="numeric" maxLength={7} placeholder="모르면 비워 두세요" />
         {!id && !make && <Line label="지금 개수" labelWidth={96} value={form.count} onChangeText={(text) => change({ count: text })} inputMode="numeric" maxLength={9} placeholder="나중에 세어도 돼요" />}

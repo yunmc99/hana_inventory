@@ -8,14 +8,14 @@ import { Controls } from './Controls';
 import { NoCamera } from './NoCamera';
 import { cornersOf, isLeftover, outline, pickCode, type Point, type Seen } from './pickCode';
 
-export type FinderProps = { /** This screen is the one being looked at. */ shown: boolean; /** Ready for the next barcode. */ active: boolean; onCode: (code: string) => void; onType: () => void };
+export type FinderProps = { /** This screen is the one being looked at. */ shown: boolean; /** Ready for the next barcode. */ active: boolean; onCode: (code: string) => void; onType: () => void; onBare?: () => void };
 
 const KINDS: BarcodeType[] = ['ean13', 'ean8', 'upc_a', 'upc_e', 'itf14', 'code128'];
 /** The camera reads barcodes one at a time, so wait a moment to see which others are in the picture. */
 const GATHER = 250;
 
 /** The whole screen is the camera. It reads any barcode it sees; nobody has to line it up. */
-export function Finder({ shown, active, onCode, onType }: FinderProps) {
+export function Finder({ shown, active, onCode, onType, onBare }: FinderProps) {
   const [permission, ask] = useCameraPermissions();
   const [view, setView] = useState({ width: 0, height: 0 });
   const [box, setBox] = useState<Point[]>([]);
@@ -65,6 +65,7 @@ export function Finder({ shown, active, onCode, onType }: FinderProps) {
         title="카메라를 쓸 수 없어요"
         reason="바코드를 찍으려면 카메라를 허용해 주세요. 번호를 적어서 찾아도 돼요."
         onType={onType}
+        onBare={onBare}
         allow={permission.canAskAgain ? { name: '카메라 허용', go: ask } : { name: '설정 열기', go: () => Linking.openSettings() }}
       />
     );
@@ -78,7 +79,7 @@ export function Finder({ shown, active, onCode, onType }: FinderProps) {
           <Polygon points={box.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke={color.yellow} strokeWidth={6} strokeLinejoin="round" />
         </Svg>
       )}
-      <Controls hint="바코드가 화면에 보이면 바로 찾아요" onType={onType} torch={{ on: torch, toggle: () => setTorch(!torch) }} />
+      <Controls hint="바코드가 화면에 보이면 바로 찾아요" onType={onType} onBare={onBare} torch={{ on: torch, toggle: () => setTorch(!torch) }} />
     </View>
   );
 }

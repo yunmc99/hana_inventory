@@ -11,12 +11,12 @@ import { Sheet } from '../ui/Sheet';
 import { color } from '../ui/theme';
 import { useToast } from '../ui/Toast';
 import { Title, Txt } from '../ui/Txt';
-import type { From } from './open';
+import type { Way } from './open';
 
 type Part = { key: string; name: string; detail: string; what: What; url: string };
 
 /** The barcodes and supplier items that are joined in this product. Each can be taken off again. */
-export function Parts({ product: p, from }: { product: ProductDetail; from: From }) {
+export function Parts({ product: p, way }: { product: ProductDetail; way: Way }) {
   const router = useRouter();
   const toast = useToast();
   const online = useOnline();
@@ -33,7 +33,7 @@ export function Parts({ product: p, from }: { product: ProductDetail; from: From
   ];
   const move = ({ what }: Part) => {
     setPicked(null);
-    router.push({ pathname: '/scan/bind', params: { ...('item' in what ? { item: what.item } : { code: what.code, moving: '1' }), from } });
+    router.push({ pathname: '/scan/bind', params: { ...('item' in what ? { item: what.item } : { code: what.code, moving: '1' }), ...way } });
   };
   return (
     <>

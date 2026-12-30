@@ -2,17 +2,17 @@ import { type ProductRow, ro } from '@hana/core';
 import { useRouter } from 'expo-router';
 import { useAct } from '../api/hooks';
 import { api, useOnline } from '../api/session';
-import { type From, openFresh } from '../product/open';
+import { openFresh, type Way } from '../product/open';
 import { Ask } from '../ui/Ask';
 import { useToast } from '../ui/Toast';
 
 /** A barcode nobody knew yet, or something that is moved off the product it was on. */
 export type What = { code: string; moving?: boolean } | { item: string };
 
-type Props = { product: ProductRow; what: What; from: From; onClose: () => void };
+type Props = { product: ProductRow; what: What; way: Way; onClose: () => void };
 
 /** Nothing is ever joined without a person saying yes. */
-export function BindAsk({ product, what, from, onClose }: Props) {
+export function BindAsk({ product, what, way, onClose }: Props) {
   const router = useRouter();
   const toast = useToast();
   const online = useOnline();
@@ -27,7 +27,7 @@ export function BindAsk({ product, what, from, onClose }: Props) {
       done: () => {
         onClose();
         toast.show(fresh ? `${product.name}에 묶음` : `${ro(product.name)} 옮김`);
-        openFresh(router, product.id, from);
+        openFresh(router, product.id, way);
       },
     },
   );

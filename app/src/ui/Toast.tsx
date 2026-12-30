@@ -5,8 +5,9 @@ import { TextButton } from './Press';
 import { color } from './theme';
 import { Txt } from './Txt';
 
-type Note = { text: string; undo?: () => void };
-type Show = (text: string, undo?: () => void) => void;
+/** What can be pressed in the note, most often to take back what was just done. */
+type Note = { text: string; action?: () => void; label: string };
+type Show = (text: string, action?: () => void, label?: string) => void;
 type Toast = { show: Show; lift: (height: number) => () => void; cover: () => () => void; note: Note | null; drop: () => void };
 const Context = createContext<Toast>({ show: () => {}, lift: () => () => {}, cover: () => () => {}, note: null, drop: () => {} });
 export const useToast = () => useContext(Context);
@@ -14,7 +15,7 @@ export const useToast = () => useContext(Context);
 const Words = ({ note, drop, style }: { note: Note; drop: () => void; style: ViewStyle }) => (
   <View role="status" aria-live="polite" style={[styles.toast, style]}>
     <Txt tint={color.white} style={{ flex: 1 }}>{note.text}</Txt>
-    {note.undo && <TextButton tint={color.yellow} weight={700} underline={false} onPress={() => (drop(), note.undo!())}>되돌리기</TextButton>}
+    {note.action && <TextButton tint={color.yellow} weight={700} underline={false} onPress={() => (drop(), note.action!())}>{note.label}</TextButton>}
   </View>
 );
 
@@ -30,7 +31,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const { bottom } = useSafeAreaInsets();
   const [panels, setPanels] = useState(0);
   const [footers, setFooters] = useState<{ height: number }[]>([]);
-  const show = useCallback<Show>((text, undo) => setNote({ text, undo }), []);
+  const show = useCallback<Show>((text, action, label = '되돌리기') => setNote({ text, action, label }), []);
   /** A screen with buttons at the bottom lifts the note above them, and lets go with the function it gets back. */
   const lift = useCallback((height: number) => {
     const footer = { height };
@@ -44,7 +45,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const drop = useCallback(() => setNote(null), []);
   useEffect(() => {
     if (!note) return;
-    const timer = setTimeout(() => setNote(null), note.undo ? 8000 : 4000);
+    const timer = setTimeout(() => setNote(null), note.action ? 8000 : 4000);
     return () => clearTimeout(timer);
   }, [note]);
   return (
