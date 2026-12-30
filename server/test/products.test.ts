@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { inTx } from '../src/db';
 import { refreshSearch } from '../src/products/search';
 import { testApp, type TestApp } from './helpers';
+import { shop } from './shop';
 
 let t: TestApp;
 let snacks: string;
@@ -242,7 +243,8 @@ test('판매 중지하면 목록, 검색, 추천에서 빠지고 중지 목록�
 
 test('기록이 없는 상품만 지울 수 있고, 지우면 바코드를 다시 쓸 수 있다', async () => {
   const kept = await add({ name: '신라면' });
-  await buyFrom(kept, { supplier: '가나상사', code: 'G-10', name: '신라면', price: 220000, perBox: 4, date: '2026-10-17' });
+  const s = shop(t);
+  await s.ordered([[await s.sells(kept, '가나상사', 220_000), 2]]);
   const res = await t.del(`/api/products/${kept}`);
   expect(res.statusCode).toBe(409);
   expect(res.json().message).toBe('입고나 발주 기록이 있어서 지울 수 없어요. 판매 중지를 쓰세요.');
@@ -250,5 +252,6 @@ test('기록이 없는 상품만 지울 수 있고, 지우면 바코드를 다�
   const id = await add({ name: '잘못 넣음', barcode: '036000291452', count: 3 });
   expect((await t.del(`/api/products/${id}`)).statusCode).toBe(200);
   expect((await t.get(`/api/products/${id}`)).statusCode).toBe(404);
+  expect((await t.del(`/api/products/${id}`)).statusCode).toBe(404);
   await add({ name: '새우깡', barcode: '036000291452' });
 });

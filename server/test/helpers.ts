@@ -75,7 +75,7 @@ export async function testApp(extra?: (app: FastifyInstance) => void, more: Part
           payload: Buffer.from(await body.arrayBuffer()),
         });
       },
-      del: (at: string, requestId?: string | null) => call('DELETE', at, undefined, requestId),
+      del: (at: string, requestId?: string | null, body?: unknown) => call('DELETE', at, body, requestId),
     };
   };
 

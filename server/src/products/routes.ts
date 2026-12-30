@@ -8,6 +8,7 @@ import { fromInvoice } from '../invoices/barcode';
 import { write } from '../once';
 import { idParam } from '../params';
 import { checkCategory, createProduct } from './create';
+import { eraseThese } from './erase';
 import { listRows, productDetail } from './queries';
 import { refreshSearch, search, similar } from './search';
 
@@ -105,18 +106,9 @@ export function productRoutes(app: FastifyInstance) {
 
   write(app, 'DELETE', '/api/products/:id', z.unknown(), async (tx, _input, req) => {
     const id = idParam(req);
-    const { photo_id } = await lockProduct(tx, id);
-    const used = await tx.query(
-      `select 1 where exists (select 1 from supplier_item where product_id = $1) or exists (select 1 from product where merged_into = $1)
-         or exists (select 1 from merge_log where keep_id = $1) or exists (select 1 from pre_receipt where product_id = $1 and source = 'order')`,
-      [id],
-    );
-    if (used.rowCount) throw new AppError('in_use', '입고나 발주 기록이 있어서 지울 수 없어요. 판매 중지를 쓰세요.', 409);
-    await tx.query('delete from barcode where product_id = $1', [id]);
-    await tx.query('delete from stock_movement where product_id = $1', [id]);
-    await tx.query('delete from pre_receipt where product_id = $1', [id]);
-    await tx.query('delete from product where id = $1', [id]);
-    if (photo_id) await tx.query('delete from file where id = $1', [photo_id]);
+    await lockProduct(tx, id);
+    const { kept } = await eraseThese(tx, [id]);
+    if (kept.length) throw new AppError('in_use', '입고나 발주 기록이 있어서 지울 수 없어요. 판매 중지를 쓰세요.', 409);
   });
 
   write(app, 'POST', '/api/products/:id/photo', z.object({ photo: z.instanceof(Buffer) }), async (tx, { photo }, req) => {

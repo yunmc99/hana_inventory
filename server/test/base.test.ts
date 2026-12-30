@@ -9,15 +9,22 @@ import { testApp, type TestApp, testDb } from './helpers';
 
 let t: TestApp;
 let failNext = false;
+let meet = async () => {};
 
 beforeAll(async () => {
-  t = await testApp((app) =>
+  t = await testApp((app) => {
+    write(app, 'POST', '/api/_pair', z.object({ ids: z.array(z.number()) }), async (tx, { ids }) => {
+      await tx.query('update _pair set n = n + 1 where id = $1', [ids[0]]);
+      await meet();
+      await tx.query('update _pair set n = n + 1 where id = $1', [ids[1]]);
+    });
     write(app, 'POST', '/api/_n', z.object({ n: z.number().optional() }), async (tx, input) => {
       const { rows } = await tx.query('insert into _n (n) values ($1) returning id', [input.n ?? 0]);
       if (failNext) throw new AppError('no', '지금은 안 돼요.');
       return { id: rows[0].id };
-    }),
-  );
+    });
+  });
+  await t.db.query('create table _pair (id int primary key, n int not null default 0)');
   await t.db.query('create table _n (id serial primary key, n int)');
 });
 beforeEach(async () => {
@@ -70,6 +77,20 @@ test('실패한 요청은 기록하지 않아서 같은 id로 다시 할 수 있
   failNext = false;
   expect((await t.post('/api/_n', {}, id)).statusCode).toBe(200);
   expect(await count()).toBe(1);
+});
+
+test('두 요청이 서로를 기다려서 데이터베이스가 하나를 멈추면, 그 요청을 처음부터 다시 한다', async () => {
+  await t.db.query('truncate _pair');
+  await t.db.query('insert into _pair (id) values (1), (2)');
+  // Both have locked one row before either asks for the other's.
+  let ready = 0;
+  meet = async () => {
+    ready++;
+    while (ready < 2) await new Promise((done) => setTimeout(done, 5));
+  };
+  const answers = await Promise.all([t.post('/api/_pair', { ids: [1, 2] }), t.post('/api/_pair', { ids: [2, 1] })]);
+  expect(answers.map((a) => a.statusCode)).toEqual([200, 200]);
+  expect(await t.one('select min(n) as least, max(n) as most from _pair')).toEqual({ least: 2, most: 2 });
 });
 
 test('모양이 틀린 내용은 400 bad_input이고 화면에 보일 한국어가 있다', async () => {

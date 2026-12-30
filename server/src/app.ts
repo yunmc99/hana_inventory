@@ -18,9 +18,11 @@ import { orderRoutes } from './orders/routes';
 import { supplierRoutes } from './suppliers/routes';
 import { moveRoutes } from './products/move';
 import { productRoutes } from './products/routes';
+import { tidyRoutes } from './products/tidy';
 import { setupRoutes } from './setup/routes';
 import { stockRoutes } from './stock/routes';
 import { sendLess } from './unchanged';
+import { undoRoutes } from './undo';
 import { NOT_FOUND, webRoutes } from './web';
 
 export interface Deps {
@@ -94,6 +96,8 @@ export function buildApp(deps: Deps): FastifyInstance {
   categoryRoutes(app);
   productRoutes(app);
   moveRoutes(app);
+  tidyRoutes(app);
+  undoRoutes(app);
   setupRoutes(app);
   stockRoutes(app);
   fileRoutes(app);

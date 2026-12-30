@@ -3,6 +3,7 @@ import { ARTS, type Art } from './category';
 import type { FromInvoice } from './invoice';
 import type { Money, PriceUnit } from './money';
 import type { ComingLine, LineState } from './order';
+import { nameKey } from './text';
 import { MAX_COUNT } from './units';
 
 /** This many or fewer left means the product is running low. */
@@ -35,8 +36,47 @@ export const ProductPatch = z.strictObject({
 });
 export type ProductPatch = z.input<typeof ProductPatch>;
 
+const Ids = z.array(z.uuid()).min(1).max(5000);
+/** A category and one of its finer kinds. */
+export const Place = z.strictObject({ categoryId: z.uuid().nullable(), sub: z.string().default('') });
+export type Place = z.output<typeof Place>;
+
+export const SomeProducts = z.strictObject({ ids: Ids });
+export const MoveProducts = z.strictObject({ ids: Ids, ...Place.shape });
+
+/** `stopRest`: those that cannot be deleted are no longer sold. */
+export const EraseProducts = z.strictObject({ ids: Ids, stopRest: z.boolean() });
+
+/** In how many orders and invoices a product is. */
+export interface ProductRecords {
+  id: string;
+  orders: number;
+  invoices: number;
+}
+
+/** `n` were really changed. `undo` puts them back, and is null when there is nothing to put back. */
+export interface TidyResult {
+  n: number;
+  undo: string | null;
+}
+
 export const CategoryInput = z.strictObject({ name: Name, art: z.enum(ARTS) });
 export type CategoryInput = z.input<typeof CategoryInput>;
+
+const Sub = z.string().trim().max(30).refine((name) => !!nameKey(name), '종류 이름을 넣어 주세요');
+export const CategoryPatch = z.strictObject({
+  ...CategoryInput.partial().shape,
+  /** All its finer kinds in their order. `was` is the name one has now. What is not in here is taken out. */
+  subs: z
+    .array(z.strictObject({ name: Sub, was: z.string().optional() }))
+    .max(50)
+    .refine((all) => new Set(all.map((s) => nameKey(s.name))).size === all.length, '같은 종류가 두 개 있어요')
+    .optional(),
+});
+export type CategoryPatch = z.input<typeof CategoryPatch>;
+
+/** `to` is where its products go first. */
+export const EraseCategory = z.strictObject({ to: Place.optional() });
 
 export interface Category {
   /** `none` for the products that have no category. */
@@ -44,6 +84,8 @@ export interface Category {
   name: string;
   art: Art;
   subs: string[];
+  /** How many products are sold in each of them. Those with none are left out. */
+  counts: Record<string, number>;
   total: number;
   low: number;
 }
