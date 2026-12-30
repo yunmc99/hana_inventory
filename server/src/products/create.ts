@@ -30,6 +30,10 @@ export async function createProduct(tx: Tx, input: ProductInput, at: Date): Prom
   const { id } = rows[0]!;
   await refreshSearch(tx, id);
   if (p.barcode) await addBarcode(tx, id, p.barcode);
-  if (p.count !== undefined) await changeStock(tx, { productId: id, reason: 'register', set: p.count, at });
+  if (p.count !== undefined) {
+    await changeStock(tx, { productId: id, reason: 'register', set: p.count, at });
+    // The invoice these came with may still be on its way.
+    if (p.count) await tx.query(`insert into pre_receipt (product_id, count, remaining, source, added, created_at) values ($1, $2, $2, 'register', $2, $3)`, [id, p.count, at]);
+  }
   return id;
 }

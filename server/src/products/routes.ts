@@ -50,7 +50,7 @@ export function productRoutes(app: FastifyInstance) {
   app.get<{ Params: { raw: string } }>('/api/scan/:raw', async (req): Promise<ScanResult> => {
     const key = barcodeKey(req.params.raw);
     const { rows } = await app.db.query<{ product_id: string }>('select product_id from barcode where key = $1', [key]);
-    if (rows[0]) return { product: (await productDetail(app.db, rows[0].product_id))! };
+    if (rows[0]) return { product: (await productDetail(app.db, rows[0].product_id, app.timeZone))! };
     const [suggest] = await listRows(
       app.db,
       `p.status = 'active' and p.id in (select b.product_id from barcode b where substr(b.key, 2, 12) = substr($1, 2, 12) and b.key ~ '^\\d{14}$' and $1 ~ '^\\d{14}$')
@@ -69,7 +69,7 @@ export function productRoutes(app: FastifyInstance) {
        ) select id from r where merged_into is null`,
       [idParam(req)],
     );
-    const found = rows[0] && (await productDetail(app.db, rows[0].id));
+    const found = rows[0] && (await productDetail(app.db, rows[0].id, app.timeZone));
     if (!found) throw notFound();
     return found;
   });
@@ -105,12 +105,13 @@ export function productRoutes(app: FastifyInstance) {
     const { photo_id } = await lockProduct(tx, id);
     const used = await tx.query(
       `select 1 where exists (select 1 from supplier_item where product_id = $1) or exists (select 1 from product where merged_into = $1)
-         or exists (select 1 from merge_log where keep_id = $1)`,
+         or exists (select 1 from merge_log where keep_id = $1) or exists (select 1 from pre_receipt where product_id = $1 and source = 'order')`,
       [id],
     );
     if (used.rowCount) throw new AppError('in_use', '입고나 발주 기록이 있어서 지울 수 없어요. 판매 중지를 쓰세요.', 409);
     await tx.query('delete from barcode where product_id = $1', [id]);
     await tx.query('delete from stock_movement where product_id = $1', [id]);
+    await tx.query('delete from pre_receipt where product_id = $1', [id]);
     await tx.query('delete from product where id = $1', [id]);
     if (photo_id) await tx.query('delete from file where id = $1', [photo_id]);
   });

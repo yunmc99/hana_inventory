@@ -43,6 +43,14 @@ export async function startCart(tx: Tx, now: Date, timeZone: string) {
 type Row = Omit<CartLine, 'art' | 'cost' | 'costDate'> &
   Pick<CartSupplier, 'supplierId' | 'supplier' | 'email' | 'minOrder' | 'shipFee'> & { art: string | null; sub: string; why: string | null };
 
+/** Joining products can leave one with several lines. The latest pick stays. */
+export const oneLine = (tx: Tx, productId: string) =>
+  tx.query(
+    `delete from cart_line where supplier_item_id in (
+       select l.supplier_item_id from cart_line l join supplier_item i on i.id = l.supplier_item_id where i.product_id = $1 order by l.auto, l.updated_at desc, i.id offset 1)`,
+    [productId],
+  );
+
 /** Whatever is on its way is no longer about to be ordered, from no company. */
 export const dropOrdered = (tx: Tx, orderId: string) =>
   tx.query(

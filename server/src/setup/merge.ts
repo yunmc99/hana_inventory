@@ -1,5 +1,6 @@
 import type { Tx } from '../db';
 import { AppError } from '../errors';
+import { oneLine } from '../orders/cart';
 import { refreshSearch } from '../products/search';
 import { changeStock } from '../stock/change';
 
@@ -9,7 +10,7 @@ interface Moved {
   countedAt: string | null;
   /** The last stock_movement of the kept product right after the merge. */
   movement: number | null;
-  others: { id: string; barcodes: string[]; items: string[] }[];
+  others: { id: string; barcodes: string[]; items: string[]; receipts: string[] }[];
   group?: { id: string; productIds: string[] };
 }
 
@@ -39,7 +40,8 @@ export async function mergeProducts(tx: Tx, keepId: string, otherIds: string[], 
   for (const id of otherIds) {
     const barcodes = await tx.query<{ key: string }>('update barcode set product_id = $1 where product_id = $2 returning key', [keepId, id]);
     const items = await tx.query<{ id: string }>('update supplier_item set product_id = $1 where product_id = $2 returning id', [keepId, id]);
-    moved.others.push({ id, barcodes: barcodes.rows.map((b) => b.key), items: items.rows.map((i) => i.id) });
+    const receipts = await tx.query<{ id: string }>('update pre_receipt set product_id = $1 where product_id = $2 returning id', [keepId, id]);
+    moved.others.push({ id, barcodes: barcodes.rows.map((b) => b.key), items: items.rows.map((i) => i.id), receipts: receipts.rows.map((r) => r.id) });
   }
 
   const log = await tx.query<{ id: string }>('insert into merge_log (keep_id, moved, created_at) values ($1, $2, $3) returning id', [keepId, '{}', at]);
@@ -50,6 +52,7 @@ export async function mergeProducts(tx: Tx, keepId: string, otherIds: string[], 
   await tx.query('update merge_log set moved = $2 where id = $1', [mergeId, JSON.stringify(moved)]);
   await tx.query(`update product set status = 'merged', merged_into = $1 where id = any($2)`, [keepId, otherIds]);
   await refreshSearch(tx, keepId);
+  await oneLine(tx, keepId);
   return { mergeId, stock };
 }
 
@@ -69,6 +72,7 @@ export async function undoMerge(tx: Tx, mergeId: string, at: Date) {
     // Something moved to a third product in the meantime stays there.
     await tx.query('update barcode set product_id = $1 where key = any($2) and product_id = $3', [other.id, other.barcodes, keepId]);
     await tx.query('update supplier_item set product_id = $1 where id = any($2) and product_id = $3', [other.id, other.items, keepId]);
+    await tx.query('update pre_receipt set product_id = $1 where id = any($2) and product_id = $3', [other.id, other.receipts, keepId]);
     await tx.query(`update product set status = 'active', merged_into = null where id = $1`, [other.id]);
     await refreshSearch(tx, other.id);
   }

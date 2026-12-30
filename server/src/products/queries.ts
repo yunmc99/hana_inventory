@@ -1,4 +1,4 @@
-import { artOf, type HistoryRow, type ProductDetail, type ProductRow, type SupplierItemRow } from '@hana/core';
+import { artOf, type HistoryRow, type LineState, type OrderUnit, type ProductDetail, type ProductRow, qtyText, type SupplierItemRow } from '@hana/core';
 import type { Db, Tx } from '../db';
 
 const ROW = `p.id, p.name, p.size, c.art, p.photo_id as "photoId", p.category_id as "categoryId", p.sub, p.stock,
@@ -17,7 +17,7 @@ export async function listRows(db: Db | Tx, where: string, args: unknown[]): Pro
   return rows.map(toRow);
 }
 
-export async function productDetail(db: Db | Tx, id: string): Promise<ProductDetail | null> {
+export async function productDetail(db: Db | Tx, id: string, timeZone: string): Promise<ProductDetail | null> {
   const { rows } = await db.query<DbRow & { price: number | null; countedAt: Date | null; barcodes: string[] }>(
     `select ${ROW}, p.price, p.counted_at as "countedAt", array(select b.raw from barcode b where b.product_id = p.id order by b.key) as barcodes
      from product p left join category c on c.id = p.category_id where p.id = $1`,
@@ -25,7 +25,7 @@ export async function productDetail(db: Db | Tx, id: string): Promise<ProductDet
   );
   if (!rows[0]) return null;
   const { price, countedAt, barcodes, ...row } = rows[0];
-  return { ...toRow(row), countedAt: countedAt?.toISOString() ?? null, price, barcodes, items: (await supplierItems(db, [id])).get(id) ?? [], history: await history(db, id) };
+  return { ...toRow(row), countedAt: countedAt?.toISOString() ?? null, price, barcodes, items: (await supplierItems(db, [id])).get(id) ?? [], history: await history(db, id, timeZone) };
 }
 
 /** What every company sells of these products, by product. */
@@ -43,13 +43,25 @@ export async function supplierItems(db: Db | Tx, productIds: string[]): Promise<
   return byProduct;
 }
 
-async function history(db: Db | Tx, productId: string): Promise<HistoryRow[]> {
-  const { rows } = await db.query<HistoryRow>(
-    `select h.on_date as date, s.name as supplier, '' as "qtyText", h.each_price as "eachPrice", h.source as kind, false as open, h.source_id as "refId"
-     from price_history h join supplier_item i on i.id = h.supplier_item_id join supplier s on s.id = i.supplier_id
-     where i.product_id = $1 and h.source in ('import', 'invoice')
-     order by h.on_date desc nulls last, h.created_at desc`,
-    [productId],
+/** What was bought and what was ordered, newest first. */
+async function history(db: Db | Tx, productId: string, timeZone: string): Promise<HistoryRow[]> {
+  type Row = Omit<HistoryRow, 'qtyText' | 'order'> & { lineId: string | null; state: LineState; qty: number; left: number; unit: OrderUnit };
+  const { rows } = await db.query<Row>(
+    `select date, supplier, "eachPrice", kind, "refId", "lineId", state, qty, "left", unit from (
+       select h.on_date as date, s.name as supplier, h.each_price as "eachPrice", h.source as kind, h.source_id as "refId", h.created_at as at,
+         null::uuid as "lineId", null as state, null::int as qty, null::int as "left", null as unit
+       from price_history h join supplier_item i on i.id = h.supplier_item_id join supplier s on s.id = i.supplier_id
+       where i.product_id = $1 and h.source in ('import', 'invoice')
+       union all
+       select (o.sent_at at time zone $2)::date, s.name, null, 'order', null, o.sent_at, l.id, l.state, l.qty, greatest(l.qty - l.received, 0), l.unit
+       from order_line l join purchase_order o on o.id = l.order_id join supplier s on s.id = o.supplier_id join supplier_item i on i.id = l.supplier_item_id
+       where i.product_id = $1 and o.state = 'sent'
+     ) events order by date desc nulls last, at desc, "lineId"`,
+    [productId, timeZone],
   );
-  return rows;
+  return rows.map(({ lineId, state, qty, left, unit, ...row }) => ({
+    ...row,
+    qtyText: lineId ? qtyText(qty, unit) : '',
+    order: lineId ? { lineId, state, left, unit } : null,
+  }));
 }

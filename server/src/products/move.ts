@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { Tx } from '../db';
 import { AppError } from '../errors';
 import { write } from '../once';
+import { oneLine } from '../orders/cart';
 import { idParam } from '../params';
 import { addBarcode, createProduct } from './create';
 import { lockProduct } from './routes';
@@ -53,6 +54,7 @@ export function moveRoutes(app: FastifyInstance) {
     await tx.query('update supplier_item set product_id = $2 where id = $1', [id, to]);
     if (from) await refreshSearch(tx, from);
     await refreshSearch(tx, to);
+    await oneLine(tx, to);
     return { productId: to };
   });
 }

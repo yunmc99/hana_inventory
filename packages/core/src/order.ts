@@ -50,6 +50,9 @@ export interface DashboardData {
   coming: ComingOrder[];
 }
 
+/** out: the company had none. closed: the rest is not coming. */
+export type LineState = 'open' | 'done' | 'closed' | 'out';
+
 /** One line of what the shop is about to order from one company. */
 export interface CartLine extends Choice, Pick<ProductRow, 'name' | 'size' | 'art' | 'photoId' | 'perBox'> {
   productId: string;
