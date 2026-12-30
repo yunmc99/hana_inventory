@@ -5,13 +5,13 @@ import { NoMailer, SmtpMailer } from './mail';
 import { migrate } from './migrate';
 import { clearOldRequests } from './once';
 
-const { databaseUrl, port, publicUrl, smtpUrl, mailFrom } = config();
+const { databaseUrl, port, publicUrl, smtpUrl, mailFrom, webDir } = config();
 const db = connect(databaseUrl);
 await migrate(db);
 await clearOldRequests(db, new Date());
 
 const mailer = smtpUrl && mailFrom ? new SmtpMailer(smtpUrl, mailFrom) : new NoMailer();
-const app = buildApp({ db, mailer, now: () => new Date(), publicUrl, log: true });
+const app = buildApp({ db, mailer, now: () => new Date(), publicUrl, webDir, log: true });
 await app.listen({ port, host: '0.0.0.0' });
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

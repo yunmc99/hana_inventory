@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+
 const need = (name: string) => {
   const value = process.env[name];
   if (!value) throw new Error(`Set ${name}. See .env.example.`);
@@ -10,6 +12,7 @@ export const config = () => ({
   publicUrl: need('PUBLIC_URL').replace(/\/$/, ''),
   smtpUrl: process.env.SMTP_URL,
   mailFrom: process.env.MAIL_FROM,
+  webDir: process.env.WEB_DIR ? resolve(process.env.WEB_DIR) : undefined,
 });
 
 /** The scripts that run on the server need only this. */

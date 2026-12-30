@@ -12,6 +12,7 @@ import { moveRoutes } from './products/move';
 import { productRoutes } from './products/routes';
 import { setupRoutes } from './setup/routes';
 import { stockRoutes } from './stock/routes';
+import { NOT_FOUND, webRoutes } from './web';
 
 export interface Deps {
   db: Db;
@@ -19,6 +20,8 @@ export interface Deps {
   now: () => Date;
   /** Where phones reach this server, without a slash at the end. */
   publicUrl: string;
+  /** The exported web app, when this server also serves it. */
+  webDir?: string;
   log?: boolean;
 }
 
@@ -45,7 +48,8 @@ export function buildApp(deps: Deps): FastifyInstance {
     req.log.error(error);
     return reply.code(500).send({ code: 'server', message: '문제가 생겼어요. 잠시 뒤에 다시 해 주세요.' });
   });
-  app.setNotFoundHandler((_req, reply) => reply.code(404).send({ code: 'not_found', message: '없는 화면이에요.' }));
+  if (deps.webDir) webRoutes(app, deps.webDir);
+  else app.setNotFoundHandler((_req, reply) => reply.code(404).send(NOT_FOUND));
 
   app.get('/health', async () => {
     await app.db.query('select 1');

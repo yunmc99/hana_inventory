@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "하나마트 재고",
+    "slug": "hana-inventory",
+    "scheme": "hanainventory",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": { "bundleIdentifier": "com.hanamart.inventory", "supportsTablet": true },
+    "android": { "package": "com.hanamart.inventory" },
+    "web": { "bundler": "metro", "output": "single" },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font",
+      ["expo-splash-screen", { "backgroundColor": "#DDECF3" }],
+      ["expo-camera", { "cameraPermission": "바코드를 스캔하려면 카메라가 필요해요.", "microphonePermission": false, "recordAudioAndroid": false }],
+      ["expo-image-picker", { "photosPermission": "상품 사진을 고르려면 사진 앨범이 필요해요.", "cameraPermission": "상품 사진을 찍으려면 카메라가 필요해요.", "microphonePermission": false }]
+    ]
+  }
+}

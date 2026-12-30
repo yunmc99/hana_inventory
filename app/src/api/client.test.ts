@@ -1,0 +1,73 @@
+import { ApiError, createApi } from './client';
+
+const reply = (status: number, body: unknown) => ({ ok: status < 400, status, json: async () => body }) as Response;
+/** Answers in order. A string is a broken connection. */
+function server(...answers: (Response | string)[]) {
+  const seen: { url: string; method: string; headers: Record<string, string>; body?: string }[] = [];
+  const fetch = async (url: string, init: RequestInit) => {
+    seen.push({ url, method: init.method!, headers: init.headers as Record<string, string>, body: init.body as string });
+    const next = answers.shift();
+    if (typeof next === 'string' || !next) throw new TypeError(next ?? 'no answer left');
+    return next;
+  };
+  const signedOut = jest.fn();
+  let n = 0;
+  const api = createApi({ baseUrl: 'http://shop', getToken: () => 'tok', onSignedOut: signedOut, fetch, newId: () => `id-${++n}`, wait: async () => {} });
+  return { api, seen, signedOut };
+}
+const id = (call: { headers: Record<string, string> }) => call.headers['x-request-id'];
+
+test('토큰과 요청 번호를 붙여 보내고 답을 돌려준다', async () => {
+  const { api, seen } = server(reply(200, { after: 3 }));
+  await expect(api.write('POST', '/api/products/1/stock', { set: 3 })).resolves.toEqual({ after: 3 });
+  expect(seen[0]).toEqual({
+    url: 'http://shop/api/products/1/stock',
+    method: 'POST',
+    headers: { authorization: 'Bearer tok', 'content-type': 'application/json', 'x-request-id': 'id-1' },
+    body: '{"set":3}',
+  });
+});
+
+test('답이 안 와서 다시 보낼 때 x-request-id가 같다', async () => {
+  const { api, seen } = server('timeout', reply(503, {}), reply(200, { ok: true }));
+  await api.write('POST', '/api/x', { add: 1 });
+  expect(seen.map(id)).toEqual(['id-1', 'id-1', 'id-1']);
+});
+
+test('끝까지 답이 없으면 알리고, 같은 것을 다시 누르면 같은 번호로 보낸다', async () => {
+  const { api, seen } = server('x', 'x', 'x', reply(200, {}), reply(200, {}));
+  await expect(api.write('POST', '/api/x', { add: 1 })).rejects.toMatchObject({ code: 'offline', message: '인터넷이 끊겼어요. 연결되면 다시 바꿀 수 있어요.' });
+  await api.write('POST', '/api/x', { add: 1 });
+  await api.write('POST', '/api/x', { add: 1 });
+  expect(seen.map(id)).toEqual(['id-1', 'id-1', 'id-1', 'id-1', 'id-2']);
+});
+
+test('답이 안 온 뒤에 다른 것을 보내면 새 번호다', async () => {
+  const { api, seen } = server('x', 'x', 'x', reply(200, {}));
+  await api.write('POST', '/api/x', { add: 1 }).catch(() => {});
+  await api.write('POST', '/api/x', { add: 2 });
+  expect(id(seen[3]!)).toBe('id-2');
+});
+
+test('서버가 거절하면 다시 보내지 않고 그 말을 그대로 전한다', async () => {
+  const { api, seen } = server(reply(409, { code: 'changed_since', message: '그 뒤에 재고가 또 바뀌었어요.' }));
+  const error: unknown = await api.write('POST', '/api/x').catch((e) => e);
+  expect(error).toBeInstanceOf(ApiError);
+  expect(error).toMatchObject({ code: 'changed_since', status: 409, message: '그 뒤에 재고가 또 바뀌었어요.' });
+  expect(seen).toHaveLength(1);
+});
+
+test('401 login이면 onSignedOut을 부르고, 틀린 비밀번호의 401이면 안 부른다', async () => {
+  const { api, signedOut } = server(reply(401, { code: 'wrong', message: '달라요' }), reply(401, { code: 'login', message: '다시 로그인해 주세요.' }));
+  await expect(api.write('POST', '/api/login', {})).rejects.toMatchObject({ code: 'wrong' });
+  expect(signedOut).not.toHaveBeenCalled();
+  await expect(api.get('/api/settings')).rejects.toMatchObject({ code: 'login' });
+  expect(signedOut).toHaveBeenCalledTimes(1);
+});
+
+test('읽기는 요청 번호 없이 한 번만 보낸다', async () => {
+  const { api, seen } = server('x');
+  await expect(api.get('/api/products')).rejects.toMatchObject({ code: 'offline' });
+  expect(seen).toHaveLength(1);
+  expect(id(seen[0]!)).toBeUndefined();
+});
