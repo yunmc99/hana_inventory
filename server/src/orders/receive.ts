@@ -1,18 +1,21 @@
-import { type LineState, MAX_COUNT, type OrderUnit } from '@hana/core';
+import { type LineState, type LineStock, MAX_COUNT, type OrderUnit } from '@hana/core';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Tx } from '../db';
 import { AppError } from '../errors';
 import { write } from '../once';
 import { idParam } from '../params';
+import { COUNTED_SINCE } from '../products/queries';
 import { changeStock } from '../stock/change';
 
 const Received = z.strictObject({
   lineId: z.uuid(),
   /** In the unit of the order. */
   qty: z.int().min(1).max(MAX_COUNT),
-  /** Only when nobody knew it before. */
+  /** When a person says how many a box holds. */
   perBox: z.int().min(1).max(MAX_COUNT).optional(),
+  /** Whether the stock has these goods already. Asked only when a person changed it after the order went out. */
+  counted: z.boolean().optional(),
 });
 
 const once = (ids: string[]) => new Set(ids).size === ids.length;
@@ -29,11 +32,13 @@ interface Line {
   unit: OrderUnit;
   state: LineState;
   per_box: number | null;
+  counted_since: boolean;
 }
 
 async function lockLine(tx: Tx, id: string): Promise<Line> {
   const { rows } = await tx.query<Line & { sent: boolean }>(
-    `select l.id, l.supplier_item_id, o.supplier_id, i.product_id, l.qty, l.received, l.unit, l.state, o.state = 'sent' as sent, coalesce(l.per_box, i.per_box, p.per_box) as per_box
+    `select l.id, l.supplier_item_id, o.supplier_id, i.product_id, l.qty, l.received, l.unit, l.state, o.state = 'sent' as sent, coalesce(i.per_box, l.per_box, p.per_box) as per_box,
+       ${COUNTED_SINCE} is not null as counted_since
      from order_line l join purchase_order o on o.id = l.order_id join supplier_item i on i.id = l.supplier_item_id join product p on p.id = i.product_id
      where l.id = $1 for update of l`,
     [id],
@@ -58,26 +63,28 @@ async function lockAll<T extends { lineId: string }>(tx: Tx, wanted: T[], lock: 
 }
 
 /** Goods that came without an invoice. Prices stay as they are; the invoice brings them later. */
-async function receive(tx: Tx, line: Line, qty: number, at: Date) {
+async function receive(tx: Tx, line: Line, qty: number, counted: boolean | undefined, at: Date): Promise<LineStock> {
   if (line.unit === 'box' && !line.per_box) throw new AppError('no_per_box', '1박스에 몇 개인지 먼저 넣어 주세요.');
   const count = line.unit === 'box' ? qty * line.per_box! : qty;
   if (count > MAX_COUNT) throw new AppError('too_many', '재고는 999,999개까지만 넣을 수 있어요.');
-  const { delta } = await changeStock(tx, { productId: line.product_id, reason: 'receive', ref: line.id, add: count, at });
+  if (line.counted_since && counted === undefined) throw new AppError('counted', '재고를 고칠 때 이 물건도 넣었는지 골라 주세요.', 409);
+  const { delta, after } = await changeStock(tx, { productId: line.product_id, reason: 'receive', ref: line.id, add: line.counted_since && counted ? 0 : count, at });
   await tx.query(
     `insert into pre_receipt (product_id, supplier_id, count, remaining, source, line_id, qty, added, created_at) values ($1, $2, $3, $3, 'order', $4, $5, $6, $7)`,
     [line.product_id, line.supplier_id, count, line.id, qty, delta, at],
   );
   await addReceived(tx, line.id, qty);
+  return { lineId: line.id, stock: after };
 }
 
 const addReceived = (tx: Tx, lineId: string, qty: number) =>
   tx.query(`update order_line set received = received + $2, state = case when received + $2 >= qty then 'done' else 'open' end where id = $1`, [lineId, qty]);
 
 /** Takes back the last thing that was said about a line. */
-async function reopen(tx: Tx, line: Line, at: Date) {
+async function reopen(tx: Tx, line: Line, at: Date): Promise<LineStock> {
   if (line.state === 'out' || line.state === 'closed') {
     await tx.query(`update order_line set state = 'open' where id = $1`, [line.id]);
-    return;
+    return { lineId: line.id, stock: await stockOf(tx, line.product_id) };
   }
   if (!line.received) throw new AppError('nothing', '되돌릴 것이 없어요.', 409);
   const { rows } = await tx.query<{ id: string; product_id: string; qty: number; added: number; used: boolean; counted: boolean }>(
@@ -91,7 +98,10 @@ async function reopen(tx: Tx, line: Line, at: Date) {
   if (!last.counted) await changeStock(tx, { productId: last.product_id, reason: 'receive_cancel', ref: line.id, add: -last.added, at });
   await tx.query('delete from pre_receipt where id = $1', [last.id]);
   await tx.query(`update order_line set received = received - $2, state = 'open' where id = $1`, [line.id, last.qty]);
+  return { lineId: line.id, stock: await stockOf(tx, last.product_id) };
 }
+
+const stockOf = async (tx: Tx, productId: string) => (await tx.query<{ stock: number | null }>('select stock from product where id = $1', [productId])).rows[0]!.stock;
 
 /**
  * Marks what a delivery brought as received, the oldest open order first. It does not touch the stock.
@@ -99,7 +109,7 @@ async function reopen(tx: Tx, line: Line, at: Date) {
  */
 export async function settleOrders(tx: Tx, x: { supplierId: string; productId: string; boxes: number; each: number }): Promise<{ lineId: string; received: number }[]> {
   const { rows } = await tx.query<{ id: string; left: number; unit: OrderUnit; per_box: number | null }>(
-    `select l.id, l.qty - l.received as "left", l.unit, coalesce(l.per_box, i.per_box, p.per_box) as per_box
+    `select l.id, l.qty - l.received as "left", l.unit, coalesce(i.per_box, l.per_box, p.per_box) as per_box
      from order_line l join purchase_order o on o.id = l.order_id join supplier_item i on i.id = l.supplier_item_id join product p on p.id = i.product_id
      where o.supplier_id = $1 and i.product_id = $2 and o.state = 'sent' and l.state = 'open' order by o.sent_at, o.id, l.sort for update of l`,
     [x.supplierId, x.productId],
@@ -133,13 +143,15 @@ export function receiveRoutes(app: FastifyInstance) {
   const lineId = (req: Parameters<typeof idParam>[0]) => idParam(req, '없는 발주예요.');
 
   write(app, 'POST', '/api/orders/receive', Many, async (tx, input) => {
-    for (const { qty, perBox, line } of await lockAll(tx, input.lines, openLine)) {
-      if (perBox && !line.per_box) {
-        await tx.query('update supplier_item set per_box = $2 where id = $1', [line.supplier_item_id, perBox]);
+    const stocks: LineStock[] = [];
+    for (const { qty, perBox, counted, line } of await lockAll(tx, input.lines, openLine)) {
+      if (perBox) {
+        await tx.query('update supplier_item set per_box = $2, per_box_ok = true where id = $1', [line.supplier_item_id, perBox]);
         line.per_box = perBox;
       }
-      await receive(tx, line, qty, app.now());
+      stocks.push(await receive(tx, line, qty, counted, app.now()));
     }
+    return stocks;
   });
 
   write(app, 'POST', '/api/orders/lines/:id/out', z.unknown(), async (tx, _input, req) => {
@@ -153,6 +165,8 @@ export function receiveRoutes(app: FastifyInstance) {
   });
 
   write(app, 'POST', '/api/orders/reopen', Reopen, async (tx, { lineIds }) => {
-    for (const { line } of await lockAll(tx, lineIds.map((lineId) => ({ lineId })), lockLine)) await reopen(tx, line, app.now());
+    const stocks: LineStock[] = [];
+    for (const { line } of await lockAll(tx, lineIds.map((lineId) => ({ lineId })), lockLine)) stocks.push(await reopen(tx, line, app.now()));
+    return stocks;
   });
 }

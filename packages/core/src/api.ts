@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ARTS, type Art } from './category';
 import type { Money, PriceUnit } from './money';
-import type { LineState, OrderUnit } from './order';
+import type { ComingLine, LineState } from './order';
 import { MAX_COUNT } from './units';
 
 /** This many or fewer left means the product is running low. */
@@ -82,7 +82,7 @@ export interface HistoryRow {
   eachPrice: Money | null;
   kind: 'order' | 'invoice' | 'import';
   /** Only for an order: how far it got. */
-  order: { lineId: string; state: LineState; left: number; unit: OrderUnit; perBox: number | null } | null;
+  order: (Pick<ComingLine, 'lineId' | 'left' | 'unit' | 'perBox' | 'countedAt'> & { state: LineState }) | null;
   refId: string | null;
 }
 

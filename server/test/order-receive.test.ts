@@ -64,6 +64,71 @@ test('시킨 것보다 많이 와도 온 만큼 들어간다. 낱개로 시키�
   expect(await line(more!)).toEqual({ state: 'done', received: 3 });
 });
 
+test('보낸 뒤에 재고를 셌으면 그때 같이 셌는지 묻는다. 같이 셌으면 다시 더하지 않는다', async () => {
+  const a = await s.add('새우칩', 1);
+  const [l] = await s.ordered([[await s.sells(a, '가나상사', 220_000, { perBox: 20 }), 2]]);
+  const seen = async () => [(await s.dashboard()).coming[0]!.lines[0]!.countedAt, (await product(a)).history.find((h) => h.order)!.order!.countedAt];
+  expect(await seen()).toEqual([null, null]);
+  t.clock.add(DAY);
+  await t.post(`/api/products/${a}/stock`, { set: 41 });
+  const at = new Date(t.clock.at).toISOString();
+  expect(await seen()).toEqual([at, at]);
+  t.clock.add(DAY);
+  expect(await act(l!, 'receive', { qty: 2 })).toEqual([409, '재고를 고칠 때 이 물건도 넣었는지 골라 주세요.']);
+  await receive(l!, 2, { counted: true });
+  expect([await stock(a), await line(l!)]).toEqual([41, { state: 'done', received: 2 }]);
+  expect(await receipts()).toEqual([{ product_id: a, count: 40, remaining: 40, added: 0 }]);
+  await ok(l!, 'reopen');
+  expect(await stock(a)).toBe(41);
+  await receive(l!, 2, { counted: false });
+  expect(await stock(a)).toBe(81);
+});
+
+test('보낸 뒤에 재고를 손으로 더했어도 묻는다. 뺀 것은 묻지 않는다', async () => {
+  const a = await s.add('새우칩', 1);
+  const [l] = await s.ordered([[await s.sells(a, '가나상사', 220_000, { perBox: 20 }), 2]]);
+  t.clock.add(1000);
+  await t.post(`/api/products/${a}/stock`, { add: -1 });
+  await receive(l!, 1);
+  t.clock.add(1000);
+  await t.post(`/api/products/${a}/stock`, { add: 20 });
+  expect((await act(l!, 'receive', { qty: 1 }))[0]).toBe(409);
+  await receive(l!, 1, { counted: true });
+  expect(await stock(a)).toBe(40);
+});
+
+test('받거나 되돌리면 바뀐 재고를 알려 준다. 안 센 상품은 미확인 그대로다', async () => {
+  const [a, b] = [await s.add('새우칩', 3), await s.add('감자칩', null)];
+  const lines = await s.ordered([[await s.sells(a, '가나상사', 220_000), 1], [await s.sells(b, '가나상사', 220_000), 1]]);
+  const res = await t.post('/api/orders/receive', { lines: lines.map((lineId) => ({ lineId, qty: 1 })) });
+  const sorted = (x: { lineId: string }[]) => x.sort((p, q) => lines.indexOf(p.lineId) - lines.indexOf(q.lineId));
+  expect(sorted(res.json())).toEqual([{ lineId: lines[0], stock: 23 }, { lineId: lines[1], stock: null }]);
+  expect(sorted((await t.post('/api/orders/reopen', { lineIds: lines })).json())).toEqual([{ lineId: lines[0], stock: 3 }, { lineId: lines[1], stock: null }]);
+});
+
+test('1박스에 든 개수가 틀렸으면 받으면서 고친다. 개당 가격도 따라간다', async () => {
+  const a = await s.add('새우칩', 3);
+  const item = await s.sells(a, '가나상사', 240_000, { perBox: 20 });
+  const [l] = await s.ordered([[item, 2]]);
+  await receive(l!, 1, { perBox: 24 });
+  expect(await stock(a)).toBe(27);
+  expect(await t.one('select per_box, per_box_ok from supplier_item')).toEqual({ per_box: 24, per_box_ok: true });
+  expect((await product(a)).items[0]!.last!.eachPrice).toBe(10_000);
+  await receive(l!, 1);
+  expect(await stock(a)).toBe(51);
+});
+
+test('보낸 뒤에 다른 데서 고친 박스당 개수가 오는 중인 발주에도 맞는다', async () => {
+  const a = await s.add('새우칩', 3);
+  const item = await s.sells(a, '가나상사', 240_000, { perBox: 20 });
+  const [l] = await s.ordered([[item, 1]]);
+  await t.put(`/api/supplier-items/${item}/price`, { unit: 'box', price: 240_000, perBox: 24 });
+  expect((await s.dashboard()).coming[0]!.lines[0]!.perBox).toBe(24);
+  expect((await product(a)).history.find((h) => h.order)!.order!.perBox).toBe(24);
+  await receive(l!, 1);
+  expect(await stock(a)).toBe(27);
+});
+
 test('박스당 개수를 모르면 400 "1박스에 몇 개인지 먼저 넣어 주세요."이고, 같이 넣으면 거래처 상품에 남는다', async () => {
   const a = await s.add('새우칩', 1);
   const item = await s.sells(a, '가나상사', 220_000, { perBox: null });
@@ -247,12 +312,12 @@ test('상품의 산 기록에 발주가 새것부터 나온다. 안 온 것은 �
   const [open] = await s.ordered([[item, 2]], new Date('2026-12-29T04:00:00Z'));
   const [out] = await s.ordered([[item, 5, 'each']], new Date('2026-12-10T20:00:00Z'));
   await ok(out!, 'out');
-  await receive(open!, 1);
-  const { history } = await product(a);
+  await receive(open!, 1, { counted: false });
+  const { history, countedAt: counted } = await product(a);
   expect(history).toEqual<HistoryRow[]>([
-    { date: '2026-12-28', supplier: '가나상사', qtyText: '2박스', eachPrice: null, kind: 'order', order: { lineId: open!, state: 'open', left: 1, unit: 'box', perBox: 20 }, refId: null },
+    { date: '2026-12-28', supplier: '가나상사', qtyText: '2박스', eachPrice: null, kind: 'order', order: { lineId: open!, state: 'open', left: 1, unit: 'box', perBox: 20, countedAt: counted }, refId: null },
     { date: '2026-12-20', supplier: '가나상사', qtyText: '', eachPrice: 11_000, kind: 'import', order: null, refId: null },
-    { date: '2026-12-10', supplier: '가나상사', qtyText: '5개', eachPrice: null, kind: 'order', order: { lineId: out!, state: 'out', left: 5, unit: 'each', perBox: 20 }, refId: null },
+    { date: '2026-12-10', supplier: '가나상사', qtyText: '5개', eachPrice: null, kind: 'order', order: { lineId: out!, state: 'out', left: 5, unit: 'each', perBox: 20, countedAt: counted }, refId: null },
   ]);
   await t.db.query(`update purchase_order set state = 'failed', sent_at = null`);
   expect((await product(a)).history).toHaveLength(1);

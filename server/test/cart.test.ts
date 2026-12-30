@@ -100,7 +100,7 @@ test('담은 뒤에 상품을 중지하면 목록에서 빠지고 dropped에 "�
   expect(await cart()).toMatchObject({ suppliers: [], dropped: [{ name: '새우칩', why: '판매 중지' }] });
 });
 
-test('담은 뒤에 거래처를 중지하면 dropped에 "거래 중지"이고, 살 곳이 또 있으면 그곳으로 채운다', async () => {
+test('담은 뒤에 거래처를 중지하면 dropped에 "거래 중지"이고, 살 곳이 또 있으면 같은 수량으로 그곳에 담는다', async () => {
   const [a, b] = [await s.add('새우칩'), await s.add('감자칩')];
   await put(a, await s.sells(a, '가나상사', 220_000), 1);
   await put(b, await s.sells(b, '가나상사', 180_000), 2);
@@ -114,9 +114,12 @@ test('담은 뒤에 거래처를 중지하면 dropped에 "거래 중지"이고, 
     ],
   });
   expect((await s.dashboard()).low.map((p) => p.offers.length)).toEqual([1, 0]);
-  await start();
-  expect(await lines()).toEqual(['다라유통 감자칩 1box']);
+  // How much was wanted stays. Where it goes now is said, once.
+  expect((await t.post('/api/cart/start')).json()).toEqual({ moved: [{ name: '감자칩', supplier: '다라유통' }] });
+  expect(await lines()).toEqual(['다라유통 감자칩 2box']);
   expect((await cart()).dropped).toEqual([{ name: '새우칩', why: '거래 중지' }]);
+  expect((await t.post('/api/cart/start')).json()).toEqual({ moved: [] });
+  expect(await lines()).toEqual(['다라유통 감자칩 2box']);
 });
 
 test('부족하지 않은 상품도 담을 수 있다', async () => {

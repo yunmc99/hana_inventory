@@ -1,41 +1,48 @@
-import { type ComingLine, parseCount, qtyText } from '@hana/core';
+import { type ComingLine, type LineStock, parseCount, qtyText } from '@hana/core';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useAct } from '../api/hooks';
+import { sameId } from '../api/sameId';
 import { api, useOnline } from '../api/session';
 import { ProductPicture } from '../art/ProductPicture';
+import { Option } from '../ui/Option';
 import { Pill, TextButton } from '../ui/Press';
 import { OfflineBand, Problem } from '../ui/Screen';
 import { Sheet } from '../ui/Sheet';
 import { color, face } from '../ui/theme';
 import { useToast } from '../ui/Toast';
 import { Title, Txt } from '../ui/Txt';
+import { receivedText, undoneText } from './notes';
 import { Stepper } from './Stepper';
 
 export type WaitingLine = Omit<ComingLine, 'qty'>;
-type Received = { lineId: string; qty: number; perBox?: number };
+type Received = { lineId: string; qty: number; perBox?: number; counted?: boolean };
 
 /** Takes back what was last said about these lines. */
-const useReopen = () => {
+const useReopen = (lines: WaitingLine[]) => {
   const toast = useToast();
-  return useAct((lineIds: string[]) => api.write('POST', '/api/orders/reopen', { lineIds }), { done: () => toast.show('되돌림') });
+  return useAct((lineIds: string[]) => api.write<LineStock[]>('POST', '/api/orders/reopen', { lineIds }), { done: (stocks) => toast.show(undoneText(lines, stocks)) });
 };
 
 /** What came without an invoice, line by line. The rest goes on waiting. */
 export function ReceiveSheet({ supplier, lines, onClose }: { supplier: string; lines: WaitingLine[]; onClose: () => void }) {
   const toast = useToast();
   const online = useOnline();
-  const reopen = useReopen();
+  // By the time someone takes it back, the line may be gone from the page.
+  const [all] = useState(lines);
+  const reopen = useReopen(all);
   const [came, setCame] = useState<Record<string, number>>({});
   const [boxes, setBoxes] = useState<Record<string, string>>({});
+  const [had, setHad] = useState<Record<string, boolean>>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [asking, setAsking] = useState<WaitingLine | null>(null);
 
-  const save = useAct((received: Received[]) => api.write('POST', '/api/orders/receive', { lines: received }), {
+  const [idOf] = useState(() => sameId());
+  const save = useAct((received: Received[]) => api.write<LineStock[]>('POST', '/api/orders/receive', { lines: received }, idOf(received)), {
     quiet: true,
-    done: (_, received) => {
+    done: (stocks) => {
       onClose();
-      toast.show(`${supplier} ${received.length}가지 받음`, () => reopen.mutate(received.map((l) => l.lineId)));
+      toast.show(receivedText(supplier, all, stocks), () => reopen.mutate(stocks.map((l) => l.lineId)));
     },
   });
   const giveUp = useAct(({ line, how }: { line: WaitingLine; how: 'out' | 'close' }) => api.write('POST', `/api/orders/lines/${line.lineId}/${how}`), {
@@ -57,9 +64,12 @@ export function ReceiveSheet({ supplier, lines, onClose }: { supplier: string; l
     for (const l of lines) {
       const qty = came[l.lineId] ?? l.left;
       if (!qty) continue;
-      const perBox = l.unit === 'box' && l.perBox === null ? parseCount(boxes[l.lineId] ?? '') : undefined;
+      const written = boxes[l.lineId];
+      const perBox = l.unit === 'box' && (written !== undefined || l.perBox === null) ? parseCount(written ?? '') : undefined;
       if (perBox === null || perBox === 0) return setProblem(`${l.name}, 1박스에 몇 개인지 적어 주세요.`);
-      received.push({ lineId: l.lineId, qty, ...(perBox && { perBox }) });
+      const counted = l.countedAt ? had[l.lineId] : undefined;
+      if (l.countedAt && counted === undefined) return setProblem(`${l.name}, 이미 재고에 넣었는지 골라 주세요.`);
+      received.push({ lineId: l.lineId, qty, ...(perBox && { perBox }), ...(counted !== undefined && { counted }) });
     }
     if (!received.length) return setProblem('받은 개수를 넣어 주세요.');
     save.mutate(received);
@@ -99,12 +109,12 @@ export function ReceiveSheet({ supplier, lines, onClose }: { supplier: string; l
               <Stepper name={l.name} qty={came[l.lineId] ?? l.left} unit={l.unit} none="안 옴" stored={false} onChange={(n) => change(() => setCame({ ...came, [l.lineId]: n }))} />
             </View>
             <View style={{ minHeight: 48, paddingLeft: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              {l.unit === 'box' && l.perBox === null ? (
+              {l.unit === 'box' ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Txt tint={color.soft}>1박스에</Txt>
                   <TextInput
                     accessibilityLabel={`${l.name} 1박스에 몇 개`}
-                    value={boxes[l.lineId] ?? ''}
+                    value={boxes[l.lineId] ?? (l.perBox === null ? '' : String(l.perBox))}
                     onChangeText={(text) => change(() => setBoxes({ ...boxes, [l.lineId]: text }))}
                     inputMode="numeric"
                     maxLength={6}
@@ -113,11 +123,18 @@ export function ReceiveSheet({ supplier, lines, onClose }: { supplier: string; l
                   />
                   <Txt tint={color.soft}>개</Txt>
                 </View>
-              ) : (
-                <Txt tint={color.soft}>{l.unit === 'box' ? `1박스에 ${l.perBox}개` : ''}</Txt>
-              )}
+              ) : <View />}
               <TextButton label={`${l.name} 안 와요`} tint={color.soft} onPress={() => setAsking(l)}>안 와요</TextButton>
             </View>
+            {!!l.countedAt && (
+              <View style={{ paddingLeft: 58, paddingBottom: 12, gap: 8 }}>
+                <Txt line={1.4}>발주한 뒤에 재고를 고쳤어요. 그때 이것도 넣었나요?</Txt>
+                <View role="radiogroup" aria-label={`${l.name}, 이미 재고에 넣었나요?`} style={{ flexDirection: 'row', gap: 8 }}>
+                  <Option label={`${l.name} 넣었어요`} on={had[l.lineId] === true} onPress={() => change(() => setHad({ ...had, [l.lineId]: true }))}>넣었어요</Option>
+                  <Option label={`${l.name} 안 넣었어요`} on={had[l.lineId] === false} onPress={() => change(() => setHad({ ...had, [l.lineId]: false }))}>안 넣었어요</Option>
+                </View>
+              </View>
+            )}
           </View>
         ))}
       </ScrollView>

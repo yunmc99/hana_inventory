@@ -1,10 +1,10 @@
 import { type StopPreview, type SupplierDetail, type SupplierInput } from '@hana/core';
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useAct, useSupplier } from '../../../src/api/hooks';
-import { newId } from '../../../src/api/id';
+import { sameId } from '../../../src/api/sameId';
 import { api, useOnline } from '../../../src/api/session';
 import { changes } from '../../../src/product/values';
 import { EMPTY, type Form, formOf, read } from '../../../src/supplier/form';
@@ -13,6 +13,7 @@ import { Ask } from '../../../src/ui/Ask';
 import { goBack } from '../../../src/ui/back';
 import { Line } from '../../../src/ui/Line';
 import { Loaded } from '../../../src/ui/Loaded';
+import { Option } from '../../../src/ui/Option';
 import { Pill, Press, TextButton } from '../../../src/ui/Press';
 import { Footer, Header, OfflineBand, Problem } from '../../../src/ui/Screen';
 import { color } from '../../../src/ui/theme';
@@ -63,7 +64,7 @@ function SupplierForm({ supplier }: { supplier?: SupplierDetail }) {
   const undoEdit = useAct(patch, { done: () => toast.show('되돌림') });
   const undoAdd = useAct((added: string) => api.write('DELETE', `/api/suppliers/${added}`), { done: () => toast.show(`${form.name.trim()} 지움`) });
   // The answer can get lost after the company was added. Pressing again must not say that it is there already.
-  const asked = useRef({ text: '', id: '' });
+  const [idOf] = useState(() => sameId());
   const save = useAct(
     async (input: SupplierInput): Promise<{ undo?: () => void }> => {
       if (id) {
@@ -73,9 +74,7 @@ function SupplierForm({ supplier }: { supplier?: SupplierDetail }) {
         await patch(part);
         return { undo: () => undoEdit.mutate(changes(input, was)) };
       }
-      const text = JSON.stringify(input);
-      if (asked.current.text !== text) asked.current = { text, id: newId() };
-      const added = await api.write<{ id: string }>('POST', '/api/suppliers', input, asked.current.id);
+      const added = await api.write<{ id: string }>('POST', '/api/suppliers', input, idOf(input));
       return { undo: () => undoAdd.mutate(added.id) };
     },
     {
@@ -102,9 +101,7 @@ function SupplierForm({ supplier }: { supplier?: SupplierDetail }) {
         <View role="radiogroup" aria-label="이메일 언어" style={styles.langs}>
           <Txt tint={color.muted} style={{ width: 96 }}>이메일 언어</Txt>
           {LANGS.map(([lang, name]) => (
-            <Press key={lang} accessibilityRole="radio" accessibilityLabel={name} aria-checked={form.emailLang === lang} onPress={() => change({ emailLang: lang })} style={[styles.lang, form.emailLang === lang && { backgroundColor: color.ink }]}>
-              <Txt weight={700} tint={form.emailLang === lang ? color.white : color.ink}>{name}</Txt>
-            </Press>
+            <Option key={lang} on={form.emailLang === lang} onPress={() => change({ emailLang: lang })}>{name}</Option>
           ))}
         </View>
         <Txt size={16} tint={color.soft} style={styles.optional}>아래는 안 적어도 돼요</Txt>
@@ -146,6 +143,5 @@ export default function EditSupplier() {
 
 const styles = StyleSheet.create({
   langs: { minHeight: 64, paddingLeft: 20, paddingRight: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  lang: { minWidth: 84, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: color.air },
   optional: { paddingVertical: 10, paddingHorizontal: 20, backgroundColor: color.air },
 });

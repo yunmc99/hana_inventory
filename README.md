@@ -60,7 +60,7 @@ The first version is for one store. Until Clover is connected, a sale at the reg
 - [x] Choose the screen designs, one screen at a time
 - [x] Write the implementation plans (in Korean)
 - [x] Stage 1, stock: login, inventory, scanning, product grouping, first count ([plan](docs/superpowers/plans/2026-12-29-1-stock.md))
-- [ ] Stage 2, ordering: dashboard, price comparison, order emails ([plan](docs/superpowers/plans/2026-12-29-2-order.md))
+- [x] Stage 2, ordering: dashboard, price comparison, order emails ([plan](docs/superpowers/plans/2026-12-29-2-order.md))
 - [ ] Stage 3, receiving: invoice PDFs and photos, checklist, stock and price updates ([plan](docs/superpowers/plans/2026-12-29-3-receive.md))
 - [ ] Try it in the store on real phones and adjust
 - [ ] Later: connect Clover so that sales lower the stock ([outline](docs/superpowers/plans/2026-12-29-4-clover-later.md))

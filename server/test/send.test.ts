@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { setTimeout as wait } from 'node:timers/promises';
 import type { CartData } from '@hana/core';
-import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import { inTx } from '../src/db';
+import { putLine } from '../src/orders/cart';
 import { STORE, testApp, type TestApp } from './helpers';
 import { shop } from './shop';
 
@@ -69,19 +72,62 @@ test('고친 인사말로 가고, 상품 줄은 늘 담은 그대로다', async 
   expect((await send({ text: '아무 말' })).statusCode).toBe(400);
 });
 
-test('메일이 실패하면 failed로 남고 담은 줄은 그대로이고 상품은 아직 부족에 있다. retry가 성공하면 오는 중으로 간다', async () => {
+test('메일이 실패하면 failed로 남고 담은 줄은 그대로이고 상품은 아직 부족에 있다. 다시 보내면 오는 중으로 간다', async () => {
   t.mailer.failNext();
-  const { orderId, state, message } = (await send()).json();
+  const { state, message } = (await send()).json();
   expect([state, message]).toEqual(['failed', '메일 서버가 받지 않았어요.']);
   expect(await inCart()).toEqual(['새우칩']);
   expect(await s.low()).toEqual(['새우칩']);
   expect(await orders()).toEqual([['가나상사', 'failed']]);
-  expect((await t.post(`/api/orders/${orderId}/retry`)).json()).toEqual({ orderId, state: 'sent' });
-  expect(t.mailer.sent.map((m) => m.id)).toEqual([orderId]);
+  expect((await send()).json().state).toBe('sent');
   expect(await inCart()).toEqual([]);
   expect(await s.low()).toEqual([]);
-  expect((await t.post(`/api/orders/${orderId}/retry`)).statusCode).toBe(409);
   expect(t.mailer.sent).toHaveLength(1);
+});
+
+test('안 간 발주서는 저장된 그대로 다시 나가지 않는다. 늘 지금 담은 것으로 새로 보낸다', async () => {
+  t.mailer.failNext();
+  const { orderId } = (await send()).json();
+  // Ordered on the phone from another company meanwhile, so the old email would order it twice.
+  await send({ via: 'phone', supplierId: await s.supplier('다라유통'), lines: [{ productId: chips, qty: 1, unit: 'box' }] });
+  expect((await t.post(`/api/orders/${orderId}/retry`)).statusCode).toBe(404);
+  expect((await send()).json().message).toBe('이 거래처에 담은 상품이 없어요.');
+  expect(t.mailer.sent).toHaveLength(0);
+  expect(await s.coming()).toEqual(['새우칩 1/1']);
+});
+
+test('안 간 발주서에는 그 발주서에 적힌 상품이 나온다. 그 뒤에 담은 것이 아니라', async () => {
+  t.mailer.failNext();
+  await send();
+  await t.put(`/api/cart/${chips}`, { supplierItemId: chipsItem, qty: 5, unit: 'box' });
+  expect((await cart()).orders).toMatchObject([{ state: 'failed', lines: [{ productId: chips, name: '새우칩', size: '75g', art: 'bag', photoId: null, qty: 2, unit: 'box' }] }]);
+});
+
+test('메일이 안 가서 다른 방법으로 시켰으면, 지금 시킨 것으로 남는다', async () => {
+  t.mailer.failNext();
+  const { orderId } = (await send()).json();
+  t.clock.add(10 * MINUTE);
+  expect((await t.post(`/api/orders/${orderId}/sent`)).json()).toEqual({ orderId, state: 'sent' });
+  expect(await t.one('select via, mail_to, sent_at from purchase_order')).toEqual({ via: 'copy', mail_to: null, sent_at: new Date(t.clock.at) });
+  expect(await s.coming()).toEqual(['새우칩 2/2']);
+});
+
+test('보내는 동안 다른 휴대폰이 같은 상품을 다른 회사로 담아도, 보낸 뒤에는 발주서에 안 남는다', async () => {
+  const other = await s.sells(chips, '다라유통', 200_000);
+  let picked: Promise<void> | undefined;
+  vi.spyOn(t.mailer, 'send').mockImplementationOnce(async () => {
+    await new Promise<void>((ready) => {
+      picked = inTx(t.db, async (tx) => {
+        await putLine(tx, chips, { supplierItemId: other, qty: 1, unit: 'box' }, new Date(t.clock.at));
+        ready();
+        await wait(150);
+      });
+    });
+    return { id: 'sent' };
+  });
+  expect((await send()).json().state).toBe('sent');
+  await picked;
+  expect(await inCart()).toEqual([]);
 });
 
 test('실패한 뒤에 새로 보내면 실패한 것은 사라진다', async () => {
@@ -130,11 +176,14 @@ test('보내는 중에 서버가 죽은 발주는 2분 뒤에 "보냈는지 확�
   expect(await s.low()).toEqual(['새우칩']);
 });
 
-test('갔는지 모르는 메일은 "보냈어요"로 정하거나 같은 번호로 다시 보낸다', async () => {
+test('갔는지 모르는 메일은 갔으면 보낸 때로 정하고, 안 갔으면 지우고 새로 보낸다', async () => {
+  const at = new Date(t.clock.at);
   t.mailer.doubtNext();
   const first = (await send()).json();
   expect([first.state, first.message]).toEqual(['unsure', '메일이 갔는지 확인하지 못했어요.']);
+  t.clock.add(10 * MINUTE);
   expect((await t.post(`/api/orders/${first.orderId}/sent`)).json()).toEqual({ orderId: first.orderId, state: 'sent' });
+  expect(await t.one('select via, sent_at from purchase_order')).toEqual({ via: 'email', sent_at: at });
   expect(await s.coming()).toEqual(['새우칩 2/2']);
   expect(await inCart()).toEqual([]);
 
@@ -142,8 +191,9 @@ test('갔는지 모르는 메일은 "보냈어요"로 정하거나 같은 번호
   await t.put(`/api/cart/${chips}`, { supplierItemId: chipsItem, qty: 2, unit: 'box' });
   t.mailer.doubtNext();
   const { orderId } = (await send()).json();
-  expect((await t.post(`/api/orders/${orderId}/retry`)).json().state).toBe('sent');
-  expect(t.mailer.sent.map((m) => m.id)).toEqual([orderId]);
+  expect((await t.del(`/api/orders/${orderId}`)).statusCode).toBe(200);
+  expect((await send()).json().state).toBe('sent');
+  expect(t.mailer.sent).toHaveLength(1);
 });
 
 test('못 보낸 발주는 버릴 수 있고 보낸 발주는 못 버린다', async () => {

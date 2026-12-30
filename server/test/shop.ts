@@ -54,7 +54,7 @@ export const shop = (t: TestApp) => {
   /** An order that already went out. Answers with the ids of its lines. */
   async function ordered(items: [itemId: string, qty: number, unit?: OrderUnit][], at = new Date(t.clock.at)): Promise<string[]> {
     const { rows } = await t.db.query<{ id: string }>(
-      `insert into purchase_order (supplier_id, state, via, created_at, tried_at, sent_at) select supplier_id, 'sent', 'phone', $2, $2, $2 from supplier_item where id = $1 returning id`,
+      `insert into purchase_order (supplier_id, state, via, created_at, sent_at) select supplier_id, 'sent', 'phone', $2, $2 from supplier_item where id = $1 returning id`,
       [items[0]![0], at],
     );
     const lines: string[] = [];

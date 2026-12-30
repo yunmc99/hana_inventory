@@ -1,5 +1,6 @@
+import type { DashboardData, SupplierRow } from '@hana/core';
 import type { Locator, Page } from '@playwright/test';
-import { breakMail, expect, expectReadable, found, loseAnswers, look, mails, openMenu, setStock, test } from './fixtures';
+import { breakMail, call, expect, expectReadable, found, loseAnswers, look, mails, openMenu, setStock, test } from './fixtures';
 
 test.use({ more: 'order' });
 
@@ -9,6 +10,11 @@ const title = (page: Page, name: string) => expect(page.getByRole('heading', { n
 const toast = (page: Page) => page.getByRole('status').last();
 const row = (page: Page, name: string) => page.getByTestId('low').filter({ hasText: name, visible: true });
 const box = (page: Page, supplier: string) => page.getByTestId('company').filter({ has: page.getByRole('heading', { name: supplier, exact: true }), visible: true });
+/** Another phone picks boxes from the cheapest company. */
+async function pickElsewhere(page: Page, name: string, qty: number) {
+  const p = (await call<DashboardData>(page, 'GET', '/api/dashboard')).low.find((x) => x.name === name)!;
+  await call(page, 'PUT', `/api/cart/${p.id}`, { supplierItemId: p.offers[0]!.item.id, qty, unit: 'box' });
+}
 const goHome = (page: Page) => openMenu(page, '대시보드');
 
 /** From the first page to the orders by company: shrimp chips from 가나상사, chocolate sticks from 다라유통, and noodles from 사아상회. */
@@ -135,6 +141,11 @@ test('메일이 갔는지 모르면 다시 보내기 전에 묻는다', async ({
   await expect(company).toContainText('메일이 갔는지 확인하지 못했어요.');
   await expect(button(company, /이메일 확인하기$/)).toHaveCount(0);
   await expect(button(company, /더하기$/)).toHaveCount(0);
+  // Another phone changes the draft meanwhile. The card still says what may have gone out.
+  await pickElsewhere(home, '바삭 새우칩', 9);
+  await look(home);
+  await expect(company).toContainText(/바삭 새우칩.*1박스/s);
+  await expect(company).not.toContainText('9박스');
   await button(company, '갔어요').click();
   await expect(toast(home)).toContainText('가나상사 보냄');
   await expect(box(home, '가나상사')).toHaveCount(0);
@@ -147,8 +158,11 @@ test('메일이 갔는지 모르면 다시 보내기 전에 묻는다', async ({
   await button(box(home, '다라유통'), /이메일 확인하기$/).click();
   await breakMail(baseURL, 'doubt');
   await button(home, '이메일 보내기').click();
-  await button(box(home, '다라유통'), '다시 보내기').click();
-  await expect(toast(home)).toContainText('다라유통 보냄');
+  await button(box(home, '다라유통'), '안 갔어요').click();
+  // It is an ordinary order again, sent only after a look at it.
+  await button(box(home, '다라유통'), /이메일 확인하기$/).click();
+  await button(home, '이메일 보내기').click();
+  await title(home, '다라유통에 보냈어요');
   expect((await mails(baseURL)).map((m) => m.to)).toEqual(['order@dara.example']);
 });
 
@@ -202,14 +216,58 @@ test('오는 중 → 받음 → invoice 없이 받음 → 재고가 늘고 사�
   const sheet = home.getByRole('dialog', { name: '가나상사, 받은 개수' });
   await expect(sheet).toContainText('재고만 늘어요');
   await expect(sheet).toContainText('1박스');
+  await expect(sheet.getByLabel('바삭 새우칩 1박스에 몇 개')).toHaveValue('20');
+  await expect(sheet.getByText(/그때 이것도 넣었나요/)).toHaveCount(0);
   await button(sheet, '재고에 넣기').click();
-  await expect(toast(home)).toContainText('가나상사 1가지 받음');
+  await expect(toast(home)).toContainText('바삭 새우칩 받음, 재고 23개');
   await expect(tab(home, '오는 중 0')).toBeVisible();
   await expect(home.getByText('기다리는 물건이 없어요.')).toBeVisible();
   expect((await found(home, '바삭 새우칩'))[0]!.stock).toBe(23);
   await button(home, '되돌리기').click();
+  await expect(toast(home)).toContainText('바삭 새우칩 되돌림, 재고 3개');
   await expect(tab(home, '오는 중 1')).toBeVisible();
   expect((await found(home, '바삭 새우칩'))[0]!.stock).toBe(3);
+
+  // The box holds 24, not 20.
+  await button(home, '가나상사 받음').click();
+  await sheet.getByLabel('바삭 새우칩 1박스에 몇 개').fill('24');
+  await button(sheet, '재고에 넣기').click();
+  await expect(toast(home)).toContainText('바삭 새우칩 받음, 재고 27개');
+});
+
+test('발주한 뒤에 재고를 셌으면, 온 물건도 넣어 셌는지 묻고 두 번 더하지 않는다', async ({ home }) => {
+  await toMail(home);
+  await button(home, '이메일 보내기').click();
+  await title(home, '가나상사에 보냈어요');
+  await setStock(home, '바삭 새우칩', 23);
+  await look(home);
+  await goHome(home);
+  await tab(home, '오는 중 1').click();
+  await button(home, '가나상사 받음').click();
+  const sheet = home.getByRole('dialog', { name: '가나상사, 받은 개수' });
+  await expect(sheet).toContainText('발주한 뒤에 재고를 고쳤어요. 그때 이것도 넣었나요?');
+  await button(sheet, '재고에 넣기').click();
+  await expect(sheet.getByRole('alert')).toHaveText('바삭 새우칩, 이미 재고에 넣었는지 골라 주세요.');
+  await sheet.getByRole('radio', { name: '바삭 새우칩 넣었어요', exact: true }).click();
+  await button(sheet, '재고에 넣기').click();
+  await expect(toast(home)).toContainText('바삭 새우칩 받음, 재고 23개');
+  await expect(tab(home, '오는 중 0')).toBeVisible();
+});
+
+test('받는 사이 다른 휴대폰이 재고를 세면, 그 자리에서 묻는다', async ({ home }) => {
+  await toMail(home);
+  await button(home, '이메일 보내기').click();
+  await title(home, '가나상사에 보냈어요');
+  await goHome(home);
+  await tab(home, '오는 중 1').click();
+  await button(home, '가나상사 받음').click();
+  const sheet = home.getByRole('dialog', { name: '가나상사, 받은 개수' });
+  await setStock(home, '바삭 새우칩', 23);
+  await button(sheet, '재고에 넣기').click();
+  await expect(sheet.getByRole('alert')).toHaveText('재고를 고칠 때 이 물건도 넣었는지 골라 주세요.');
+  await sheet.getByRole('radio', { name: '바삭 새우칩 안 넣었어요' }).click();
+  await button(sheet, '재고에 넣기').click();
+  await expect(toast(home)).toContainText('바삭 새우칩 받음, 재고 43개');
 });
 
 test('덜 온 만큼은 남고, 안 온다는 것은 빼고, 품절이면 부족에 다시 뜬다', async ({ home }) => {
@@ -226,6 +284,7 @@ test('덜 온 만큼은 남고, 안 온다는 것은 빼고, 품절이면 부족
 
   await setStock(home, '바삭 새우칩', 4);
   await button(home, '가나상사 받음').click();
+  await expect(sheet).toContainText('1박스 기다리는 중');
   await button(sheet, '바삭 새우칩 안 와요').click();
   await button(home.getByRole('dialog', { name: '바삭 새우칩, 그만 기다릴까요?' }), '품절이래요').click();
   await expect(tab(home, '오는 중 0')).toBeVisible();
@@ -300,11 +359,67 @@ test('안 간 발주서의 상품을 다 빼면, 발주서도 지울 수 있다'
   await expect(home.getByRole('alert')).toBeVisible();
   await button(home, '뒤로').click();
   await button(home, '바삭 새우칩 1박스 빼기').click();
-  await button(box(home, '가나상사'), '발주 안 하기').click();
+  const company = box(home, '가나상사');
+  await expect(company).toContainText(/바삭 새우칩.*1박스/s);
+  // Sending the old order as it is could order something twice.
+  await expect(button(company, '다시 보내기')).toHaveCount(0);
+  await button(company, '발주 안 하기').click();
   await expect(box(home, '가나상사')).toHaveCount(0);
   await goHome(home);
   await expect(tab(home, '부족 3')).toBeVisible();
   await expect(button(home, /안 갔어요/)).toHaveCount(0);
+});
+
+test('메일이 안 되면 다른 방법으로 보냈다고 적을 수 있다', async ({ home, baseURL }) => {
+  await toMail(home);
+  await expect(button(home, '다른 방법으로 보냈어요')).toHaveCount(0);
+  await breakMail(baseURL, 'fail');
+  await button(home, '이메일 보내기').click();
+  await expect(home.getByRole('alert')).toBeVisible();
+  await button(home, '다른 방법으로 보냈어요').click();
+  await title(home, '가나상사에 발주했어요');
+  await goHome(home);
+  await expect(tab(home, '오는 중 1')).toBeVisible();
+  await tab(home, '부족 2').click();
+  expect(await mails(baseURL)).toEqual([]);
+
+  // The same from the order itself, when nothing of it is in the draft any more.
+  await button(home, '한꺼번에 발주').click();
+  await button(home, '발주서 만들기').click();
+  await button(box(home, '다라유통'), /이메일 확인하기$/).click();
+  await breakMail(baseURL, 'fail');
+  await button(home, '이메일 보내기').click();
+  await expect(home.getByRole('alert')).toBeVisible();
+  await button(home, '뒤로').click();
+  await button(home, '초코 막대과자 1박스 빼기').click();
+  await button(box(home, '다라유통'), '다른 방법으로 시켰어요').click();
+  await expect(toast(home)).toContainText('다라유통 발주함');
+  await goHome(home);
+  await expect(tab(home, '오는 중 2')).toBeVisible();
+});
+
+test('전화로 시킨 것을 답이 끊겨 다시 눌러도 한 번만 적힌다', async ({ home }) => {
+  test.slow();
+  await button(home, '바삭 새우칩 발주').click();
+  await button(home, '전화로 시켰어요').click();
+  const sheet = home.getByRole('dialog', { name: '전화로 시킴' });
+  const heal = await loseAnswers(home, '**/api/orders');
+  await button(sheet, '오는 중에 넣기').click();
+  await expect(sheet.getByRole('alert')).toContainText('됐는지 확인 못 했어요', { timeout: 60_000 });
+  await heal();
+  await button(sheet, '오는 중에 넣기').click();
+  await expect(tab(home, '오는 중 1')).toBeVisible();
+  await expect(box(home, '가나상사')).toHaveCount(1);
+});
+
+test('고른 회사를 그 사이 거래 중지했으면, 같은 수량으로 다른 회사에 담고 한 번 알려 준다', async ({ home }) => {
+  await pickElsewhere(home, '바삭 새우칩', 3);
+  const company = (await call<SupplierRow[]>(home, 'GET', '/api/suppliers')).find((s) => s.name === '가나상사')!;
+  await call(home, 'POST', `/api/suppliers/${company.id}/stop`);
+  await look(home);
+  await toCart(home);
+  await expect(toast(home)).toContainText('거래 중지한 회사 대신 담았어요: 바삭 새우칩 (다라유통)');
+  await expect(box(home, '다라유통')).toContainText(/바삭 새우칩.*3박스/s);
 });
 
 test('낱개로도 시키고, 수량은 적어 넣을 수도 있다', async ({ home, baseURL }) => {
@@ -351,7 +466,7 @@ test('부족하지 않은 상품도 상품 화면에서 담는다. 발주서에 
   await expect(first).toContainText(/오늘.*다라유통.*1박스.*오는 중/s);
   await button(first, '받음').click();
   await button(shop.getByRole('dialog', { name: '다라유통, 받은 개수' }), '재고에 넣기').click();
-  await expect(toast(shop)).toContainText('다라유통 1가지 받음');
+  await expect(toast(shop)).toContainText('얼큰 라면 받음, 재고 124개');
   await expect(first).not.toContainText('오는 중');
   expect((await found(shop, '얼큰 라면')).map((p) => p.stock)).toContain(124);
 });

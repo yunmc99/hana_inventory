@@ -58,13 +58,22 @@ export const breakMail = (baseURL: string | undefined, how: 'fail' | 'doubt') =>
 export const look = (page: Page) => page.evaluate(() => void window.dispatchEvent(new Event('visibilitychange')));
 
 /** What another phone would do. */
+export async function call<T = unknown>(page: Page, method: string, url: string, body: unknown = {}): Promise<T> {
+  const { status, text } = await page.evaluate(
+    async ([how, at, sent]) => {
+      const headers = { authorization: `Bearer ${localStorage.getItem('token')}`, 'content-type': 'application/json', 'x-request-id': crypto.randomUUID() };
+      const res = await fetch(at!, { method: how, headers, ...(how !== 'GET' && { body: sent }) });
+      return { status: res.status, text: await res.text() };
+    },
+    [method, url, JSON.stringify(body)],
+  );
+  expect(status, text).toBe(200);
+  return JSON.parse(text);
+}
+
 export async function setStock(page: Page, name: string, n: number) {
   const [product] = await found(page, name);
-  const body = JSON.stringify({ set: n });
-  await page.evaluate(
-    ([url, sent]) => fetch(url!, { method: 'POST', body: sent, headers: { authorization: `Bearer ${localStorage.getItem('token')}`, 'content-type': 'application/json', 'x-request-id': crypto.randomUUID() } }),
-    [`/api/products/${product!.id}/stock`, body],
-  );
+  await call(page, 'POST', `/api/products/${product!.id}/stock`, { set: n });
 }
 
 /** What the server itself has under a name, whatever the screen says. */

@@ -1,4 +1,4 @@
-import { artOf, type CartData, type CartLine, type CartSupplier, type Choice, sumUp, unitCost } from '@hana/core';
+import { artOf, type CartData, type CartLine, type CartStart, type CartSupplier, type Choice, sumUp, unitCost } from '@hana/core';
 import { lowRows, TODAY } from '../dashboard/queries';
 import type { Db, Tx } from '../db';
 import { AppError } from '../errors';
@@ -23,21 +23,29 @@ export async function putLine(tx: Tx, productId: string, { supplierItemId, qty, 
 }
 
 /** Fills the draft with everything that is running low. What a person picked stays; what the app picked is picked again. */
-export async function startCart(tx: Tx, now: Date, timeZone: string) {
+export async function startCart(tx: Tx, now: Date, timeZone: string): Promise<CartStart> {
   await lockCart(tx);
   await tx.query(`delete from cart_line where auto or (qty = 0 and not ${TODAY('updated_at')})`, [now, timeZone]);
   const picks = (await lowRows(tx, now, timeZone)).flatMap(({ id, pick }) => (pick ? [{ productId: id, ...pick }] : []));
-  // The company it was picked from is out, but another one sells it.
-  await tx.query(
-    `delete from cart_line l using supplier_item i, supplier s
-     where i.id = l.supplier_item_id and s.id = i.supplier_id and s.status = 'stopped' and i.product_id = any($1)`,
-    [picks.map((p) => p.productId)],
+  // The company it was picked from is out, but another one sells it. The quantity is still what the person wanted.
+  const { rows: moved } = await tx.query<{ name: string; supplier: string }>(
+    `with gone as (
+       delete from cart_line l using supplier_item i, supplier s
+       where i.id = l.supplier_item_id and s.id = i.supplier_id and s.status = 'stopped' and l.qty > 0 and i.product_id = any($1) returning i.product_id, l.qty, l.unit
+     ), put as (
+       insert into cart_line (supplier_item_id, qty, unit, updated_at)
+       select x.item, g.qty, g.unit, $3 from gone g join unnest($1::uuid[], $2::uuid[]) as x (product, item) on x.product = g.product_id returning supplier_item_id
+     )
+     select p.name, s.name as supplier from put join supplier_item i on i.id = put.supplier_item_id join product p on p.id = i.product_id join supplier s on s.id = i.supplier_id
+     order by p.name collate "ko-x-icu", p.id`,
+    [picks.map((p) => p.productId), picks.map((p) => p.supplierItemId), now],
   );
   await tx.query(
     `insert into cart_line (supplier_item_id, qty, unit, auto, updated_at) select id, qty, unit, true, $4 from unnest($1::uuid[], $2::int[], $3::text[]) as x (id, qty, unit)
      on conflict do nothing`,
     [picks.map((p) => p.supplierItemId), picks.map((p) => p.qty), picks.map((p) => p.unit), now],
   );
+  return { moved };
 }
 
 type Row = Omit<CartLine, 'art' | 'cost' | 'costDate'> &

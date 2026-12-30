@@ -119,7 +119,7 @@ test('지난 거래에 발주와 산 날이 새것부터 나오고, 오는 중�
     { date: '2025-12-10', kind: 'order', coming: false, lines: [{ name: '새우칩', qtyText: '1박스', state: 'out' }] },
   ]);
   await t.post(`/api/orders/lines/${l1}/close`);
-  await t.post('/api/orders/receive', { lines: [{ lineId: l2, qty: 3 }] });
+  await t.post('/api/orders/receive', { lines: [{ lineId: l2, qty: 3, counted: false }] });
   expect((await one(id)).past[0]).toMatchObject({ coming: false, lines: [{ state: 'closed' }, { state: 'done' }] });
 });
 
@@ -145,6 +145,8 @@ test('고친 가격은 되돌릴 수 있다. 그 뒤에 또 바뀌었으면 못 
   expect(perBox).toBe(20);
   expect((await t.post(`/api/supplier-items/${item}/price/undo`, { priceId, perBox })).statusCode).toBe(200);
   expect(await last(a)).toMatchObject({ unitPrice: 220_000, eachPrice: 11_000 });
+  // Nobody has said that a box holds 20.
+  expect(await t.one('select per_box, per_box_ok from supplier_item')).toEqual({ per_box: 20, per_box_ok: false });
   expect((await one(await s.supplier('가나상사'))).bought[0]).toMatchObject({ perBox: 20 });
   const first = (await price(item, { unit: 'box', price: 100_000, perBox: 20 })).json();
   await price(item, { unit: 'box', price: 200_000, perBox: 20 });

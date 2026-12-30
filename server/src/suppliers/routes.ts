@@ -108,6 +108,6 @@ export function supplierRoutes(app: FastifyInstance) {
     const { rows } = await tx.query<{ id: string }>('select id from price_history where supplier_item_id = $1 order by created_at desc, id limit 1', [id]);
     const undone = rows[0]?.id === priceId && (await tx.query(`delete from price_history where id = $1 and source = 'manual'`, [priceId])).rowCount;
     if (!undone) throw new AppError('changed_since', '그 뒤에 가격이 또 바뀌었어요.', 409);
-    await tx.query('update supplier_item set per_box = $2 where id = $1', [id, perBox]);
+    await tx.query('update supplier_item set per_box = $2, per_box_ok = per_box_ok and per_box is not distinct from $2::int where id = $1', [id, perBox]);
   });
 }

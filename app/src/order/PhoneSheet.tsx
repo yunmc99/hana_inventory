@@ -2,6 +2,7 @@ import type { OrderResult, OrderUnit, ProductDetail } from '@hana/core';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useAct, useSuppliers } from '../api/hooks';
+import { sameId } from '../api/sameId';
 import { api, useOnline } from '../api/session';
 import { Loaded } from '../ui/Loaded';
 import { Line } from '../ui/Line';
@@ -33,10 +34,14 @@ export function PhoneSheet({ product, supplierId, qty: first, unit, onDone, onCl
       setProblem(null);
     },
   });
-  const save = useAct((id: string) => api.write<OrderResult>('POST', '/api/orders', { via: 'phone', supplierId: id, lines: [{ productId: product.id, qty, unit }] }), {
-    quiet: true,
-    done: (_, id) => onDone(all.find((s) => s.id === id)?.name ?? ''),
-  });
+  const [idOf] = useState(() => sameId());
+  const save = useAct(
+    (id: string) => {
+      const order = { via: 'phone', supplierId: id, lines: [{ productId: product.id, qty, unit }] };
+      return api.write<OrderResult>('POST', '/api/orders', order, idOf(order));
+    },
+    { quiet: true, done: (_, id) => onDone(all.find((s) => s.id === id)?.name ?? '') },
+  );
   return (
     <Sheet label="전화로 시킴" onClose={onClose} pad={false}>
       <View style={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 12 }}>

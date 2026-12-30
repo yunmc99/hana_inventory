@@ -35,6 +35,14 @@ export interface ComingLine extends Pick<ProductRow, 'name' | 'size' | 'art' | '
   /** Not here yet. */
   left: number;
   unit: OrderUnit;
+  /** When a person counted or raised the stock, if that was after the order went out. The goods may be in there already. */
+  countedAt: string | null;
+}
+
+/** What became of the stock of one line. null: nobody has counted the product yet, so it stays unknown. */
+export interface LineStock {
+  lineId: string;
+  stock: number | null;
 }
 
 export interface ComingOrder {
@@ -86,6 +94,11 @@ export interface CartData {
   orders: OrderNote[];
 }
 
+/** Picks that went to another company because theirs was stopped. */
+export interface CartStart {
+  moved: { name: string; supplier: string }[];
+}
+
 /** unsure: the email may have gone out. Only the mailbox can tell. */
 export type OrderState = 'sending' | 'sent' | 'failed' | 'unsure';
 export type OrderVia = 'email' | 'copy' | 'phone';
@@ -96,8 +109,8 @@ export interface OrderNote {
   supplier: string;
   state: OrderState;
   via: OrderVia;
-  /** How many products. */
-  count: number;
+  /** What the order itself says. The draft may have changed since. */
+  lines: Pick<ComingLine, 'lineId' | 'productId' | 'name' | 'size' | 'art' | 'photoId' | 'qty' | 'unit'>[];
   /** Why it is not sent. */
   message: string | null;
 }

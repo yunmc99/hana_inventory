@@ -107,6 +107,12 @@ function Letter({ id, preview }: { id: string; preview: OrderPreview }) {
           ))}
         </View>
         <Words label="끝인사" value={closing} onChange={(text) => write({ closing: text })} />
+        {!!to && failed && (
+          <View style={{ paddingHorizontal: 20, paddingBottom: 24, gap: 12 }}>
+            <Txt tint={color.soft} line={1.5}>이메일이 계속 안 되면 내용을 복사해서 문자나 카카오톡으로 보낸 다음 눌러 주세요.</Txt>
+            <Pill tone="light" height={54} size={18} disabled={off} onPress={() => send.mutate('copy')}>다른 방법으로 보냈어요</Pill>
+          </View>
+        )}
         {!to && <Txt tint={color.soft} line={1.5} style={{ paddingHorizontal: 20, paddingBottom: 20 }}>복사해서 문자나 카카오톡으로 보낸 다음 “발주했어요”를 눌러 주세요.</Txt>}
       </ScrollView>
       <Footer>

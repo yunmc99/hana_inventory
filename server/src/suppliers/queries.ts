@@ -1,6 +1,7 @@
 import { artOf, type BoughtRow, type PastDeal, type Picture, qtyText, type StopPreview, type SupplierDetail, type SupplierInput, type SupplierNote, type SupplierRow } from '@hana/core';
 import type { Db, Tx } from '../db';
 import { AppError } from '../errors';
+import { EACH } from '../products/queries';
 
 const COMING = `select count(*)::int from order_line l join purchase_order o on o.id = l.order_id where o.supplier_id = s.id and o.state = 'sent' and l.state = 'open'`;
 
@@ -68,7 +69,7 @@ async function bought(db: Db, supplierId: string): Promise<BoughtRow[]> {
   const { rows } = await db.query<Omit<BoughtRow, 'art'> & { art: string | null; sub: string }>(
     `select i.id as "itemId", p.id as "productId", coalesce(p.name, i.name) as name, c.art, coalesce(p.sub, '') as sub, p.photo_id as "photoId", i.name as "itemName", i.code,
        coalesce(i.per_box, p.per_box) as "perBox",
-       case when h.unit is not null then jsonb_build_object('unit', h.unit, 'unitPrice', h.unit_price, 'eachPrice', h.each_price, 'date', h.on_date) end as last
+       case when h.unit is not null then jsonb_build_object('unit', h.unit, 'unitPrice', h.unit_price, 'eachPrice', ${EACH}, 'date', h.on_date) end as last
      from supplier_item i left join product p on p.id = i.product_id left join category c on c.id = p.category_id ${LAST}
      where i.supplier_id = $1 order by h.on_date desc nulls last, coalesce(p.name, i.name) collate "ko-x-icu", i.id`,
     [supplierId],

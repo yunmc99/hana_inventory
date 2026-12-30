@@ -19,8 +19,7 @@ create table purchase_order (
   body text not null default '',
   mail_id text,
   error text,
-  created_at timestamptz not null,
-  tried_at timestamptz not null, -- still "sending" long after this: nobody knows whether the email went out
+  created_at timestamptz not null, -- still "sending" long after this: nobody knows whether the email went out
   sent_at timestamptz,
   check ((state = 'sent') = (sent_at is not null)),
   check (via <> 'email' or mail_to is not null)

@@ -55,7 +55,7 @@ test('열린 발주가 있으면 low에서 빠지고 coming에 나온다', async
   expect(low.map((p) => p.name)).toEqual(['감자칩']);
   expect(coming).toHaveLength(1);
   expect(coming[0]).toMatchObject({ supplier: '가나상사', days: 0, sentAt: new Date(t.clock.at).toISOString() });
-  expect(coming[0]!.lines).toEqual([{ lineId: line, productId: a, name: '새우칩', size: '75g', art: 'bag', photoId: null, perBox: 20, qty: 2, left: 2, unit: 'box' }]);
+  expect(coming[0]!.lines).toEqual([{ lineId: line, productId: a, name: '새우칩', size: '75g', art: 'bag', photoId: null, perBox: 20, qty: 2, left: 2, unit: 'box', countedAt: null }]);
 });
 
 test('아직 못 보낸 발주는 오는 중이 아니다', async () => {

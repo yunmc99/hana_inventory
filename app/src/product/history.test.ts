@@ -7,7 +7,7 @@ const row = (state: LineState | null, left = 0): HistoryRow => ({
   qtyText: '2박스',
   eachPrice: null,
   kind: state ? 'order' : 'invoice',
-  order: state && { lineId: 'l', state, left, unit: 'box', perBox: 20 },
+  order: state && { lineId: 'l', state, left, unit: 'box', perBox: 20, countedAt: null },
   refId: null,
 });
 

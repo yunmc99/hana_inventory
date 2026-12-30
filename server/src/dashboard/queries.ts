@@ -1,6 +1,6 @@
 import { artOf, type Choice, type ComingLine, type ComingOrder, type DashboardData, LOW, type LowRow, rankOffers } from '@hana/core';
 import type { Db, Tx } from '../db';
-import { listRows, supplierItems } from '../products/queries';
+import { COUNTED_SINCE, listRows, supplierItems } from '../products/queries';
 
 /** Ordered, and not here yet. An order counts only once it went out. */
 export const OPEN_LINE = `select 1 from order_line l join purchase_order o on o.id = l.order_id join supplier_item i on i.id = l.supplier_item_id
@@ -51,20 +51,21 @@ async function outOfStock(db: Db | Tx, productIds: string[]): Promise<Set<string
 }
 
 export async function comingOrders(db: Db | Tx, now: Date, timeZone: string): Promise<ComingOrder[]> {
-  type Row = Omit<ComingOrder, 'lines' | 'sentAt'> & { sentAt: Date } & Omit<ComingLine, 'art'> & { art: string | null; sub: string };
+  type Row = Omit<ComingOrder, 'lines' | 'sentAt'> & { sentAt: Date } & Omit<ComingLine, 'art' | 'countedAt'> & { art: string | null; sub: string; countedAt: Date | null };
   const { rows } = await db.query<Row>(
     `select o.id as "orderId", o.supplier_id as "supplierId", s.name as supplier, o.sent_at as "sentAt",
        ($1::timestamptz at time zone $2)::date - (o.sent_at at time zone $2)::date as days,
-       l.id as "lineId", p.id as "productId", p.name, p.size, c.art, p.sub, p.photo_id as "photoId", l.qty, l.qty - l.received as "left", l.unit, coalesce(l.per_box, i.per_box, p.per_box) as "perBox"
+       l.id as "lineId", p.id as "productId", p.name, p.size, c.art, p.sub, p.photo_id as "photoId", l.qty, l.qty - l.received as "left", l.unit, coalesce(i.per_box, l.per_box, p.per_box) as "perBox",
+       ${COUNTED_SINCE} as "countedAt"
      from purchase_order o join supplier s on s.id = o.supplier_id join order_line l on l.order_id = o.id
        join supplier_item i on i.id = l.supplier_item_id join product p on p.id = i.product_id left join category c on c.id = p.category_id
      where o.state = 'sent' and l.state = 'open' order by o.sent_at desc, o.id, l.sort`,
     [now, timeZone],
   );
   const orders = new Map<string, ComingOrder>();
-  for (const { orderId, supplierId, supplier, sentAt, days, art, sub, ...line } of rows) {
+  for (const { orderId, supplierId, supplier, sentAt, days, art, sub, countedAt, ...line } of rows) {
     if (!orders.has(orderId)) orders.set(orderId, { orderId, supplierId, supplier, sentAt: sentAt.toISOString(), days, lines: [] });
-    orders.get(orderId)!.lines.push({ ...line, art: artOf(art, sub) });
+    orders.get(orderId)!.lines.push({ ...line, art: artOf(art, sub), countedAt: countedAt?.toISOString() ?? null });
   }
   return [...orders.values()];
 }

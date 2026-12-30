@@ -1,9 +1,10 @@
-import { countText, type LowRow } from '@hana/core';
+import { type CartStart, countText, type LowRow } from '@hana/core';
 import { useRouter } from 'expo-router';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { useAct, useCart, useDashboard } from '../../../src/api/hooks';
 import { api, useOnline } from '../../../src/api/session';
 import { ProductPicture } from '../../../src/art/ProductPicture';
+import { movedText } from '../../../src/order/notes';
 import { Mark } from '../../../src/order/Pick';
 import { Stepper } from '../../../src/order/Stepper';
 import { Unsent } from '../../../src/order/Unsent';
@@ -15,6 +16,7 @@ import { Empty, Loaded } from '../../../src/ui/Loaded';
 import { Pill, Press } from '../../../src/ui/Press';
 import { Footer, Header, OfflineBand } from '../../../src/ui/Screen';
 import { color } from '../../../src/ui/theme';
+import { useToast } from '../../../src/ui/Toast';
 import { Txt } from '../../../src/ui/Txt';
 
 function Row({ product: p }: { product: LowRow }) {
@@ -60,6 +62,7 @@ export default function LowList() {
   const board = useDashboard();
   const cart = useCart();
   const picks = usePicks();
+  const toast = useToast();
   const low = (board.data?.low ?? []).map((p) => ({ ...p, pick: picks[p.id] ?? p.pick }));
   const here = new Set(low.map((p) => p.id));
   /** Picked on the page of a product that is not running low. */
@@ -75,8 +78,13 @@ export default function LowList() {
 
   const start = useAct(async () => {
     await draft.settled();
-    await api.write('POST', '/api/cart/start');
-  }, { done: () => router.push('/order/cart') });
+    return api.write<CartStart>('POST', '/api/cart/start');
+  }, {
+    done: ({ moved }) => {
+      if (moved.length) toast.show(movedText(moved));
+      router.push('/order/cart');
+    },
+  });
   return (
     <>
       <Header title={board.data ? `부족한 상품 ${countText(low.length)}` : '부족한 상품'} size={29} back={{ label: '뒤로', go: () => goBack(router, '/') }} />

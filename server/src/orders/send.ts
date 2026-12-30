@@ -1,4 +1,4 @@
-import { MAX_COUNT, orderMail, type OrderMailInput, type OrderPreview, type OrderResult, type OrderUnit, orderWords, rankOffers, unitCost } from '@hana/core';
+import { artOf, MAX_COUNT, orderMail, type OrderMailInput, type OrderNote, type OrderPreview, type OrderResult, type OrderUnit, orderWords, rankOffers, unitCost } from '@hana/core';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { TODAY } from '../dashboard/queries';
@@ -27,7 +27,7 @@ const Order = z.discriminatedUnion('via', [
 ]);
 
 /** Sending this long means the server stopped in between. Nobody knows whether the email went out. */
-const STUCK = `(state = 'sending' and tried_at < $1::timestamptz - interval '2 minutes')`;
+const STUCK = `(state = 'sending' and created_at < $1::timestamptz - interval '2 minutes')`;
 /** The state as people see it. Needs now as $1. */
 export const STATE = `case when ${STUCK} then 'unsure' else state end`;
 
@@ -126,7 +126,7 @@ async function createOrder(tx: Tx, order: z.output<typeof Order>, now: Date, tim
   }
 
   const { rows } = await tx.query<{ id: string }>(
-    `insert into purchase_order (supplier_id, state, via, mail_to, subject, body, created_at, tried_at) values ($1, 'sending', $2, $3, $4, $5, $6, $6) returning id`,
+    `insert into purchase_order (supplier_id, state, via, mail_to, subject, body, created_at) values ($1, 'sending', $2, $3, $4, $5, $6) returning id`,
     [supplier.id, order.via, order.via === 'email' ? supplier.email : null, mail.subject, mail.text, now],
   );
   const orderId = rows[0]!.id;
@@ -142,15 +142,15 @@ async function createOrder(tx: Tx, order: z.output<typeof Order>, now: Date, tim
   return orderId;
 }
 
-/** From here on the goods are on their way, so they leave the draft. */
+/** From here on the goods are on their way, so they leave the draft. Needs `lockCart`, or a pick made at the same moment stays in it. */
 async function markSent(tx: Tx, orderId: string, mailId: string | null, at: Date) {
   await tx.query(`update purchase_order set state = 'sent', sent_at = $2, mail_id = $3, error = null where id = $1`, [orderId, at, mailId]);
   await dropOrdered(tx, orderId);
 }
 
-async function lockUnsent(tx: Tx, id: string, now: Date): Promise<{ tried_at: Date }> {
+async function lockUnsent(tx: Tx, id: string, now: Date): Promise<{ state: string; created_at: Date }> {
   await lockCart(tx);
-  const { rows } = await tx.query<{ state: string; tried_at: Date }>(`select ${STATE} as state, tried_at from purchase_order where id = $2 for update`, [now, id]);
+  const { rows } = await tx.query<{ state: string; created_at: Date }>(`select ${STATE} as state, created_at from purchase_order where id = $2 for update`, [now, id]);
   if (!rows[0]) throw new AppError('not_found', '없는 발주서예요.', 404);
   if (rows[0].state === 'sent') throw new AppError('sent', '이미 보낸 발주서예요.', 409);
   if (rows[0].state === 'sending') throw new AppError('sending', '다른 휴대폰에서 지금 보내고 있어요.', 409);
@@ -173,7 +173,10 @@ async function deliver(app: FastifyInstance, orderId: string) {
     await app.db.query('update purchase_order set state = $2, error = $3 where id = $1', [orderId, error instanceof MaybeSent ? 'unsure' : 'failed', (error as Error).message]);
     return;
   }
-  await inTx(app.db, (tx) => markSent(tx, orderId, sent.id, app.now()));
+  await inTx(app.db, async (tx) => {
+    await lockCart(tx);
+    await markSent(tx, orderId, sent.id, app.now());
+  });
 }
 
 /** Like `write`, but the email goes out between storing the order and answering. The same request again only tells how it went. */
@@ -216,23 +219,12 @@ export function sendRoutes(app: FastifyInstance) {
     return send(app, req, (tx) => createOrder(tx, order, app.now(), app.timeZone));
   });
 
-  app.post('/api/orders/:id/retry', async (req) => {
-    const id = idParam(req, '없는 발주서예요.');
-    return send(app, req, async (tx) => {
-      await lockUnsent(tx, id, app.now());
-      // The address may have been the reason, and may be right by now.
-      await tx.query(
-        `update purchase_order o set state = 'sending', error = null, tried_at = $2, mail_to = coalesce(s.email, o.mail_to) from supplier s where s.id = o.supplier_id and o.id = $1`,
-        [id, app.now()],
-      );
-      return id;
-    });
-  });
-
   write(app, 'POST', '/api/orders/:id/sent', z.unknown(), async (tx, _input, req) => {
     const id = idParam(req, '없는 발주서예요.');
-    const { tried_at } = await lockUnsent(tx, id, app.now());
-    await markSent(tx, id, null, tried_at);
+    const { state, created_at } = await lockUnsent(tx, id, app.now());
+    // An email that surely did not go out: the goods were ordered some other way, just now.
+    if (state === 'failed') await tx.query(`update purchase_order set via = 'copy', mail_to = null where id = $1`, [id]);
+    await markSent(tx, id, null, state === 'failed' ? app.now() : created_at);
     return result(tx, id, app.now());
   });
 
@@ -244,13 +236,21 @@ export function sendRoutes(app: FastifyInstance) {
 }
 
 /** Today's orders, and every one that did not surely go out. */
-export async function recentOrders(db: Db | Tx, now: Date, timeZone: string) {
-  type Row = { orderId: string; supplierId: string; supplier: string; state: OrderResult['state']; via: 'email' | 'copy' | 'phone'; count: number; error: string | null };
+export async function recentOrders(db: Db | Tx, now: Date, timeZone: string): Promise<OrderNote[]> {
+  type Line = OrderNote['lines'][number];
+  type Row = Omit<OrderNote, 'lines' | 'message'> & Omit<Line, 'art'> & { error: string | null; art: string | null; sub: string };
   const { rows } = await db.query<Row>(
-    `select o.id as "orderId", o.supplier_id as "supplierId", s.name as supplier, ${STATE.replaceAll('state', 'o.state')} as state, o.via, o.error,
-       (select count(*)::int from order_line l where l.order_id = o.id) as count
-     from purchase_order o join supplier s on s.id = o.supplier_id where o.state <> 'sent' or ${TODAY('o.sent_at')} order by o.tried_at desc, o.id`,
+    `select o.id as "orderId", o.supplier_id as "supplierId", s.name as supplier, ${STATE.replaceAll('state', 'o.state').replaceAll('created_at', 'o.created_at')} as state, o.via, o.error,
+       l.id as "lineId", p.id as "productId", p.name, p.size, c.art, p.sub, p.photo_id as "photoId", l.qty, l.unit
+     from purchase_order o join supplier s on s.id = o.supplier_id join order_line l on l.order_id = o.id
+       join supplier_item i on i.id = l.supplier_item_id join product p on p.id = i.product_id left join category c on c.id = p.category_id
+     where o.state <> 'sent' or ${TODAY('o.sent_at')} order by o.created_at desc, o.id, l.sort`,
     [now, timeZone],
   );
-  return rows.map(({ error, ...o }) => ({ ...o, message: o.state === 'failed' || o.state === 'unsure' ? WHY[o.state](error) : null }));
+  const orders = new Map<string, OrderNote>();
+  for (const { orderId, supplierId, supplier, state, via, error, art, sub, ...line } of rows) {
+    if (!orders.has(orderId)) orders.set(orderId, { orderId, supplierId, supplier, state, via, message: state === 'failed' || state === 'unsure' ? WHY[state](error) : null, lines: [] });
+    orders.get(orderId)!.lines.push({ ...line, art: artOf(art, sub) });
+  }
+  return [...orders.values()];
 }
