@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, expectReadable, found, loseAnswers, test } from './fixtures';
 
 const textbox = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true });
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true });
@@ -216,4 +216,28 @@ test('거래처 상품을 새 상품으로 떼면 산 기록도 따라간다', a
   await expect(button(shop, '다라유통 얼큰 라면 떼기')).toHaveCount(0);
   await button(shop, '뒤로').click();
   await expect(shop.getByTestId('bought')).toHaveCount(1);
+});
+
+test('묻는 창에서 서버가 거절하면 그 창 위에 이유가 보인다', async ({ shop }) => {
+  await openScan(shop, '8800000000121');
+  await button(shop, '고치기').click();
+  await shop.route('**/stop', (route) => route.fulfill({ status: 409, json: { code: 'merged', message: '다른 상품과 묶였어요. 다시 열어 주세요.' } }));
+  await button(shop, '판매 중지').click();
+  await shop.getByRole('dialog').getByRole('button', { name: '판매 중지' }).click();
+  await expectReadable(shop.getByText('다른 상품과 묶였어요. 다시 열어 주세요.'));
+});
+
+test('등록한 답을 못 받아서 다시 눌러도 상품은 하나만 생긴다', async ({ shop }) => {
+  await button(shop, '스캔').click();
+  await button(shop, '번호 직접 입력').click();
+  await button(shop, '바코드 없는 상품 등록').click();
+  await textbox(shop, '이름').fill('시골 된장찌개');
+  const listen = await loseAnswers(shop, '**/api/products');
+  await button(shop, '등록하기').click();
+  await expect(shop.getByRole('alert')).toHaveText('됐는지 확인 못 했어요. 다시 연결되면 봐 주세요.');
+  await listen();
+  await expect(button(shop, '등록하기')).toBeEnabled();
+  await button(shop, '등록하기').click();
+  await expect(shop.getByRole('heading', { name: '시골 된장찌개' })).toBeVisible();
+  expect(await found(shop, '시골 된장찌개')).toHaveLength(1);
 });

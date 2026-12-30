@@ -2,6 +2,7 @@ import { type Category, countText, type MergeGroup, type ProductDetail, type Pro
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import type { CountChange } from '../stock/useCount';
 import { useToast } from '../ui/Toast';
+import { ApiError } from './client';
 import { api, queries } from './session';
 
 export type Sort = 'low' | 'high' | 'name';
@@ -50,11 +51,17 @@ type Options<In, Out> = {
   quick?: boolean;
 };
 
+/** Only the answer may be missing: what the person asked for can be done all the same. */
+const UNSURE = '됐는지 확인 못 했어요. 다시 연결되면 봐 주세요.';
+
 /** Something a person does. Every list is read again afterwards, and a refusal is said out loud. */
 export function useAct<In, Out>(act: (input: In) => Promise<Out>, { done, failed, quiet, quick }: Options<In, Out> = {}) {
   const toast = useToast();
   return useMutation({
-    mutationFn: act,
+    mutationFn: (input: In) =>
+      act(input).catch((error: Error) => {
+        throw error instanceof ApiError && error.code === 'offline' ? new ApiError('offline', UNSURE) : error;
+      }),
     onSuccess: (out, input) => {
       done?.(out, input);
       const read = queries.invalidateQueries();
@@ -77,7 +84,9 @@ export function useSaveStock(done?: () => void) {
   });
   return useAct(({ product, change }: { product: ProductRow; change: CountChange }) => api.write<StockResult>('POST', `/api/products/${product.id}/stock`, change), {
     done: ({ after, movementId }, { product: { name } }) => {
-      if (movementId === null) toast.show(`${name} ${countText(after ?? 0)}개 그대로 저장함`);
+      // Another phone made the count unknown meanwhile, so there was nothing to add to.
+      if (after === null) return toast.show(`${name} 재고 미확인이에요. 세어서 넣어 주세요`);
+      if (movementId === null) toast.show(`${name} ${countText(after)}개 그대로 저장함`);
       else toast.show(`${name} ${left(after)} 고침`, () => undo.mutate({ name, movementId }));
       done?.();
     },

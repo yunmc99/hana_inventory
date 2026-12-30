@@ -33,7 +33,12 @@ declare module 'fastify' {
 export function requireSession(app: FastifyInstance) {
   app.decorateRequest('session', '');
   app.addHook('onRequest', async (req) => {
-    if (req.is404 || !req.routeOptions.url?.startsWith('/api') || req.routeOptions.config.open) return;
+    if (req.is404 || !req.routeOptions.url?.startsWith('/api')) return;
+    if (req.routeOptions.config.open) {
+      // A file is read into memory before a route sees it, so only a phone of the shop may send one.
+      if (/^multipart\//i.test(req.headers['content-type'] ?? '')) throw new AppError('bad_input', '파일은 로그인한 뒤에 올려 주세요.', 415);
+      return;
+    }
     const token = /^Bearer (\S+)$/.exec(req.headers.authorization ?? '')?.[1];
     const hash = token && tokenHash(token);
     const found = hash && (await app.db.query('select 1 from session where token_hash = $1 and expires_at > $2', [hash, app.now()])).rowCount;

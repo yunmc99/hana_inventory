@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Locator, type Page } from '@playwright/test';
 import { STORE } from './store';
 
 const CONTROL = `http://127.0.0.1:${process.env.E2E_PORT ?? 4600}`;
@@ -30,6 +30,24 @@ export async function signIn(page: Page, password = STORE.password) {
   await page.getByLabel('이메일').fill(STORE.email);
   await page.getByLabel('비밀번호', { exact: true }).fill(password);
   await page.getByRole('button', { name: '로그인' }).click();
+}
+
+/** The server does what it is asked, but its answer never reaches the phone. Returns how to let answers through again. */
+export async function loseAnswers(page: Page, url: string) {
+  await page.route(url, async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  return () => page.unroute(url);
+}
+
+/** What the server itself has under a name, whatever the screen says. */
+export const found = (page: Page, name: string): Promise<{ stock: number | null }[]> =>
+  page.evaluate(async (q) => (await fetch(`/api/search?q=${encodeURIComponent(q)}`, { headers: { authorization: `Bearer ${localStorage.getItem('token')}` } })).json(), name);
+
+/** Being in the page is not enough for a note: nothing may lie on top of it. */
+export async function expectReadable(note: Locator) {
+  await note.click({ trial: true, timeout: 5000 });
 }
 
 /** Opens the settings, and one of its pages by the start of its name. */

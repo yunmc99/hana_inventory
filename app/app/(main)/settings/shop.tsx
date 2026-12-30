@@ -14,7 +14,7 @@ import { color, face } from '../../../src/ui/theme';
 import { useToast } from '../../../src/ui/Toast';
 import { Txt } from '../../../src/ui/Txt';
 
-const put = (store: StoreSettings) => api.write('PUT', '/api/settings', store);
+const put = (store: StoreSettings & { password?: string }) => api.write('PUT', '/api/settings', store);
 
 /** What was typed when the person left without saving and then took that back. */
 let kept: StoreSettings | null = null;
@@ -35,12 +35,15 @@ function Form({ saved }: { saved: StoreSettings }) {
   const online = useOnline();
   const [before] = useState(saved);
   const [form, setForm] = useState(() => kept ?? saved);
+  // The login email decides who gets a new password, so changing it asks for the one of now.
+  const [password, setPassword] = useState('');
+  const moved = form.email.trim().toLowerCase() !== before.email;
   const undo = useAct(put, { done: () => toast.show('되돌림') });
   const save = useAct(put, {
     quiet: true,
     done: () => {
       unsaved.current = null;
-      toast.show('저장함', () => undo.mutate(before));
+      toast.show('저장함', () => undo.mutate({ ...before, password }));
       goBack(router, '/settings');
     },
   });
@@ -83,12 +86,13 @@ function Form({ saved }: { saved: StoreSettings }) {
       <ScrollView ref={page} onLayout={show} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ flex: 1, borderTopWidth: 1, borderTopColor: color.line }}>
         <Line label="매장 이름" labelWidth={96} value={form.name} onChangeText={(name) => change({ name })} maxLength={60} />
         <Line label="매장 이메일" labelWidth={96} value={form.email} onChangeText={(email) => change({ email })} inputMode="email" autoCapitalize="none" autoCorrect={false} maxLength={200} />
-        <Txt size={16} line={1.55} tint={color.soft} style={styles.why}>거래처 답장이 이 주소로 와요. 로그인할 때도 써요.</Txt>
+        {moved && <Line label="지금 비밀번호" labelWidth={124} value={password} onChangeText={(text) => (setPassword(text), save.reset())} secureTextEntry autoCapitalize="none" autoComplete="current-password" maxLength={200} />}
+        <Txt size={16} line={1.55} tint={color.soft} style={styles.why}>{moved ? '로그인 이메일도 바뀌어서 지금 비밀번호가 필요해요.' : '거래처 답장이 이 주소로 와요. 로그인할 때도 써요.'}</Txt>
         <Letter label="발주 이메일 첫인사" value={form.greeting} onChange={(greeting) => change({ greeting })} onWrite={onWrite} />
         <Letter label="발주 이메일 끝인사" value={form.closing} onChange={(closing) => change({ closing })} onWrite={onWrite} />
       </ScrollView>
       <Footer>
-        <Pill style={{ flex: 1 }} busy={save.isPending} disabled={!online} onPress={() => save.mutate(form)}>저장</Pill>
+        <Pill style={{ flex: 1 }} busy={save.isPending} disabled={!online} onPress={() => save.mutate({ ...form, password })}>저장</Pill>
       </Footer>
     </>
   );

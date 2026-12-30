@@ -11,7 +11,7 @@ async function run() {
   console.log(`백업했습니다: ${await backup(databaseUrl(), backupDir(), now)}`);
   // Only after a new one is there, so that the last good backups stay when backing up stops working.
   const old = await removeOld(backupDir(), now);
-  if (old.length) console.log(`2주가 지나서 지웠습니다: ${old.join(', ')}`);
+  if (old.length) console.log(`오래된 백업을 지웠습니다: ${old.join(', ')}`);
 }
 
 if (process.argv.includes('--daily')) {

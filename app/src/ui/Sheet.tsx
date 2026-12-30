@@ -5,6 +5,7 @@ import { AboveKeys } from './AboveKeys';
 import { Press } from './Press';
 import { Frame } from './Screen';
 import { color } from './theme';
+import { PanelNote } from './Toast';
 
 /** A panel from the bottom. A press beside it, or the phone's back button, closes it. */
 export function Sheet({ label, onClose, children, pad = true }: { label: string; onClose: () => void; children: ReactNode; pad?: boolean }) {
@@ -14,6 +15,7 @@ export function Sheet({ label, onClose, children, pad = true }: { label: string;
       <Frame back="transparent">
         <AboveKeys style={styles.veil}>
           <Press accessibilityLabel="닫기" onPress={onClose} style={{ flex: 1, minHeight: top + 24 }} />
+          <PanelNote />
           <View role="dialog" aria-label={label} style={[styles.sheet, { paddingBottom: bottom }]}>
             <View style={pad && styles.pad}>{children}</View>
           </View>

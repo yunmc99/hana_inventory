@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { Pill } from './Press';
+import { OfflineBand } from './Screen';
 import { Sheet } from './Sheet';
 import { color } from './theme';
 import { Title, Txt } from './Txt';
@@ -12,7 +13,8 @@ export const Ask = ({ title, children, yes, no = '취소', tone, busy, disabled,
   <Sheet label={title} onClose={onClose}>
     <Title size={25} style={{ marginBottom: 8 }}>{title}</Title>
     {typeof children === 'string' ? <Txt size={18} tint={color.soft} line={1.55}>{children}</Txt> : children}
-    <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
+    <View style={{ marginTop: 12, marginHorizontal: -20 }}><OfflineBand /></View>
+    <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
       {no !== null && <Pill tone="light" onPress={onClose} style={{ width: 112 }}>{no}</Pill>}
       <Pill tone={tone} busy={busy} disabled={disabled} onPress={onYes} style={{ flex: 1 }}>{yes}</Pill>
     </View>

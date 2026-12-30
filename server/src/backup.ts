@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { connect } from './db';
 
 const KEEP_DAYS = 14;
-const NAME = /^hana-(\d{4}-\d{2}-\d{2})\.dump$/;
+const NAME = /^hana-(\d{4}-\d{2}-\d{2})-\d{4}\.dump$/;
 
 /** Runs one of PostgreSQL's own tools. The password goes through the environment, where a list of running programs does not show it. */
 async function tool(name: 'pg_dump' | 'pg_restore', url: string, args: string[]) {
@@ -26,10 +26,19 @@ async function tool(name: 'pg_dump' | 'pg_restore', url: string, args: string[])
 /** The day on the server's own clock, as in 2026-12-29. */
 const dayOf = (at: Date) => at.toLocaleDateString('sv-SE');
 
-/** Writes the whole database to one file and returns where it is. A second backup on the same day takes the place of the first. */
+/** An empty database is what is there after the real one was lost. Its backup must not push out a good one. */
+async function refuseEmpty(url: string) {
+  const db = connect(url);
+  const { rowCount } = await db.query('select 1 from product limit 1').finally(() => db.end());
+  if (!rowCount) throw new Error('상품이 하나도 없어서 백업하지 않았습니다.');
+}
+
+/** Writes the whole database to one file, named by day and time, and returns where it is. */
 export async function backup(url: string, dir: string, now: Date): Promise<string> {
+  await refuseEmpty(url);
   await mkdir(dir, { recursive: true });
-  const file = join(dir, `hana-${dayOf(now)}.dump`);
+  const time = now.toTimeString().slice(0, 5).replace(':', '');
+  const file = join(dir, `hana-${dayOf(now)}-${time}.dump`);
   const half = `${file}.part`;
   try {
     await tool('pg_dump', url, ['--format=custom', '--no-owner', '--no-privileges', `--file=${half}`]);
@@ -40,13 +49,13 @@ export async function backup(url: string, dir: string, now: Date): Promise<strin
   return file;
 }
 
-/** Deletes backups older than two weeks, and nothing else in the folder. */
+/** Deletes backups older than two weeks and all but the first and the last of each day, and nothing else in the folder. */
 export async function removeOld(dir: string, now: Date): Promise<string[]> {
   const oldest = dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - KEEP_DAYS));
-  const old = (await readdir(dir)).filter((name) => {
-    const day = NAME.exec(name)?.[1];
-    return day !== undefined && day < oldest;
-  });
+  const names = (await readdir(dir)).sort();
+  const day = (name?: string) => NAME.exec(name ?? '')?.[1];
+  const all = names.filter(day);
+  const old = all.filter((name, i) => day(name)! < oldest || (day(all[i - 1]) === day(name) && day(all[i + 1]) === day(name)));
   for (const name of old) await rm(join(dir, name));
   return old;
 }

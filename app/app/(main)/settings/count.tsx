@@ -1,7 +1,7 @@
 import { countText, type ProductDetail, type ProductRow, type SetupCount } from '@hana/core';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { productsKey, useCategories, useProducts, useSetup } from '../../../src/api/hooks';
 import { keep } from '../../../src/api/keep';
 import { ProductArt } from '../../../src/art/ProductArt';
@@ -12,7 +12,7 @@ import { CountSheet } from '../../../src/stock/CountSheet';
 import { AboveKeys } from '../../../src/ui/AboveKeys';
 import { goBack } from '../../../src/ui/back';
 import { Icon } from '../../../src/ui/Icon';
-import { Loaded } from '../../../src/ui/Loaded';
+import { Empty, Loaded } from '../../../src/ui/Loaded';
 import { Pill, Press } from '../../../src/ui/Press';
 import { Header, MenuButton, OfflineBand } from '../../../src/ui/Screen';
 import { Sheet } from '../../../src/ui/Sheet';
@@ -25,22 +25,35 @@ const PLACE = 'count-category';
 
 type Place = { category: string; product: string | null; visit: number };
 
-function Shelf({ place, subs, next, onNext, onFix }: { place: Place; subs: string[]; next: SetupCount['categories'][number] | undefined; onNext: () => void; onFix: (p: ProductRow) => void }) {
+type ShelfProps = { place: Place; subs: string[]; next: SetupCount['categories'][number] | undefined; onNext: () => void; onList: () => void; onFix: (p: ProductRow) => void };
+
+function Shelf({ place, subs, next, onNext, onList, onFix }: ShelfProps) {
   const params = { category: place.category, sort: 'name' } as const;
   const products = useProducts(params);
   // Goods of one kind stand together in the shop, so they are counted together.
   const order = useMemo(() => (products.data ? [...products.data].sort((a, b) => rank(subs, a.sub) - rank(subs, b.sub)) : []), [products.data, subs]);
+  // What was scanned can be newer than the list on this phone. No other product may be up for counting in its place.
+  const [found, setFound] = useState(!place.product);
+  if (!found && order.some((p) => p.id === place.product)) setFound(true);
   return (
     <Loaded query={products}>
-      {() => (
-        <Counting
-          list={productsKey(params)}
-          products={order}
-          start={place.product}
-          onFix={onFix}
-          finished={next && <Pill height={62} size={21} style={{ flex: 1 }} onPress={onNext}>{`다음, ${next.name} ${countText(next.left)}가지`}</Pill>}
-        />
-      )}
+      {() =>
+        found ? (
+          <Counting
+            list={productsKey(params)}
+            products={order}
+            start={place.product}
+            onFix={onFix}
+            finished={next && <Pill height={62} size={21} style={{ flex: 1 }} onPress={onNext}>{`다음, ${next.name} ${countText(next.left)}가지`}</Pill>}
+          />
+        ) : products.isFetching ? (
+          <ActivityIndicator accessibilityLabel="불러오는 중" color={color.ink} style={{ marginTop: 80 }} />
+        ) : (
+          <Empty title={products.error?.message ?? '스캔한 상품이 이 카테고리에 없어요'}>
+            <Pill onPress={onList} style={{ marginTop: 20, alignSelf: 'center', paddingHorizontal: 28 }}>목록 보기</Pill>
+          </Empty>
+        )
+      }
     </Loaded>
   );
 }
@@ -112,7 +125,7 @@ export default function FirstCount() {
                   <Txt tint={color.soft} style={{ flex: 1 }}>{leftText(here.id)}</Txt>
                   <Icon name="down" size={26} />
                 </Press>
-                <Shelf key={place.visit} place={{ ...place, category: here.id }} subs={here.subs} next={next} onNext={() => next && go(next.id)} onFix={setFixing} />
+                <Shelf key={place.visit} place={{ ...place, category: here.id }} subs={here.subs} next={next} onNext={() => next && go(next.id)} onList={() => go(here.id)} onFix={setFixing} />
               </>
             ) : null
           }

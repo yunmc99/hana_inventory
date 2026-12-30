@@ -25,6 +25,27 @@ test('매장과 발주 이메일: 빈 이름과 틀린 주소를 막고, 저장�
   await expect(button(shop, '매장과 발주 이메일, 하나마트')).toBeVisible();
 });
 
+test('로그인 이메일을 바꿀 때만 지금 비밀번호를 묻고, 되돌리기도 된다', async ({ shop }) => {
+  await openSettings(shop, '매장과 발주 이메일');
+  const password = shop.getByLabel('지금 비밀번호');
+  await expect(shop.getByLabel('매장 이메일')).toHaveValue(STORE.email);
+  await expect(password).toHaveCount(0);
+  await shop.getByLabel('매장 이메일').fill('owner@store.example');
+  await expect(shop.getByText('로그인 이메일도 바뀌어서 지금 비밀번호가 필요해요.')).toBeVisible();
+  await button(shop, '저장').click();
+  await expect(shop.getByRole('alert')).toHaveText('로그인 이메일을 바꾸려면 지금 비밀번호를 적어 주세요.');
+  await password.fill('mart-0000');
+  await button(shop, '저장').click();
+  await expect(shop.getByRole('alert')).toHaveText('지금 비밀번호가 달라요.');
+  await password.fill(STORE.password);
+  await button(shop, '저장').click();
+  await expect(shop.getByRole('status')).toContainText('저장함');
+  await button(shop, '되돌리기').click();
+  await expect(shop.getByRole('status')).toHaveText('되돌림');
+  await button(shop, '매장과 발주 이메일, 하나마트').click();
+  await expect(shop.getByLabel('매장 이메일')).toHaveValue(STORE.email);
+});
+
 test('매장 정보를 고치다 나가면 버렸다고 알리고, 되돌리면 적던 글이 남아 있다', async ({ shop }) => {
   await openSettings(shop, '매장과 발주 이메일');
   await shop.getByLabel('발주 이메일 첫인사').fill('안녕하세요.');

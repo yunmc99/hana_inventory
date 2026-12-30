@@ -15,24 +15,26 @@ type Options = {
   baseUrl: string;
   getToken: () => string | null;
   onSignedOut: () => void;
+  /** A change got no answer, so what is on the screen may not be true any more. */
+  onSilent: () => void;
   newId: () => string;
   fetch?: (url: string, init: RequestInit) => Promise<Response>;
   wait?: (ms: number) => Promise<void>;
 };
 
 const TRIES = 3;
-const TIMEOUT = 15_000;
+/** How long an answer may take. A photo has to get there first. */
+const READ = 10_000;
+const WRITE = 12_000;
+const UPLOAD = 45_000;
 
 export type Api = ReturnType<typeof createApi>;
 
-export function createApi({ baseUrl, getToken, onSignedOut, newId, fetch = globalThis.fetch.bind(globalThis), wait = (ms) => new Promise((done) => setTimeout(done, ms)) }: Options) {
-  /** Requests that never got an answer, by what they were. Pressing the same button again re-sends the same id, so the server does the work once. */
-  const unanswered = new Map<string, string>();
-
-  async function call<T>(method: string, url: string, headers: Record<string, string>, body?: BodyInit): Promise<T> {
+export function createApi({ baseUrl, getToken, onSignedOut, onSilent, newId, fetch = globalThis.fetch.bind(globalThis), wait = (ms) => new Promise((done) => setTimeout(done, ms)) }: Options) {
+  async function call<T>(method: string, url: string, limit: number, headers: Record<string, string>, body?: BodyInit): Promise<T> {
     const token = getToken();
     const stop = new AbortController();
-    const timer = setTimeout(() => stop.abort(), TIMEOUT);
+    const timer = setTimeout(() => stop.abort(), limit);
     let res: Response;
     try {
       res = await fetch(baseUrl + url, { method, headers: { ...(token && { authorization: `Bearer ${token}` }), ...headers }, body, signal: stop.signal });
@@ -49,33 +51,30 @@ export function createApi({ baseUrl, getToken, onSignedOut, newId, fetch = globa
     }
   }
 
-  async function send<T>(method: string, url: string, headers: Record<string, string>, body: BodyInit | undefined, key: string): Promise<T> {
-    const id = unanswered.get(key) ?? newId();
+  /** Tries a few times under one id, so the server does the work once even when only its answer got lost. */
+  async function send<T>(method: string, url: string, limit: number, headers: Record<string, string>, body: BodyInit | undefined, id: string): Promise<T> {
     for (let n = 1; ; n++) {
       try {
-        const answer = await call<T>(method, url, { ...headers, 'x-request-id': id }, body);
-        unanswered.delete(key);
-        return answer;
+        return await call<T>(method, url, limit, { ...headers, 'x-request-id': id }, body);
       } catch (error) {
-        if ((error as ApiError).code !== 'offline') unanswered.delete(key);
-        else if (n < TRIES) {
-          await wait(n * 700);
-          continue;
-        } else unanswered.set(key, id);
-        throw error;
+        if ((error as ApiError).code !== 'offline') throw error;
+        onSilent();
+        if (n === TRIES) throw error;
+        await wait(n * 700);
       }
     }
   }
 
   return {
-    get: <T>(url: string) => call<T>('GET', url, {}),
+    get: <T>(url: string) => call<T>('GET', url, READ, {}),
     /** Where a photo is, and what has to be sent along to be allowed to see it. */
     file: (id: string) => ({ uri: `${baseUrl}/api/files/${id}`, headers: { authorization: `Bearer ${getToken()}` } }),
-    write: <T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, body?: unknown) => {
+    /** Give an `id` only when the same thing must not happen twice, however much later it is sent again. */
+    write: <T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, body?: unknown, id = newId()) => {
       const text = body === undefined ? undefined : JSON.stringify(body);
-      return send<T>(method, url, text === undefined ? {} : { 'content-type': 'application/json' }, text, `${method} ${url} ${text ?? ''}`);
+      return send<T>(method, url, WRITE, text === undefined ? {} : { 'content-type': 'application/json' }, text, id);
     },
     /** Sends a photo. The browser or phone writes the content type itself. */
-    upload: <T>(url: string, form: FormData) => send<T>('POST', url, {}, form, `upload ${url} ${newId()}`),
+    upload: <T>(url: string, form: FormData) => send<T>('POST', url, UPLOAD, {}, form, newId()),
   };
 }

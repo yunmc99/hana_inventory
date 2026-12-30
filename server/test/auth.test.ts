@@ -1,5 +1,8 @@
+import { createServer, type Socket } from 'node:net';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
-import { STORE, testApp, type TestApp } from './helpers';
+import { changeStore, createStore } from '../src/auth/account';
+import { SmtpMailer } from '../src/mail';
+import { STORE, testApp, testDb, type TestApp } from './helpers';
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;
@@ -214,4 +217,98 @@ test('설정을 읽고 고친다', async () => {
   expect((await phone.put('/api/settings', { ...before, name: ' ' })).json().message).toBe('매장 이름을 적어 주세요.');
   expect((await phone.put('/api/settings', { ...before, closing: '감사합니다.' })).statusCode).toBe(200);
   expect((await phone.get('/api/settings')).json().closing).toBe('감사합니다.');
+});
+
+test('로그인 이메일을 바꾸려면 지금 비밀번호가 있어야 하고, 옛 주소로 간 링크는 끝난다', async () => {
+  const phone = await signIn();
+  const before = (await phone.get('/api/settings')).json();
+  const moved = { ...before, email: 'finder@store.example' };
+  await forgot();
+  const link = linkToken();
+  expect((await phone.put('/api/settings', moved)).json().message).toBe('로그인 이메일을 바꾸려면 지금 비밀번호를 적어 주세요.');
+  expect((await phone.put('/api/settings', { ...moved, password: 'wrong-one' })).json().message).toBe('지금 비밀번호가 달라요.');
+  expect((await phone.get('/api/settings')).json()).toEqual(before);
+
+  expect((await phone.put('/api/settings', { ...moved, password: STORE.password })).statusCode).toBe(200);
+  expect((await login(STORE.password, 'finder@store.example')).statusCode).toBe(200);
+  expect((await submit(link, 'mart-9999')).statusCode).toBe(400);
+  expect((await phone.put('/api/settings', { ...before, password: STORE.password })).statusCode).toBe(200);
+});
+
+test('비밀번호를 바꾸면 그 전에 받은 링크는 모두 끝난다', async () => {
+  await forgot();
+  const first = linkToken();
+  t.clock.add(2 * MINUTE);
+  await forgot();
+  const second = linkToken();
+  await submit(second, 'mart-9999');
+  expect((await submit(first, 'mart-0000')).statusCode).toBe(400);
+
+  t.clock.add(2 * MINUTE);
+  await forgot();
+  const third = linkToken();
+  const phone = await signIn('mart-9999');
+  expect((await phone.post('/api/password', { now: 'mart-9999', next: STORE.password })).statusCode).toBe(200);
+  expect((await submit(third, 'mart-0000')).statusCode).toBe(400);
+});
+
+test('메일 서버가 답이 없어도 그동안 다른 휴대폰은 로그인된다', async () => {
+  const send = t.mailer.send;
+  let answer = () => {};
+  t.mailer.send = async (m) => {
+    await new Promise<void>((done) => (answer = done));
+    return send.call(t.mailer, m);
+  };
+  const waiting = forgot();
+  try {
+    await expect.poll(async () => (await t.db.query('select 1 from reset_token')).rowCount, { timeout: 1500 }).toBe(1);
+    const quick = await Promise.race([login(), new Promise<null>((done) => setTimeout(done, 1500, null))]);
+    expect(quick?.statusCode).toBe(200);
+  } finally {
+    t.mailer.send = send;
+    answer();
+    await waiting;
+  }
+});
+
+test('메일 서버가 받기만 하고 말이 없으면 앱이 포기하기 전에 못 보냈다고 한다', async () => {
+  const open = new Set<Socket>();
+  const silent = createServer((socket) => void open.add(socket)).listen(0, '127.0.0.1');
+  await new Promise((done) => silent.once('listening', done));
+  const { port } = silent.address() as { port: number };
+  const mailer = new SmtpMailer(`smtp://127.0.0.1:${port}`, 'mail@store.example', 300);
+  const started = Date.now();
+  await expect(mailer.send({ to: STORE.email, replyTo: STORE.email, fromName: '하나마트', subject: '가', text: '나' })).rejects.toThrow();
+  expect(Date.now() - started).toBeLessThan(2000);
+  for (const socket of open) socket.destroy();
+  silent.close();
+});
+
+test('로그인하지 않고는 파일을 올려 보낼 수 없다', async () => {
+  const body = new Response(Object.entries({ email: STORE.email, password: STORE.password }).reduce((form, [k, v]) => (form.append(k, v), form), new FormData()));
+  const res = await t.app.inject({
+    method: 'POST',
+    url: '/api/login',
+    headers: { 'x-request-id': crypto.randomUUID(), 'content-type': body.headers.get('content-type')! },
+    payload: Buffer.from(await body.arrayBuffer()),
+  });
+  expect(res.statusCode).toBe(415);
+});
+
+test('서버에서 로그인 이메일과 비밀번호를 다시 정하면 그것으로만 들어간다', async () => {
+  const { db, drop } = await testDb();
+  try {
+    await expect(createStore(db, { ...STORE, email: 'shop@store' })).rejects.toThrow('이메일 주소를 다시 봐 주세요.');
+    await createStore(db, STORE);
+    await db.query(`insert into session (token_hash, created_at, expires_at) values ('a', now(), now())`);
+    await expect(changeStore(db, { email: 'shop@store', password: 'mart-9999' })).rejects.toThrow('이메일 주소를 다시 봐 주세요.');
+    await expect(changeStore(db, { email: '', password: 'short' })).rejects.toThrow('8자 이상');
+    await changeStore(db, { email: ' Owner@Store.example ', password: 'mart-9999' });
+    const { rows } = await db.query('select email, (select count(*)::int from session) as phones from store');
+    expect(rows).toEqual([{ email: 'owner@store.example', phones: 0 }]);
+    await changeStore(db, { email: '', password: 'mart-0000' });
+    expect((await db.query('select email from store')).rows).toEqual([{ email: 'owner@store.example' }]);
+  } finally {
+    await drop();
+  }
 });

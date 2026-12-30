@@ -10,7 +10,8 @@ env:
 
 jobs:
   unit:
-    runs-on: ubuntu-latest
+    # Its pg_restore is version 16, like the database. A newer one cannot fill an older database.
+    runs-on: ubuntu-24.04
     services: &services
       postgres:
         image: postgres:16-alpine

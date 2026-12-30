@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { inTx, type Tx } from '../db';
 import { AppError } from '../errors';
 import { requestId, write } from '../once';
-import { cleanEmail } from './account';
+import { cleanEmail, Email } from './account';
 import { checkPassword, hashPassword, MIN_PASSWORD } from './password';
 import { deadPage, donePage, formPage } from './reset.html';
 import { newToken, openSession, tokenHash } from './session';
@@ -68,35 +68,40 @@ export function authRoutes(app: FastifyInstance) {
     if (!(await checkPassword(input.now, store.password_hash))) throw new AppError('wrong', '지금 비밀번호가 달라요.');
     await tx.query('update store set password_hash = $1', [await hashPassword(input.next)]);
     await tx.query('delete from session where token_hash <> $1', [req.session]);
+    await tx.query('delete from reset_token');
   });
 
-  write(
-    app,
-    'POST',
-    '/api/password/forgot',
-    z.object({ email: z.string() }),
-    async (tx, input) => {
+  const Forgot = z.object({ email: z.string() });
+
+  // Not a `write`: a mail server can take seconds to answer, and nobody else may wait for it meanwhile.
+  app.post('/api/password/forgot', { config: { open: true } }, async (req) => {
+    requestId(req);
+    const { email } = Forgot.parse(req.body);
+    const made = await inTx(app.db, async (tx) => {
       const now = app.now();
       const store = await lockStore(tx);
-      if (cleanEmail(input.email) !== store.email) return;
+      if (cleanEmail(email) !== store.email) return null;
       const justSent = await tx.query('select 1 from reset_token where used_at is null and expires_at > $1', [later(now, LINK_MINUTES - 1)]);
-      if (justSent.rowCount) return;
+      if (justSent.rowCount) return null;
       const token = newToken();
       await tx.query('insert into reset_token (token_hash, expires_at) values ($1, $2)', [tokenHash(token), later(now, LINK_MINUTES)]);
-      const mail = {
-        to: store.email,
-        replyTo: store.email,
-        fromName: '하나마트 재고',
-        subject: '비밀번호 새로 만들기',
-        text: `아래 링크를 누르면 새 비밀번호를 만들 수 있어요. 30분 동안 한 번만 돼요.\n\n${app.publicUrl}/reset?token=${token}\n\n직접 누른 것이 아니면 이 메일은 무시해 주세요. 비밀번호는 그대로예요.`,
-      };
-      await app.mailer.send(mail).catch((e) => {
-        app.log.error(e);
-        throw new AppError('mail', '이메일을 못 보냈어요. 잠시 뒤에 다시 해 주세요.', 502);
-      });
-    },
-    { open: true },
-  );
+      return { token, to: store.email };
+    });
+    if (!made) return { ok: true };
+    const mail = {
+      to: made.to,
+      replyTo: made.to,
+      fromName: '하나마트 재고',
+      subject: '비밀번호 새로 만들기',
+      text: `아래 링크를 누르면 새 비밀번호를 만들 수 있어요. 30분 동안 한 번만 돼요.\n\n${app.publicUrl}/reset?token=${made.token}\n\n직접 누른 것이 아니면 이 메일은 무시해 주세요. 비밀번호는 그대로예요.`,
+    };
+    await app.mailer.send(mail).catch(async (e) => {
+      app.log.error(e);
+      await app.db.query('delete from reset_token where token_hash = $1', [tokenHash(made.token)]);
+      throw new AppError('mail', '이메일을 못 보냈어요. 잠시 뒤에 다시 해 주세요.', 502);
+    });
+    return { ok: true };
+  });
 
   app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (_req, body, done) =>
     done(null, Object.fromEntries(new URLSearchParams(body as string))),
@@ -120,6 +125,7 @@ export function authRoutes(app: FastifyInstance) {
       if (!used.rowCount) return false;
       await tx.query('update store set password_hash = $1, failed = 0, locked_until = null', [await hashPassword(password)]);
       await tx.query('delete from session');
+      await tx.query('delete from reset_token');
       return true;
     });
     return done ? donePage() : reply.code(400).send(deadPage());
@@ -132,11 +138,20 @@ export function authRoutes(app: FastifyInstance) {
 
   const Settings = z.object({
     name: z.string().trim().min(1, '매장 이름을 적어 주세요.'),
-    email: z.string().transform(cleanEmail).pipe(z.email('이메일 주소를 다시 봐 주세요.')),
+    email: Email,
     greeting: z.string().trim(),
     closing: z.string().trim(),
+    /** Only looked at when the login email changes. */
+    password: z.string().optional(),
   });
   write(app, 'PUT', '/api/settings', Settings, async (tx, s) => {
+    const store = await lockStore(tx);
+    if (s.email !== store.email) {
+      // Whoever finds a phone must not be able to take the account with it: reset links go to this address.
+      if (!s.password) throw new AppError('need_password', '로그인 이메일을 바꾸려면 지금 비밀번호를 적어 주세요.');
+      if (!(await checkPassword(s.password, store.password_hash))) throw new AppError('wrong', '지금 비밀번호가 달라요.');
+      await tx.query('delete from reset_token');
+    }
     await tx.query('update store set name = $1, email = $2, greeting = $3, closing = $4', [s.name, s.email, s.greeting, s.closing]);
   });
 }

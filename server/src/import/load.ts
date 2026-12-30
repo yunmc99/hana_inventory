@@ -170,7 +170,9 @@ async function loadSuppliers(tx: Tx, lines: Line[]) {
 async function addPrice(tx: Tx, itemId: string, line: Omit<Line, 'unit'> & { unit: PriceUnit }, at: Date): Promise<number> {
   const price = line.price ? toMoney(line.price) : null;
   if (!price) return 0;
-  const each = eachPrice(price, line.unit, parsePerBox(line.size)) ?? (line.each ? toMoney(line.each) : null);
+  // For goods sold by weight the table repeats the price of a pound as the price of one.
+  const written = line.unit !== 'lb' && line.each ? toMoney(line.each) : null;
+  const each = eachPrice(price, line.unit, parsePerBox(line.size)) ?? written;
   const added = await tx.query(
     `insert into price_history (supplier_item_id, unit, unit_price, each_price, on_date, source, created_at)
      select $1, $2, $3, $4, $5::date, 'import', $6

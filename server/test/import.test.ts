@@ -89,6 +89,11 @@ test('발주단위를 박스, 낱개, 파운드로 읽는다', async () => {
   for (const { ko } of lines) expect((await byName(ko)).items[0]!.last!.unit, ko).toBe(ko.split(' ')[0]);
 });
 
+test('무게로 사는 상품의 1파운드 값은 개당 값이 되지 않는다', async () => {
+  await run(await sheet([{ ko: '배추', unit: 'LB', price: 1.25, each: 1.25 }]));
+  expect((await byName('배추')).items[0]!.last).toMatchObject({ unit: 'lb', unitPrice: 12500, eachPrice: null });
+});
+
 test('모르는 단위나 이름 없는 줄은 건너뛰고 이유를 알린다', async () => {
   const report = await run(await sheet([{ unit: 'PALLET' }, { ko: null, en: '' }, { ko: null, en: 'Shrimp Cracker' }]));
   expect(report.skipped).toEqual([

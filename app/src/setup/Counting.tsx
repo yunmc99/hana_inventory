@@ -1,6 +1,7 @@
 import { countText, type ProductRow, type StockResult } from '@hana/core';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, FlatList, type FlatListInstance, StyleSheet, type TextInputInstance, useWindowDimensions, View } from 'react-native';
+import type { ApiError } from '../api/client';
 import { useAct } from '../api/hooks';
 import { api, queries, useOnline } from '../api/session';
 import { ProductPicture } from '../art/ProductPicture';
@@ -69,7 +70,7 @@ export function Counting({ list, products: known, start, onFix, finished }: Prop
     done: ({ after }, { id }) => void queries.setQueryData<ProductRow[]>(list, (old) => old?.map((p) => (p.id === id ? { ...p, stock: after } : p))),
     failed: (error, { id, name }) => {
       forget([id]);
-      toast.show(`${name} 저장 못 함. ${error.message}`);
+      toast.show(`${name} ${(error as ApiError).code === 'offline' ? '' : '저장 못 함. '}${error.message}`);
     },
   });
   const press = () => {

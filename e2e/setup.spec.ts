@@ -128,7 +128,7 @@ test.describe('첫 재고 확인', () => {
     await box(shop).fill('7');
     await button(shop, '7개 저장').click();
     await expect(line(shop, '매콤 우동 컵 86g 아직 안 셈')).toHaveAttribute('aria-selected', 'true');
-    await expect(shop.getByRole('status')).toContainText('매콤 우동 멀티 저장 못 함');
+    await expect(shop.getByText('매콤 우동 멀티 됐는지 확인 못 했어요')).toBeVisible();
     await expect(line(shop, '매콤 우동 멀티 480g 아직 안 셈')).toBeVisible();
   });
 
@@ -195,6 +195,31 @@ test.describe('첫 재고 확인', () => {
     // Back on the list, ready for the next one.
     await expect(shop.getByRole('heading', { name: '첫 재고 확인' })).toBeVisible();
     await expect(shop.getByText('15가지 중 10가지 확인')).toBeVisible();
+  });
+
+  test('방금 등록한 상품을 스캔하면 목록이 늦게 와도 그 상품을 센다', async ({ shop }) => {
+    await openSettings(shop, '첫 재고 확인');
+    await pick(shop, '라면과 국수');
+    await expect(line(shop, '매콤 우동 480g 아직 안 셈')).toBeVisible();
+    await pick(shop, '음료');
+    await scan(shop, '8800000009995');
+    await button(shop, '새 상품으로 등록').click();
+    await shop.getByLabel('이름', { exact: true }).fill('해물 라면');
+    await button(shop, '등록하기').click();
+    await expect(shop.getByRole('heading', { name: '첫 재고 확인' })).toBeVisible();
+    await shop.route('**/api/products?*', async (route) => {
+      await new Promise((done) => setTimeout(done, 700));
+      await route.continue();
+    });
+    await scan(shop, '8800000009995');
+    await expect(button(shop, /^카테고리 바꾸기, 라면과 국수/)).toBeVisible();
+    // Nothing is up for counting until the list knows the product that was scanned.
+    await expect(box(shop)).toHaveCount(0);
+    await expect(line(shop, '해물 라면 아직 안 셈')).toHaveAttribute('aria-selected', 'true');
+    await box(shop).fill('9');
+    await button(shop, '9개 저장').click();
+    await expect(line(shop, '해물 라면 9개')).toBeVisible();
+    await expect(line(shop, '매콤 우동 480g 아직 안 셈')).toBeVisible();
   });
 
   test('다른 휴대폰이 먼저 세어도 내가 적던 숫자가 다음 상품에 들어가지 않는다', async ({ shop, browser, baseURL }) => {

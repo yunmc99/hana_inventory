@@ -1,7 +1,8 @@
 import { artOf, countText, guessCategory, type ProductDetail, parseCount } from '@hana/core';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useAct, useCategories } from '../api/hooks';
+import { newId } from '../api/id';
 import { api, useOnline } from '../api/session';
 import { ProductPicture } from '../art/ProductPicture';
 import { AboveKeys } from '../ui/AboveKeys';
@@ -52,6 +53,8 @@ export function ProductForm({ title, back, initial = {}, barcode, onSaved, above
     save.reset();
   };
 
+  // The answer can get lost after the product was made. Pressing again must not make a second one.
+  const asked = useRef({ text: '', id: '' });
   const save = useAct(
     async () => {
       const typed = read({ ...form, ...kind });
@@ -61,7 +64,10 @@ export function ProductForm({ title, back, initial = {}, barcode, onSaved, above
         const change = changes(before as ProductDetail, typed.values);
         if (Object.keys(change).length) await api.write('PATCH', `/api/products/${saved}`, change);
       } else {
-        const made = await api.write<{ id: string }>('POST', '/api/products', { ...typed.values, ...(barcode && { barcode }), ...(typed.count !== null && { count: typed.count }) });
+        const product = { ...typed.values, ...(barcode && { barcode }), ...(typed.count !== null && { count: typed.count }) };
+        const text = JSON.stringify(product);
+        if (asked.current.text !== text) asked.current = { text, id: newId() };
+        const made = await api.write<{ id: string }>('POST', '/api/products', product, asked.current.id);
         saved = made.id;
       }
       // The product is safe by now. A photo that does not arrive must not make it look lost.

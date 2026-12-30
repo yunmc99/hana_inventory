@@ -11,9 +11,10 @@ function server(...answers: (Response | string)[]) {
     return next;
   };
   const signedOut = jest.fn();
+  const silent = jest.fn();
   let n = 0;
-  const api = createApi({ baseUrl: 'http://shop', getToken: () => 'tok', onSignedOut: signedOut, fetch, newId: () => `id-${++n}`, wait: async () => {} });
-  return { api, seen, signedOut };
+  const api = createApi({ baseUrl: 'http://shop', getToken: () => 'tok', onSignedOut: signedOut, onSilent: silent, fetch, newId: () => `id-${++n}`, wait: async () => {} });
+  return { api, seen, signedOut, silent };
 }
 const id = (call: { headers: Record<string, string> }) => call.headers['x-request-id'];
 
@@ -34,19 +35,21 @@ test('답이 안 와서 다시 보낼 때 x-request-id가 같다', async () => {
   expect(seen.map(id)).toEqual(['id-1', 'id-1', 'id-1']);
 });
 
-test('끝까지 답이 없으면 알리고, 같은 것을 다시 누르면 같은 번호로 보낸다', async () => {
-  const { api, seen } = server('x', 'x', 'x', reply(200, {}), reply(200, {}));
+test('끝까지 답이 없으면 알리고, 그 뒤에 누른 것은 새 번호로 보낸다', async () => {
+  const { api, seen, silent } = server('x', 'x', 'x', reply(200, {}));
   await expect(api.write('POST', '/api/x', { add: 1 })).rejects.toMatchObject({ code: 'offline', message: '인터넷이 끊겼어요. 연결되면 다시 바꿀 수 있어요.' });
+  expect(silent).toHaveBeenCalledTimes(3);
+  // By then the person has seen the shop's numbers again, so the same press is a new change.
   await api.write('POST', '/api/x', { add: 1 });
-  await api.write('POST', '/api/x', { add: 1 });
-  expect(seen.map(id)).toEqual(['id-1', 'id-1', 'id-1', 'id-1', 'id-2']);
+  expect(seen.map(id)).toEqual(['id-1', 'id-1', 'id-1', 'id-2']);
+  expect(silent).toHaveBeenCalledTimes(3);
 });
 
-test('답이 안 온 뒤에 다른 것을 보내면 새 번호다', async () => {
-  const { api, seen } = server('x', 'x', 'x', reply(200, {}));
-  await api.write('POST', '/api/x', { add: 1 }).catch(() => {});
-  await api.write('POST', '/api/x', { add: 2 });
-  expect(id(seen[3]!)).toBe('id-2');
+test('번호를 정해서 보내면 그 번호를 쓴다', async () => {
+  const { api, seen } = server(reply(200, {}), reply(200, {}));
+  await api.write('POST', '/api/products', { name: '새우칩' }, 'mine');
+  await api.write('POST', '/api/products', { name: '새우칩' }, 'mine');
+  expect(seen.map(id)).toEqual(['mine', 'mine']);
 });
 
 test('서버가 거절하면 다시 보내지 않고 그 말을 그대로 전한다', async () => {

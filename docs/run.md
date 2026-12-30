@@ -31,7 +31,7 @@ docker compose up -d --build
 docker compose exec server npm run account
 ```
 
-같은 명령을 다시 쓰면 비밀번호를 새로 정한다. 이때 모든 휴대폰이 로그아웃된다.
+같은 명령을 다시 쓰면 지금 로그인 이메일을 보여 주고, 이메일과 비밀번호를 새로 정한다. 이때 모든 휴대폰이 로그아웃된다. 휴대폰을 잃어버렸거나 이메일을 잘못 적어서 못 들어갈 때 쓴다.
 
 비밀번호를 이메일로 다시 만들려면 `.env`에 `SMTP_URL`과 `MAIL_FROM`이 있어야 한다. 없으면 위의 명령으로 바꾼다.
 
@@ -78,7 +78,7 @@ EXPO_PUBLIC_API_URL=https://hana.example npm start -w app
 
 ## 5. 백업과 되살리기
 
-켜져 있는 동안 하루 한 번 `backups/`에 `hana-2026-12-30.dump`처럼 날짜 이름으로 저장하고, 14일이 지난 것은 지운다. 백업을 못 한 날에는 오래된 것도 지우지 않는다.
+켜져 있는 동안 하루 한 번 `backups/`에 `hana-2026-12-30-0900.dump`처럼 날짜와 시각 이름으로 저장하고, 14일이 지난 것은 지운다. 같은 날 여러 번 하면 처음 것과 마지막 것만 남긴다. 백업을 못 한 날에는 오래된 것도 지우지 않고, 상품이 하나도 없는 데이터베이스는 백업하지 않는다.
 
 **`backups/`는 같은 컴퓨터 안에 있다.** 컴퓨터가 고장 나면 같이 사라지므로, 일주일에 한 번은 다른 곳(USB, 매장의 Google Drive)에 복사한다. 거래처와 단가가 들어 있으니 아무에게나 보내지 않는다.
 
@@ -97,7 +97,7 @@ docker compose logs --tail 20 backup
 되살리기는 새 데이터베이스를 만들어 거기에 넣는다. 쓰던 데이터베이스는 그대로 남는다.
 
 ```bash
-docker compose run --rm backup npm run restore -- /backups/hana-2026-12-30.dump hana_2
+docker compose run --rm backup npm run restore -- /backups/hana-2026-12-30-0900.dump hana_2
 ```
 
 `.env`의 `DB_NAME`을 `hana_2`로 바꾸고 다시 켠다.
@@ -107,6 +107,13 @@ docker compose up -d
 ```
 
 전으로 돌아가려면 `DB_NAME`을 원래 이름으로 바꾸고 다시 켠다.
+
+컴퓨터가 고장 나서 새 컴퓨터로 옮길 때:
+
+1. 새 컴퓨터에서 1번(컴퓨터에서 켜기)대로 켠다. 매장 계정은 만들지 않는다.
+2. USB에 복사해 둔 `.dump` 파일 중 가장 최근 것을 새 컴퓨터의 `backups/`에 넣는다.
+3. 위의 되살리기 명령을 그 파일 이름으로 쓰고, `DB_NAME`을 바꿔서 다시 켠다. 이메일과 비밀번호는 전과 같다.
+4. 컴퓨터의 주소가 달라졌으면 휴대폰에서 여는 주소도 새 주소로 바꾼다.
 
 ## 6. 코드를 고칠 때
 
@@ -126,7 +133,7 @@ npm run web -w app && npm run dev -w server
 npm run typecheck && npm test && npm run e2e
 ```
 
-`npm test`에는 백업 시험도 있어서 `pg_dump` 16 이상이 컴퓨터에 있어야 한다. `npm run e2e`를 처음 돌리기 전에는 시험용 브라우저를 받는다.
+`npm test`에는 백업 시험도 있어서 `pg_dump`와 `pg_restore` 16이 컴퓨터에 있어야 한다. 더 새 버전으로는 16 데이터베이스에 되살리지 못한다. Docker로 켠 것은 버전이 맞춰져 있다. `npm run e2e`를 처음 돌리기 전에는 시험용 브라우저를 받는다.
 
 ```bash
 npx playwright install chromium

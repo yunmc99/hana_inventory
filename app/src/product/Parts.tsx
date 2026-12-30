@@ -6,6 +6,7 @@ import { useAct } from '../api/hooks';
 import { api, useOnline } from '../api/session';
 import type { What } from '../scan/BindAsk';
 import { Pill, TextButton } from '../ui/Press';
+import { OfflineBand } from '../ui/Screen';
 import { Sheet } from '../ui/Sheet';
 import { color } from '../ui/theme';
 import { useToast } from '../ui/Toast';
@@ -55,6 +56,7 @@ export function Parts({ product: p, from }: { product: ProductDetail; from: From
           <Title size={25}>이 상품에서 뗄까요?</Title>
           <Txt size={18} tint={color.soft} line={1.55} style={{ marginTop: 8, marginBottom: 18 }}>{picked.name}</Txt>
           <View style={{ gap: 10 }}>
+            <OfflineBand />
             <Pill height={60} disabled={!online} onPress={() => move(picked)}>다른 상품으로 옮기기</Pill>
             <Pill tone="light" height={60} busy={split.isPending} disabled={!online} onPress={() => split.mutate(picked)}>새 상품으로 떼기</Pill>
           </View>
