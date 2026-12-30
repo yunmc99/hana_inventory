@@ -3,7 +3,7 @@ category	sub	pattern
 아이스크림		아이스크림|ICE ?CREAM|ICE ?BAR|ICE SLUSH|ICE CONE|아이스바|빙과|싸만코|SAMANCO|메로나|MELONA|비비빅|BIBIBIG|탱크보이|수박바|죠스바|스크류바|월드콘|부라보콘|구구콘|구구크|붕어싸|돼지바|누가바|쌍쌍바|바밤바|찰떡아이스|설레임|빵빠레|투게더|보석바|폴라포|더위사냥|옥동자|와일드바디|엔초|캔디바|스크류|팥빙수|빙수|슬러시|SHERBET|셔벗|모찌 ?아이스|MOCHI ICE|요맘때|OK-SUSU|메가톤|국화빵|티코|하드\b|호두마루|ICE POP|POPSICLE|뽕따|거북알|생귤탱귤|아맛나|서주
 과자	사탕과 젤리	캔디(?! ?소다)|사탕|CANDY|젤리|JELLY|\bGUM\b|껌|하이츄|HI ?CHEW|롤리팝|마이쮸|MYCHEW|구미\b|GUMM|호올스|HALLS|새콤달콤|양갱|YOKAN|엿\b|마시멜로|애니타임|카라멜|캬라멜
 과자	초콜릿	초콜[릿렛]|쵸코렛|초코렛|CHOCOLATE|빼빼로|PEPERO|포키|POCKY|프레츠|PRETZ|킷캣|KIT ?KAT|크런키|몽쉘|MONCHEL|오예스|초코파이|CHOCO ?PIE|칸쵸|KANCHO|헬로판다|카프리코|CAPLICO|알포트|ALFORT|빈츠|BINCH|브라우니|BROWNIE|화이트 ?하임|쿠쿠다스
-과자	쿠키와 빵	도라야키|DORAYAKI|스위스 ?롤|SWISS ROLL|샌드(?!위치)|롯샌|쿠키|COOKIE|비스킷|비스켓|BISCUIT|홈런볼|HOME ?RUN|마카롱|MACARON|후레시 ?베리|FRESH ?BERRY|카스타드|CUSTARD|카스테라|CASTELLA|케이크|케익|치즈케|\bCAKE\b(?<!RICE CAKE)(?<!FISH CAKE)|크래커|CRACKER|약과|YAKGWA|빅파이|후렌치파이|엄마손|그랑쉘|플랑|FLAN|델로스|버터링|버터코코넛|산도\b|고소미|웨하스|WAFER|와플|WAFFLE|마가렛|칙촉|참붕어빵|보름달|생크림디저트|건빵|만주\b|만쥬|찰떡쿠키|단팥빵|크림빵|말차빵|미니빵|PPANG|BREAD(?! CRUMB)|호두과자|도넛|타르트
+과자	쿠키와 빵	도라야키|DORAYAKI|스위스 ?롤|SWISS ROLL|샌드(?!위치)|롯샌|쿠키|COOKIE|비스킷|비스켓|BISCUIT|홈런볼|HOME ?RUN|마카롱|MACARON|후레시 ?베리|FRESH ?BERRY|카스타드|CUSTARD|카스테라|CASTELLA|케이크|케익|치즈케|\bCAKE\b(?<!RICE CAKE)(?<!FISH CAKE)|크래커|(?<!SHRIMP )CRACKER|약과|YAKGWA|빅파이|후렌치파이|엄마손|그랑쉘|플랑|FLAN|델로스|버터링|버터코코넛|산도\b|고소미|웨하스|WAFER|와플|WAFFLE|마가렛|칙촉|참붕어빵|보름달|생크림디저트|건빵|만주\b|만쥬|찰떡쿠키|단팥빵|크림빵|말차빵|미니빵|PPANG|BREAD(?! CRUMB)|호두과자|도넛|타르트
 과자	스낵	스낵(?!면)|스넥|SNACK(?! RAM)|새우깡|고구마깡|감자깡|양파깡|옥수수깡|깡\b|칩\b|칩 |CHIPS?\b|꼬북칩|오!|양파링|맛동산|인디[안언]밥|치토스|CHITOS|CHEETOS|뿌셔|자가리코|자가비|JAGA|팝콘|POPCORN|예감|YEGAM|강정(?!용)|뻥튀기|누룽지팝|팝\b|벌집 핏자|센베|ARARE|아라레|쌀과자|커피땅콩|오징어땅콩|땅콩|PEANUT|아몬드(?!.*두유)|꿀꽈배기|바나나킥|죠리퐁|씨리얼|CEREAL
 김치와 반찬	절임과 반찬	단무지|쌈무
 소스와 양념	기름과 조미료	고[춧추]가루|고춧가루|설탕|식용유|(양파|마늘|생강|후추)가루|후추|육수|물엿|액젓

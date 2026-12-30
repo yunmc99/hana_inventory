@@ -1,0 +1,39 @@
+/** Supplier item codes are always looked up by this. */
+export const codeKey = (code: string): string => code.replace(/\s/g, '').toUpperCase();
+
+/** Two names with the same key are the same name: spaces, punctuation and case do not count. */
+export const nameKey = (s: string): string => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+const MAKERS =
+  '농심|오뚜기|삼양|팔도|풀무원|청정원|대상|동원|해태|롯데|오리온|크라운|샘표|빙그레|매일|남양|종가집?|비비고|CJ|씨제이|하림|사조|해찬들|백설|동서|웅진|광동|한성';
+const MAKER = new RegExp(`\\((?:${MAKERS})\\)`, 'gi');
+const SIZE = /\d+(?:\.\d+)?\s*(?:kg|g|ml|l|oz|lb)(?![a-z])/gi;
+
+function pairs(name: string): Map<string, number> {
+  const bare = nameKey(
+    name
+      .normalize('NFKC')
+      .replace(/^[^()[\]]{1,8}\)/, '') // "농심)신라면"
+      .replace(MAKER, '')
+      .replace(SIZE, ''),
+  );
+  const out = new Map<string, number>();
+  for (let i = 0; i < bare.length - 1; i++) {
+    const pair = bare.slice(i, i + 2);
+    out.set(pair, (out.get(pair) ?? 0) + 1);
+  }
+  return out;
+}
+
+/** 0 to 1: how much of two product names overlaps, ignoring the maker and the size. */
+export function similarity(a: string, b: string): number {
+  const [x, y] = [pairs(a), pairs(b)];
+  let total = 0;
+  let shared = 0;
+  for (const n of x.values()) total += n;
+  for (const [pair, n] of y) {
+    total += n;
+    shared += Math.min(n, x.get(pair) ?? 0);
+  }
+  return total ? (2 * shared) / total : 0;
+}
