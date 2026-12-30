@@ -14,7 +14,7 @@ export interface PageReader {
 }
 
 /**
- * Reading takes seconds and half a gigabyte, so another process does it, one page at a time.
+ * Reading takes seconds and more than a gigabyte, so another process does it, one page at a time.
  * It goes away when it has had nothing to do for a while, and a page that breaks it does not break the server.
  */
 export function pageReader({ idle = 60_000, timeout = 90_000 } = {}): PageReader & { pid(): number | null } {
