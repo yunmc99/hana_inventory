@@ -100,7 +100,11 @@ const OFFERS: Bought[] = [
   ['다라유통', '바삭 새우칩', '20/75g', 13_000, 40],
   ['다라유통', '초코 막대과자', '40/47g', 9_000, 12],
   ['마바식품', '초코 막대과자', '40/47g', 9_500, 5],
+  ['자차푸드', '배 주스', '72/238ml', 6_000, 14],
+  ['자차푸드', '바삭 감자칩', '16/60g', 12_500, 14],
 ];
+/** Bought for the shop itself, so no product belongs to it. */
+const SUPPLIES = ['비닐 봉투 큰 것', '비닐 봉투 작은 것', '영수증 종이', '포장 테이프'];
 
 /** Adds companies that can be sent an order. */
 export async function seedOrder(db: Db) {
@@ -110,6 +114,8 @@ export async function seedOrder(db: Db) {
     const products = new Map(rows.map((p) => [p.name, p.id]));
     await addPrices(tx, products, OFFERS, now);
     for (const [name, email] of COMPANIES) await tx.query('insert into supplier (name, name_key, email) values ($1, $1, $2) on conflict (name_key) do update set email = excluded.email', [name, email]);
+    for (const [i, name] of SUPPLIES.entries())
+      await tx.query(`insert into supplier_item (supplier_id, code, code_key, name, size) select id, $1, $1, $2, '' from supplier where name = '자차푸드'`, [`BAG${i + 1}`, name]);
     await tx.query(
       `insert into supplier_item (supplier_id, code, code_key, name, size, per_box, product_id) select id, 'BIG1', 'BIG1', '얼큰라면)큰사발', '16/114g', 16, $1 from supplier where name = '사아상회'`,
       [products.get('얼큰 라면 큰사발')],

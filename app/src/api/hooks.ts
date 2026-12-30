@@ -1,4 +1,4 @@
-import { type CartData, type Category, countText, type DashboardData, type MergeGroup, type OrderPreview, type ProductDetail, type ProductRow, type ScanResult, type SetupCount, type StockResult, type StoreSettings, type SupplierRow } from '@hana/core';
+import { type CartData, type Category, countText, type DashboardData, type MergeGroup, type OrderPreview, type ProductDetail, type ProductRow, type ScanResult, type SetupCount, type StockResult, type StoreSettings, type SupplierDetail, type SupplierRow } from '@hana/core';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import type { CountChange } from '../stock/useCount';
 import { useToast } from '../ui/Toast';
@@ -42,6 +42,8 @@ export const useCart = () =>
   });
 
 export const usePreview = (supplierId: string) => useQuery({ queryKey: ['preview', supplierId], queryFn: () => api.get<OrderPreview>(`/api/orders/preview/${supplierId}`) });
+
+export const useSupplier = (id: string | undefined) => useQuery({ queryKey: ['supplier', id], queryFn: () => api.get<SupplierDetail>(`/api/suppliers/${id}`), enabled: id !== undefined });
 
 export const useSuppliers = () => useQuery({ queryKey: ['suppliers'], queryFn: () => api.get<SupplierRow[]>('/api/suppliers') });
 

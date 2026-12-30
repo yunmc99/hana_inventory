@@ -1,6 +1,6 @@
 import type { StoreSettings } from '@hana/core';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { ScrollView, type ScrollViewInstance, StyleSheet, TextInput, View } from 'react-native';
 import { useAct, useSettings } from '../../../src/api/hooks';
 import { api, useOnline } from '../../../src/api/session';
@@ -10,14 +10,12 @@ import { Line } from '../../../src/ui/Line';
 import { Loaded } from '../../../src/ui/Loaded';
 import { Pill } from '../../../src/ui/Press';
 import { Footer, Header, OfflineBand, Problem } from '../../../src/ui/Screen';
+import { useForm } from '../../../src/ui/useForm';
 import { color, face } from '../../../src/ui/theme';
 import { useToast } from '../../../src/ui/Toast';
 import { Txt } from '../../../src/ui/Txt';
 
 const put = (store: StoreSettings & { password?: string }) => api.write('PUT', '/api/settings', store);
-
-/** What was typed when the person left without saving and then took that back. */
-let kept: StoreSettings | null = null;
 
 function Letter({ label, value, onChange, onWrite }: { label: string; value: string; onChange: (text: string) => void; onWrite: (y: number | null) => void }) {
   const y = useRef(0);
@@ -33,8 +31,7 @@ function Form({ saved }: { saved: StoreSettings }) {
   const router = useRouter();
   const toast = useToast();
   const online = useOnline();
-  const [before] = useState(saved);
-  const [form, setForm] = useState(() => kept ?? saved);
+  const { before, form, ...typed } = useForm('shop', saved, '고친 내용 버림', () => router.push('/settings/shop'));
   // The login email decides who gets a new password, so changing it asks for the one of now.
   const [password, setPassword] = useState('');
   const moved = form.email.trim().toLowerCase() !== before.email;
@@ -42,25 +39,11 @@ function Form({ saved }: { saved: StoreSettings }) {
   const save = useAct(put, {
     quiet: true,
     done: () => {
-      unsaved.current = null;
+      typed.saved();
       toast.show('저장함', () => undo.mutate({ ...before, password }));
       goBack(router, '/settings');
     },
   });
-
-  // However the person leaves, by a button or by a swipe, typed words are not lost without a word.
-  const unsaved = useRef<StoreSettings | null>(null);
-  useEffect(() => {
-    kept = null;
-    return () => {
-      const lost = unsaved.current;
-      if (lost)
-        toast.show('고친 내용 버림', () => {
-          kept = lost;
-          router.push('/settings/shop');
-        });
-    };
-  }, []);
 
   // Several lines of text do not scroll above the keyboard by themselves.
   const page = useRef<ScrollViewInstance>(null);
@@ -72,13 +55,9 @@ function Form({ saved }: { saved: StoreSettings }) {
   };
 
   const change = (part: Partial<StoreSettings>) => {
-    const next = { ...form, ...part };
-    setForm(next);
+    typed.change(part);
     save.reset();
   };
-  useEffect(() => {
-    unsaved.current = JSON.stringify(form) === JSON.stringify(before) ? null : form;
-  }, [form, before]);
   return (
     <>
       <Problem>{save.error?.message}</Problem>

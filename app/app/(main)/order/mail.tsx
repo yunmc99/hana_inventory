@@ -1,7 +1,7 @@
 import { orderMail, type OrderPreview, type OrderResult, qtyText } from '@hana/core';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import type { ApiError } from '../../../src/api/client';
 import { useAct, useCart, usePreview } from '../../../src/api/hooks';
@@ -32,10 +32,11 @@ const Words = ({ label, value, onChange }: { label: string; value: string; onCha
   </View>
 );
 
-const Fact = ({ label, children }: { label: string; children: string }) => (
+const Fact = ({ label, children, button }: { label: string; children: string; button?: ReactNode }) => (
   <View style={styles.fact}>
     <Txt tint={color.muted} style={{ width: 76 }}>{label}</Txt>
     <Txt size={18} weight={600} style={{ flex: 1 }}>{children}</Txt>
+    {button}
   </View>
 );
 
@@ -88,7 +89,9 @@ function Letter({ id, preview }: { id: string; preview: OrderPreview }) {
       <OfflineBand />
       <Problem>{send.isPending ? null : problem}</Problem>
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" style={{ flex: 1 }}>
-        {to ? <Fact label="받는 곳">{to}</Fact> : <Fact label="받는 곳">이메일 없음</Fact>}
+        {to ? <Fact label="받는 곳">{to}</Fact> : (
+          <Fact label="받는 곳" button={<Pill tone="light" height={44} size={17} style={{ paddingHorizontal: 16 }} onPress={() => router.push({ pathname: '/suppliers/edit', params: { id } })}>이메일 넣기</Pill>}>이메일 없음</Fact>
+        )}
         {to ? <Fact label="제목">{mail.subject}</Fact> : null}
         <Words label="인사말" value={greeting} onChange={(text) => write({ greeting: text })} />
         <View style={styles.table}>

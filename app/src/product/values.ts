@@ -31,4 +31,4 @@ export function read(form: Form): Read {
 }
 
 /** Only what the person changed is sent, so another phone's change to another box stays. */
-export const changes = (before: Values, after: Values) => Object.fromEntries(Object.entries(after).filter(([key, value]) => value !== before[key as keyof Values])) as Partial<Values>;
+export const changes = <T extends object>(before: Record<keyof T, unknown>, after: T) => Object.fromEntries(Object.entries(after).filter(([key, value]) => value !== before[key as keyof T])) as Partial<T>;

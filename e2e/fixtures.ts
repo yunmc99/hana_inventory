@@ -79,6 +79,8 @@ export async function expectReadable(note: Locator) {
 export async function openMenu(page: Page, name: string) {
   await page.getByRole('button', { name: '메뉴 열기' }).click();
   await page.getByRole('link', { name, exact: true }).click();
+  // It fades out. Opened again too early, there would be two.
+  await expect(page.getByRole('navigation', { name: '메뉴' })).toHaveCount(0);
 }
 
 /** Opens the settings, and one of its pages by the start of its name. */

@@ -12,7 +12,7 @@ export const MENU: MenuItem[] = [
   { name: '스캔', href: '/scan', ready: true },
   { name: '발주서', href: '/order', ready: true },
   { name: '입고', href: '/receive', ready: false },
-  { name: '거래처', href: '/supplier', ready: false },
+  { name: '거래처', href: '/suppliers', ready: true },
   { name: '설정', href: '/settings', ready: true },
 ];
 
