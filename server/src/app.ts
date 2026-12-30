@@ -1,5 +1,7 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
+import { authRoutes } from './auth/routes';
+import { requireSession } from './auth/session';
 import type { Db } from './db';
 import { AppError } from './errors';
 import type { Mailer } from './mail';
@@ -8,11 +10,13 @@ export interface Deps {
   db: Db;
   mailer: Mailer;
   now: () => Date;
+  /** Where phones reach this server, without a slash at the end. */
+  publicUrl: string;
   log?: boolean;
 }
 
 declare module 'fastify' {
-  interface FastifyInstance extends Pick<Deps, 'db' | 'mailer' | 'now'> {}
+  interface FastifyInstance extends Pick<Deps, 'db' | 'mailer' | 'now' | 'publicUrl'> {}
 }
 
 export function buildApp(deps: Deps): FastifyInstance {
@@ -20,6 +24,8 @@ export function buildApp(deps: Deps): FastifyInstance {
   app.decorate('db', deps.db);
   app.decorate('mailer', deps.mailer);
   app.decorate('now', deps.now);
+  app.decorate('publicUrl', deps.publicUrl);
+  requireSession(app);
 
   app.setErrorHandler((error: Error & { statusCode?: number }, req, reply) => {
     if (error instanceof AppError) return reply.code(error.status).send({ code: error.code, message: error.message });
@@ -36,6 +42,7 @@ export function buildApp(deps: Deps): FastifyInstance {
     await app.db.query('select 1');
     return { ok: true };
   });
+  authRoutes(app);
   return app;
 }
 

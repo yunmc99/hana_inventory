@@ -25,6 +25,6 @@ test('카테고리는 14개이고, 짐작한 세부 종류는 모두 그 안에 
 });
 
 test('한글 단어의 끝을 알아본다', () => {
-  expect(guessCategory('고구마칩', '', false)).toEqual({ category: '과자', sub: '스낵' });
+  expect(guessCategory('고구마칩(오리지널)', '', false)).toEqual({ category: '과자', sub: '스낵' });
   expect(guessCategory('칩셋', '', false)).toBeNull();
 });

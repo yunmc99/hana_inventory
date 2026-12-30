@@ -15,10 +15,12 @@ export function write<S extends z.ZodType>(
   url: string,
   schema: S,
   fn: (tx: Tx, input: z.output<S>, req: FastifyRequest) => Promise<unknown>,
+  config: { open?: boolean } = {},
 ) {
   app.route({
     method,
     url,
+    config,
     handler: async (req) => {
       const id = requestId(req);
       const input = schema.parse(req.body ?? {});

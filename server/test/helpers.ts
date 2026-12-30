@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import pg from 'pg';
 import { buildApp } from '../src/app';
+import { createStore } from '../src/auth/account';
+import { openSession } from '../src/auth/session';
 import { connect, type Db } from '../src/db';
+import { MemoryMailer } from '../src/mail';
 import { migrate } from '../src/migrate';
 
 const BASE = process.env.TEST_DATABASE_URL ?? 'postgres://hana:hana@localhost:5432/postgres';
@@ -33,21 +36,37 @@ export async function testDb(): Promise<{ db: Db; url: string; drop: () => Promi
 
 export type TestApp = Awaited<ReturnType<typeof testApp>>;
 
+export const STORE = { name: '하나마트', email: 'shop@store.example', password: 'mart-1234' };
+
 export async function testApp(extra?: (app: FastifyInstance) => void) {
   const { db, url, drop } = await testDb();
   const clock = { at: new Date('2026-12-29T15:00:00Z').getTime(), add: (ms: number) => void (clock.at += ms) };
-  const mailer = {};
-  const app = buildApp({ db, mailer, now: () => new Date(clock.at) });
+  const now = () => new Date(clock.at);
+  const mailer = new MemoryMailer();
+  const app = buildApp({ db, mailer, now, publicUrl: 'https://hana.example' });
   extra?.(app);
   await app.ready();
+  await createStore(db, STORE);
 
-  const call = (method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', at: string, body?: unknown, requestId?: string | null) =>
-    app.inject({
-      method,
-      url: at,
-      headers: requestId === null || method === 'GET' ? {} : { 'x-request-id': requestId ?? randomUUID() },
-      ...(body === undefined ? {} : { payload: body as object }),
-    });
+  const as = (token: string | null) => {
+    const call = (method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', at: string, body?: unknown, requestId?: string | null) =>
+      app.inject({
+        method,
+        url: at,
+        headers: {
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
+          ...(requestId === null || method === 'GET' ? {} : { 'x-request-id': requestId ?? randomUUID() }),
+        },
+        ...(body === undefined ? {} : { payload: body as object }),
+      });
+    return {
+      get: (at: string) => call('GET', at),
+      post: (at: string, body: unknown = {}, requestId?: string | null) => call('POST', at, body, requestId),
+      put: (at: string, body: unknown = {}, requestId?: string | null) => call('PUT', at, body, requestId),
+      patch: (at: string, body: unknown = {}, requestId?: string | null) => call('PATCH', at, body, requestId),
+      del: (at: string, requestId?: string | null) => call('DELETE', at, undefined, requestId),
+    };
+  };
 
   return {
     app,
@@ -55,11 +74,8 @@ export async function testApp(extra?: (app: FastifyInstance) => void) {
     url,
     mailer,
     clock,
-    get: (at: string) => call('GET', at),
-    post: (at: string, body: unknown = {}, requestId?: string | null) => call('POST', at, body, requestId),
-    put: (at: string, body: unknown = {}, requestId?: string | null) => call('PUT', at, body, requestId),
-    patch: (at: string, body: unknown = {}, requestId?: string | null) => call('PATCH', at, body, requestId),
-    del: (at: string, requestId?: string | null) => call('DELETE', at, undefined, requestId),
+    as,
+    ...as(await openSession(db, now())),
     one: async <T = Record<string, unknown>>(sql: string, args: unknown[] = []) => (await db.query(sql, args)).rows[0] as T,
     close: async () => {
       await app.close();
