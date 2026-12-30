@@ -1,4 +1,4 @@
-import { type Category, countText, type ProductDetail, type ProductRow, type ScanResult, type StockResult } from '@hana/core';
+import { type Category, countText, type MergeGroup, type ProductDetail, type ProductRow, type ScanResult, type SetupCount, type StockResult, type StoreSettings } from '@hana/core';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import type { CountChange } from '../stock/useCount';
 import { useToast } from '../ui/Toast';
@@ -10,9 +10,11 @@ const query = (params: Record<string, string | undefined>) => new URLSearchParam
 
 export const useCategories = () => useQuery({ queryKey: ['categories'], queryFn: () => api.get<Category[]>('/api/categories') });
 
-export function useProducts(params: { category?: string; sub?: string; sort?: Sort; status?: 'stopped' }) {
-  const q = query(params);
-  return useQuery({ queryKey: ['products', params.category ?? '', q], queryFn: () => api.get<ProductRow[]>(`/api/products?${q}`), placeholderData: (old, last) => (last?.queryKey[1] === (params.category ?? '') ? old : undefined) });
+type ProductList = { category?: string; sub?: string; sort?: Sort; status?: 'stopped' };
+export const productsKey = (params: ProductList) => ['products', params.category ?? '', query(params)];
+
+export function useProducts(params: ProductList) {
+  return useQuery({ queryKey: productsKey(params), queryFn: () => api.get<ProductRow[]>(`/api/products?${query(params)}`), placeholderData: (old, last) => (last?.queryKey[1] === (params.category ?? '') ? old : undefined) });
 }
 
 export const useSearch = (q: string) => useQuery({ queryKey: ['search', q], queryFn: () => api.get<ProductRow[]>(`/api/search?${query({ q })}`), enabled: !!q, placeholderData: keepPreviousData });
@@ -21,6 +23,12 @@ export const useProduct = (id: string) => useQuery({ queryKey: ['product', id], 
 
 export const useSimilar = (name: string, size: string) =>
   useQuery({ queryKey: ['similar', name, size], queryFn: () => api.get<ProductRow[]>(`/api/similar?${query({ name, size })}`), enabled: name.length > 1, placeholderData: keepPreviousData });
+
+export const useSetup = () => useQuery({ queryKey: ['setup'], queryFn: () => api.get<SetupCount>('/api/setup/count') });
+
+export const useGroups = () => useQuery({ queryKey: ['groups'], queryFn: () => api.get<MergeGroup[]>('/api/setup/groups') });
+
+export const useSettings = () => useQuery({ queryKey: ['settings'], queryFn: () => api.get<StoreSettings>('/api/settings') });
 
 const scanned = (code: string) => ({ queryKey: ['scan', code], queryFn: () => api.get<ScanResult>(`/api/scan/${encodeURIComponent(code)}`) });
 
@@ -32,17 +40,29 @@ export async function lookUp(code: string): Promise<ScanResult> {
 }
 export const useScanned = (code: string | null) => useQuery({ ...scanned(code ?? ''), enabled: !!code });
 
-/** Something a person does. Every list is read again afterwards, and a refusal is said out loud unless the screen shows it itself. */
-export function useAct<In, Out>(act: (input: In) => Promise<Out>, { done, quiet }: { done?: (out: Out, input: In) => void; quiet?: boolean } = {}) {
+type Options<In, Out> = {
+  done?: (out: Out, input: In) => void;
+  /** Says a refusal in its own words. */
+  failed?: (error: Error, input: In) => void;
+  /** The screen shows a refusal itself. */
+  quiet?: boolean;
+  /** The screen already shows the result, so nobody waits until the lists are read again. */
+  quick?: boolean;
+};
+
+/** Something a person does. Every list is read again afterwards, and a refusal is said out loud. */
+export function useAct<In, Out>(act: (input: In) => Promise<Out>, { done, failed, quiet, quick }: Options<In, Out> = {}) {
   const toast = useToast();
   return useMutation({
     mutationFn: act,
     onSuccess: (out, input) => {
       done?.(out, input);
-      return queries.invalidateQueries();
+      const read = queries.invalidateQueries();
+      return quick ? undefined : read;
     },
-    onError: (error) => {
-      if (!quiet) toast.show(error.message);
+    onError: (error, input) => {
+      if (failed) failed(error, input);
+      else if (!quiet) toast.show(error.message);
     },
   });
 }

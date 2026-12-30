@@ -103,12 +103,22 @@ export interface MergeGroup {
   rows: { productId: string; supplier: string; name: string; size: string; stock: number | null; differs: boolean }[];
 }
 
+/** What is left of the first days: counting everything once and joining what is the same. */
 export interface SetupCount {
   total: number;
   done: number;
+  /** Groups that still wait for an answer. */
+  groups: number;
+  /** Only those with products nobody has counted. */
   categories: { id: string; name: string; art: Art; left: number }[];
-  /** The next products to count, 50 at most. */
-  rows: ProductRow[];
+}
+
+export interface StoreSettings {
+  name: string;
+  /** Suppliers answer here, and it is the login. */
+  email: string;
+  greeting: string;
+  closing: string;
 }
 
 export interface StockResult {

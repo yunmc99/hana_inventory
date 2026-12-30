@@ -1,9 +1,10 @@
 import { artOf, countText, guessCategory, type ProductDetail, parseCount } from '@hana/core';
 import { type ReactNode, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useAct, useCategories } from '../api/hooks';
 import { api, useOnline } from '../api/session';
 import { ProductPicture } from '../art/ProductPicture';
+import { AboveKeys } from '../ui/AboveKeys';
 import { Line } from '../ui/Line';
 import { Pill } from '../ui/Press';
 import { Footer, OfflineBand, Problem } from '../ui/Screen';
@@ -83,7 +84,7 @@ export function ProductForm({ title, back, initial = {}, barcode, onSaved, above
   };
   const count = parseCount(form.count);
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+    <AboveKeys>
       <Top
         title={title}
         back={back}
@@ -111,6 +112,6 @@ export function ProductForm({ title, back, initial = {}, barcode, onSaved, above
       <Footer>
         <Pill height={60} style={{ flex: 1 }} busy={save.isPending} disabled={!online} onPress={press}>{id ? '저장' : count === null ? '등록하기' : `등록하고 ${countText(count)}개 넣기`}</Pill>
       </Footer>
-    </KeyboardAvoidingView>
+    </AboveKeys>
   );
 }

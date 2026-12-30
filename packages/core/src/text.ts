@@ -48,11 +48,17 @@ export function similarity(a: string, b: string): number {
   return total ? (2 * shared) / total : 0;
 }
 
-/** The word with the particle that means "to": 라면으로, 주스로. */
-export function ro(word: string): string {
+/** How a word ends when it is read aloud, which decides the particle after it. */
+function ending(word: string): 'open' | 'ㄹ' | 'closed' {
   const last = word.replace(/[^\p{L}\p{N}]+$/u, '').at(-1) ?? '';
   const code = last.charCodeAt(0) - 0xac00;
   // Syllables come in groups of 28 by their final sound: 0 is none and 8 is ㄹ.
-  const closed = code >= 0 && code < 11_172 ? ![0, 8].includes(code % 28) : /[036]/.test(last);
-  return `${word}${closed ? '으로' : '로'}`;
+  if (code >= 0 && code < 11_172) return code % 28 === 0 ? 'open' : code % 28 === 8 ? 'ㄹ' : 'closed';
+  return /[036]/.test(last) ? 'closed' : /[178]/.test(last) ? 'ㄹ' : 'open';
 }
+
+/** The word with the particle that means "to": 라면으로, 주스로. */
+export const ro = (word: string): string => `${word}${ending(word) === 'closed' ? '으로' : '로'}`;
+
+/** "It is …": 라면이에요, 주스예요. */
+export const yeyo = (word: string): string => `${word}${ending(word) === 'open' ? '예요' : '이에요'}`;

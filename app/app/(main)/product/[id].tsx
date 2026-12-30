@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useAct, useProduct, useSaveStock } from '../../../src/api/hooks';
 import { api, useOnline } from '../../../src/api/session';
 import { ProductPicture } from '../../../src/art/ProductPicture';
-import { type From, fromOf, leave } from '../../../src/product/open';
+import { type From, fromOf, HOME, leave } from '../../../src/product/open';
 import { Top } from '../../../src/product/Top';
 import { useCount } from '../../../src/stock/useCount';
 import { goBack } from '../../../src/ui/back';
@@ -43,7 +43,7 @@ function Product({ product: p, from }: { product: ProductDetail; from: From }) {
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ flex: 1 }}>
         <Top
           title={p.name}
-          back={{ label: from === 'scan' ? '카메라로' : '뒤로', go: () => goBack(router, `/${from}`) }}
+          back={{ label: from === 'scan' ? '카메라로' : '뒤로', go: () => goBack(router, HOME[from]) }}
           action={<TextButton onPress={() => router.push({ pathname: '/product/edit', params: { id: p.id, from } })}>고치기</TextButton>}
           picture={<ProductPicture product={p} width={96} />}
         >
@@ -91,7 +91,7 @@ export default function ProductPage() {
   const product = useProduct(params.id);
   return (
     <>
-      {!product.data && <Header title="상품" back={{ label: '뒤로', go: () => goBack(router, `/${from}`) }} />}
+      {!product.data && <Header title="상품" back={{ label: '뒤로', go: () => goBack(router, HOME[from]) }} />}
       <Loaded query={product}>{(p) => <Product key={p.id} product={p} from={from} />}</Loaded>
     </>
   );

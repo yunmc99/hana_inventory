@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useSimilar } from '../../../src/api/hooks';
-import { openFresh } from '../../../src/product/open';
+import { fromOf, HOME, leave, openFresh } from '../../../src/product/open';
 import { ProductForm } from '../../../src/product/ProductForm';
 import { goBack } from '../../../src/ui/back';
 import { Press } from '../../../src/ui/Press';
@@ -29,17 +29,19 @@ function Alike({ name, size, onPress }: { name: string; size: string; onPress: (
 
 export default function New() {
   const router = useRouter();
-  const { code } = useLocalSearchParams<{ code?: string }>();
+  const { code, ...params } = useLocalSearchParams<{ code?: string; from?: string }>();
+  const from = params.from ? fromOf(params.from) : 'scan';
   return (
     <ProductForm
       title="새 상품"
-      back={{ label: '뒤로', go: () => goBack(router, '/scan') }}
+      back={{ label: '뒤로', go: () => goBack(router, HOME[from]) }}
       barcode={code}
-      onSaved={(id) => openFresh(router, id, 'scan')}
+      // While counting, the next product matters more than a look at this one.
+      onSaved={(id) => (from === 'count' ? leave(router, from) : openFresh(router, id, from))}
       above={({ name, size }) => (
         <View>
           <Txt tint={color.soft} style={{ paddingTop: 14, paddingBottom: 4, paddingHorizontal: 20 }}>{code ? `바코드 ${code}` : '바코드 없는 상품'}</Txt>
-          {!!code && <Alike name={name} size={size} onPress={() => router.push({ pathname: '/scan/bind', params: { code, name: name.trim(), size: size.trim(), from: 'scan' } })} />}
+          {!!code && <Alike name={name} size={size} onPress={() => router.push({ pathname: '/scan/bind', params: { code, name: name.trim(), size: size.trim(), from } })} />}
         </View>
       )}
     />

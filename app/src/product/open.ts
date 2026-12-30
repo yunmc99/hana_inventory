@@ -1,9 +1,9 @@
 import type { useRouter } from 'expo-router';
 
-/** Where the person came from: the camera, or the shelves. */
-export type From = 'scan' | 'stock';
-const HOME = { scan: '/scan', stock: '/stock' } as const;
-export const fromOf = (from: string | undefined): From => (from === 'scan' ? 'scan' : 'stock');
+/** Where the person came from: the camera, the shelves, or counting everything for the first time. */
+export type From = 'scan' | 'stock' | 'count';
+export const HOME = { scan: '/scan', stock: '/stock', count: '/settings/count' } as const;
+export const fromOf = (from: string | undefined): From => (from === 'scan' || from === 'count' ? from : 'stock');
 
 type Router = ReturnType<typeof useRouter>;
 

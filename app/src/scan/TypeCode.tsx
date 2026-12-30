@@ -4,12 +4,12 @@ import { useOnline } from '../api/session';
 import { Pill, TextButton } from '../ui/Press';
 import { Sheet } from '../ui/Sheet';
 import { color, face } from '../ui/theme';
-import { Title } from '../ui/Txt';
+import { Title, Txt } from '../ui/Txt';
 
-type Props = { busy: boolean; onFind: (code: string) => void; onNew: () => void; onClose: () => void };
+type Props = { busy: boolean; problem: string | null; onFind: (code: string) => void; onNew: () => void; onClose: () => void };
 
 /** For a barcode that is torn, or a phone without a camera. */
-export function TypeCode({ busy, onFind, onNew, onClose }: Props) {
+export function TypeCode({ busy, problem, onFind, onNew, onClose }: Props) {
   const online = useOnline();
   const [text, setText] = useState('');
   const code = text.trim();
@@ -31,6 +31,7 @@ export function TypeCode({ busy, onFind, onNew, onClose }: Props) {
         onSubmitEditing={() => ready && onFind(code)}
         style={styles.input}
       />
+      {problem && <Txt role="alert" weight={600} tint={color.warn} style={{ marginTop: 10, marginHorizontal: 4 }}>{problem}</Txt>}
       <Pill height={60} busy={busy} disabled={!ready} onPress={() => onFind(code)} style={{ marginTop: 16 }}>찾기</Pill>
       <View style={{ alignItems: 'center', marginTop: 10 }}><TextButton onPress={onNew}>바코드 없는 상품 등록</TextButton></View>
     </Sheet>

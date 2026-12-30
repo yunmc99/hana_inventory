@@ -1,5 +1,5 @@
 import { type Art, ARTS } from '@hana/core';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useAct } from '../api/hooks';
 import { api, useOnline } from '../api/session';
@@ -16,9 +16,9 @@ const COLUMNS = 6;
 const ROWS = Array.from({ length: Math.ceil(ARTS.length / COLUMNS) }, (_, i) => ARTS.slice(i * COLUMNS, (i + 1) * COLUMNS));
 
 type Form = { name: string; art: Art };
-type Props = { title: string; first: Form; yes: string; onSave: (form: Form) => Promise<{ id: string }>; onDone: (made: Form & { id: string }) => void; onClose: () => void };
+type Props = { title: string; first: Form; yes: string; onSave: (form: Form) => Promise<{ id: string }>; onDone: (made: Form & { id: string }) => void; onClose: () => void; children?: ReactNode };
 
-export function CategorySheet({ title, first, yes, onSave, onDone, onClose }: Props) {
+export function CategorySheet({ title, first, yes, onSave, onDone, onClose, children }: Props) {
   const online = useOnline();
   const [form, setForm] = useState(first);
   const [blank, setBlank] = useState(false);
@@ -57,6 +57,7 @@ export function CategorySheet({ title, first, yes, onSave, onDone, onClose }: Pr
         <Pill tone="light" style={{ width: 112 }} onPress={onClose}>취소</Pill>
         <Pill style={{ flex: 1 }} busy={save.isPending} disabled={!online} onPress={() => (form.name.trim() ? save.mutate({ ...form, name: form.name.trim() }) : setBlank(true))}>{yes}</Pill>
       </View>
+      {children}
     </Sheet>
   );
 }

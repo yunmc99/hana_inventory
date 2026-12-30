@@ -45,9 +45,12 @@ export function categoryRoutes(app: FastifyInstance) {
   });
 
   write(app, 'POST', '/api/categories', CategoryInput, async (tx, { name, art }) => {
+    const key = await freeName(tx, name, null);
+    // One of the first categories may come back after it was deleted.
+    const subs = CATEGORIES.find((c) => nameKey(c.name) === key)?.subs ?? [];
     const { rows } = await tx.query(
-      'insert into category (name, name_key, art, sort) values ($1, $2, $3, (select coalesce(max(sort), 0) + 1 from category)) returning id',
-      [name, await freeName(tx, name, null), art],
+      'insert into category (name, name_key, art, subs, sort) values ($1, $2, $3, $4, (select coalesce(max(sort), 0) + 1 from category)) returning id',
+      [name, key, art, subs],
     );
     return { id: rows[0].id };
   });

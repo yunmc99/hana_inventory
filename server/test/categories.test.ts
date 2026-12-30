@@ -73,3 +73,11 @@ test('상품이 있는 카테고리는 못 지우고, 비우면 지워진다', a
   expect(await byName('아이스크림')).toBeUndefined();
   expect((await t.get(`/api/products/${b}`)).json().categoryId).toBeNull();
 });
+
+test('처음부터 있던 카테고리를 지웠다가 같은 이름으로 만들면 세부 종류도 돌아온다', async () => {
+  const { id, subs } = await byName('김치와 반찬');
+  await t.del(`/api/categories/${id}`);
+  await t.post('/api/categories', { name: '김치와 반찬', art: 'kimchi' });
+  expect(await byName('김치와 반찬')).toMatchObject({ art: 'kimchi', subs });
+  expect(subs).toHaveLength(3);
+});

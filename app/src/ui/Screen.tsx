@@ -35,15 +35,18 @@ export function MenuButton({ tint, style }: { tint?: string; style?: StyleProp<V
   );
 }
 
-type HeaderProps = { title: string; size?: number; back?: { label: string; go: () => void }; right?: ReactNode; children?: ReactNode };
+type HeaderProps = { title: string; size?: number; /** A smaller line under the title. */ note?: string; back?: { label: string; go: () => void }; right?: ReactNode; children?: ReactNode };
 
-export function Header({ title, size = 30, back, right = <MenuButton />, children }: HeaderProps) {
+export function Header({ title, size = 30, note, back, right = <MenuButton />, children }: HeaderProps) {
   const { top } = useSafeAreaInsets();
   return (
     <View role="banner" style={{ paddingTop: top + 10, paddingBottom: 12, backgroundColor: color.white }}>
       <View style={[styles.bar, { paddingLeft: back ? 4 : 20 }]}>
         {back && <IconButton icon="back" label={back.label} onPress={back.go} />}
-        <Title size={size} numberOfLines={1} adjustsFontSizeToFit style={{ flex: 1 }}>{title}</Title>
+        <View style={{ flex: 1 }}>
+          <Title size={size} numberOfLines={1} adjustsFontSizeToFit>{title}</Title>
+          {note !== undefined && <Txt size={16} tint={color.soft} numberOfLines={1}>{note}</Txt>}
+        </View>
         {right}
       </View>
       {children}
@@ -55,8 +58,9 @@ export function Header({ title, size = 30, back, right = <MenuButton />, childre
 export function Footer({ children }: { children: ReactNode }) {
   const { bottom } = useSafeAreaInsets();
   const { lift } = useToast();
-  useFocusEffect(useCallback(() => (lift(1), () => lift(-1)), [lift]));
-  return <View style={[styles.footer, { paddingBottom: bottom + 18 }]}>{children}</View>;
+  const [height, setHeight] = useState(0);
+  useFocusEffect(useCallback(() => lift(height), [lift, height]));
+  return <View onLayout={(e) => setHeight(e.nativeEvent.layout.height)} style={[styles.footer, { paddingBottom: bottom + 18 }]}>{children}</View>;
 }
 
 export function OfflineBand() {

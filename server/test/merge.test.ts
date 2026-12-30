@@ -257,7 +257,7 @@ test('후보에 없는 상품은 못 묶고, 상품이 하나만 남은 후보�
   expect(await groups()).toEqual([]);
 });
 
-test('첫 재고 확인: 안 센 상품이 카테고리 순서로 나오고 몇 개 남았는지 센다', async () => {
+test('처음 준비: 카테고리마다 안 센 상품과 묶을 후보가 몇 개 남았는지 센다', async () => {
   const drinks = (await t.get('/api/categories')).json().find((c: { name: string }) => c.name === '음료').id;
   await add('없는 카테고리');
   await add('콜라', { categoryId: drinks });
@@ -265,19 +265,18 @@ test('첫 재고 확인: 안 센 상품이 카테고리 순서로 나오고 몇 
   await add('초코파이', { categoryId: snacks, count: 4 });
   const stopped = await add('안 파는 것');
   await t.post(`/api/products/${stopped}/stop`);
+  await group(await add('가', { count: 1 }), await add('나', { count: 2 }));
+  // Only one of these is still sold, so there is nothing to join.
+  await group(stopped, await add('다', { count: 3 }));
 
-  const all = (await t.get('/api/setup/count')).json();
-  expect(all).toMatchObject({
-    total: 4,
-    done: 1,
+  expect((await t.get('/api/setup/count')).json()).toEqual({
+    total: 7,
+    done: 4,
+    groups: 1,
     categories: [
       { id: snacks, name: '과자', art: 'snack', left: 1 },
       { id: drinks, name: '음료', art: 'can', left: 1 },
       { id: 'none', name: '카테고리 없음', art: 'bag', left: 1 },
     ],
   });
-  expect(all.rows.map((p: { name: string }) => p.name)).toEqual(['새우깡', '콜라', '없는 카테고리']);
-  const one = (await t.get(`/api/setup/count?categoryId=${drinks}`)).json();
-  expect(one.rows.map((p: { name: string }) => p.name)).toEqual(['콜라']);
-  expect(one.total).toBe(4);
 });

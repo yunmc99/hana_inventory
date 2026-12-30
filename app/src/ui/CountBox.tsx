@@ -8,18 +8,23 @@ import { Txt } from './Txt';
 
 type Props = { count: Count; perBox: number | null; label?: string; autoFocus?: boolean; onDone?: () => void; ref?: Ref<TextInputInstance> };
 
+const cased = (perBox: number | null): perBox is number => perBox !== null && perBox > 1;
+
+/** The buttons beside or under a count. */
+export const stepsOf = (perBox: number | null) => [
+  ...(cased(perBox) ? [{ by: -perBox, text: '−1박스', name: '1박스 빼기' }] : []),
+  { by: -1, text: '−1', name: '1개 빼기' },
+  { by: 1, text: '+1', name: '1개 더하기' },
+  ...(cased(perBox) ? [{ by: perBox, text: '+1박스', name: '1박스 더하기' }] : []),
+];
+
+/** A count in cases: "1박스 4개, 1박스에 8개". Empty when nobody knows how many a case holds. */
+export const casesText = (n: number | null, perBox: number | null) => (cased(perBox) ? [n === null ? '' : boxText(n, perBox), `1박스에 ${countText(perBox)}개`].filter(Boolean).join(', ') : '');
+
 /** A large count that can be typed, or moved by one piece or one case. */
 export function CountBox({ count, perBox, label = '지금 개수', autoFocus, onDone, ref }: Props) {
-  const cased = perBox !== null && perBox > 1;
-  const steps = [
-    ...(cased ? [{ by: -perBox, text: '−1박스', name: '1박스 빼기', wide: 1.35 }] : []),
-    { by: -1, text: '−1', name: '1개 빼기', wide: 1 },
-    { by: 1, text: '+1', name: '1개 더하기', wide: 1 },
-    ...(cased ? [{ by: perBox, text: '+1박스', name: '1박스 더하기', wide: 1.35 }] : []),
-  ];
-  const now = count.n === null ? '아직 안 셌어요' : cased ? boxText(count.n, perBox) : null;
-  const box = cased ? `1박스에 ${countText(perBox)}개` : '1박스에 몇 개인지 몰라요';
-  const words = count.n === null && count.touched ? '개수를 넣어 주세요' : [now, box].filter(Boolean).join(', ');
+  const box = casesText(count.n, perBox) || '1박스에 몇 개인지 몰라요';
+  const words = count.n !== null ? box : count.touched ? '개수를 넣어 주세요' : `아직 안 셌어요, ${box}`;
   return (
     <View>
       <TextInput
@@ -41,8 +46,8 @@ export function CountBox({ count, perBox, label = '지금 개수', autoFocus, on
         {count.problem ?? words}
       </Txt>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        {steps.map((s) => (
-          <Press key={s.name} accessibilityLabel={s.name} onPress={() => count.add(s.by)} style={[styles.step, { flex: s.wide }]}>
+        {stepsOf(perBox).map((s) => (
+          <Press key={s.name} accessibilityLabel={s.name} onPress={() => count.add(s.by)} style={[styles.step, { flex: Math.abs(s.by) === 1 ? 1 : 1.35 }]}>
             <Txt size={19} weight={700}>{s.text}</Txt>
           </Press>
         ))}

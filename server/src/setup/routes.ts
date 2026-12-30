@@ -5,7 +5,6 @@ import type { Tx } from '../db';
 import { AppError } from '../errors';
 import { write } from '../once';
 import { idParam } from '../params';
-import { listRows } from '../products/queries';
 import { mergeProducts, undoMerge } from './merge';
 
 const NO_GROUP = '없는 묶기 후보예요.';
@@ -76,21 +75,18 @@ export function setupRoutes(app: FastifyInstance) {
     if (!rowCount) throw new AppError('not_found', '되돌릴 것이 없어요.', 404);
   });
 
-  app.get<{ Querystring: { categoryId?: string } }>('/api/setup/count', async (req): Promise<SetupCount> => {
-    const all = await app.db.query<{ total: number; done: number }>(
-      `select count(*)::int as total, count(stock)::int as done from product where status = 'active'`,
+  app.get('/api/setup/count', async (): Promise<SetupCount> => {
+    const all = await app.db.query<{ total: number; done: number; groups: number }>(
+      `select count(*)::int as total, count(stock)::int as done,
+         (select count(*) from group_suggestion g where g.state = 'open'
+          and (select count(*) from product p where p.id = any(g.product_ids) and p.status = 'active') > 1)::int as groups
+       from product where status = 'active'`,
     );
     const categories = await app.db.query<SetupCount['categories'][number]>(
       `select coalesce(c.id::text, 'none') as id, coalesce(c.name, '카테고리 없음') as name, coalesce(c.art, 'bag') as art, count(*)::int as left
        from product p left join category c on c.id = p.category_id
        where p.status = 'active' and p.stock is null group by c.id order by c.sort nulls last, c.name`,
     );
-    const rows = await listRows(
-      app.db,
-      `p.status = 'active' and p.stock is null and ($1::text is null or coalesce(p.category_id::text, 'none') = $1)
-       order by c.sort nulls last, p.sub, p.name collate "ko-x-icu", p.id limit 50`,
-      [req.query.categoryId || null],
-    );
-    return { ...all.rows[0]!, categories: categories.rows, rows };
+    return { ...all.rows[0]!, categories: categories.rows };
   });
 }

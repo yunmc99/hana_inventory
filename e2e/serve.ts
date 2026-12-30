@@ -7,12 +7,12 @@ import { createStore } from '../server/src/auth/account';
 import { connect } from '../server/src/db';
 import { MemoryMailer } from '../server/src/mail';
 import { migrate } from '../server/src/migrate';
-import { seed } from './seed';
+import { seed, seedAlike } from './seed';
 import { STORE } from './store';
 
 /**
  * Hands every test its own server and its own database, so tests can run side by side and never see each other's changes.
- * POST /new answers with the address of a fresh one; POST /done?url= throws it away.
+ * GET /new answers with the address of a fresh one, and /new?alike with products that wait to be joined and counted; GET /done?url= throws it away.
  */
 const BASE = process.env.TEST_DATABASE_URL ?? 'postgres://hana:hana@localhost:5432/postgres';
 const webDir = fileURLToPath(new URL('../app/dist', import.meta.url));
@@ -31,10 +31,11 @@ await first.end();
 const running = new Map<string, { app: FastifyInstance; close: () => Promise<void> }>();
 let made = 0;
 
-async function open() {
+async function open(alike: boolean) {
   const name = `${template}_${++made}`;
   await admin.query(`create database ${name} template ${template}`);
   const db = connect(urlOf(name));
+  if (alike) await seedAlike(db);
   const app = buildApp({ db, mailer: new MemoryMailer(), now: () => new Date(), publicUrl: 'https://hana.example', webDir });
   const url = await app.listen({ port: 0, host: '127.0.0.1' });
   running.set(url, {
@@ -50,7 +51,7 @@ async function open() {
 
 const control = createServer(async (req, res) => {
   const at = new URL(req.url!, 'http://x');
-  if (at.pathname === '/new') return res.end(await open());
+  if (at.pathname === '/new') return res.end(await open(at.searchParams.has('alike')));
   if (at.pathname === '/done') {
     const url = at.searchParams.get('url')!;
     await running.get(url)?.close();

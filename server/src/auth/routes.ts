@@ -1,3 +1,4 @@
+import type { StoreSettings } from '@hana/core';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { inTx, type Tx } from '../db';
@@ -124,9 +125,9 @@ export function authRoutes(app: FastifyInstance) {
     return done ? donePage() : reply.code(400).send(deadPage());
   });
 
-  app.get('/api/settings', async () => {
-    const { rows } = await app.db.query('select name, email, greeting, closing from store');
-    return rows[0];
+  app.get('/api/settings', async (): Promise<StoreSettings> => {
+    const { rows } = await app.db.query<StoreSettings>('select name, email, greeting, closing from store');
+    return rows[0]!;
   });
 
   const Settings = z.object({

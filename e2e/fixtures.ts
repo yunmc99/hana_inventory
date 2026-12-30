@@ -4,14 +4,17 @@ import { STORE } from './store';
 const CONTROL = `http://127.0.0.1:${process.env.E2E_PORT ?? 4600}`;
 
 type Fixtures = {
+  /** Starts with products that wait to be joined and counted. */
+  alike: boolean;
   /** Signs in and opens a page of the app. */
   shop: Page;
 };
 
 export const test = base.extend<Fixtures>({
+  alike: [false, { option: true }],
   // Every test gets its own server and database.
-  baseURL: async ({}, use) => {
-    const url = await (await fetch(`${CONTROL}/new`)).text();
+  baseURL: async ({ alike }, use) => {
+    const url = await (await fetch(`${CONTROL}/new${alike ? '?alike' : ''}`)).text();
     await use(url);
     await fetch(`${CONTROL}/done?url=${encodeURIComponent(url)}`);
   },
@@ -27,6 +30,13 @@ export async function signIn(page: Page, password = STORE.password) {
   await page.getByLabel('이메일').fill(STORE.email);
   await page.getByLabel('비밀번호', { exact: true }).fill(password);
   await page.getByRole('button', { name: '로그인' }).click();
+}
+
+/** Opens the settings, and one of its pages by the start of its name. */
+export async function openSettings(page: Page, name?: string) {
+  await page.getByRole('button', { name: '메뉴 열기' }).click();
+  await page.getByRole('link', { name: '설정' }).click();
+  if (name) await page.getByRole('button', { name: new RegExp(`^${name}`) }).click();
 }
 
 export { expect, STORE };
