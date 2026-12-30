@@ -77,7 +77,7 @@ export function supplierRoutes(app: FastifyInstance) {
   write(app, 'DELETE', '/api/suppliers/:id', z.unknown(), async (tx, _input, req) => {
     const id = supplierId(req);
     await lock(tx, id);
-    const used = await tx.query('select 1 where exists (select 1 from supplier_item where supplier_id = $1) or exists (select 1 from purchase_order where supplier_id = $1)', [id]);
+    const used = await tx.query('select 1 where exists (select 1 from supplier_item where supplier_id = $1) or exists (select 1 from purchase_order where supplier_id = $1) or exists (select 1 from invoice where supplier_id = $1)', [id]);
     if (used.rowCount) throw new AppError('in_use', '거래 기록이 있어서 지울 수 없어요. 거래 중지를 쓰세요.', 409);
     await tx.query('delete from supplier where id = $1', [id]);
   });

@@ -1,3 +1,9 @@
+import type { Alike } from './alike';
+import type { ProductRow } from './api';
+import type { AskKind, InvoiceProblem } from './invoice-check';
+import type { Money } from './money';
+import type { OrderUnit } from './order';
+
 /** A place on a page, each number between 0 and 1. */
 export interface Area {
   x: number;
@@ -89,4 +95,117 @@ export interface KnownSupplier {
 
 export interface ReadInvoice extends Omit<ReadPage, 'pageNo'> {
   missingPages: number[];
+}
+
+export type InvoiceState = 'reading' | 'failed' | 'checking' | 'done';
+
+export interface InvoiceRow {
+  id: string;
+  state: InvoiceState;
+  /** null: a company we do not know yet. */
+  supplier: string | null;
+  number: string | null;
+  date: string | null;
+  total: Money | null;
+  pages: number;
+  createdAt: string;
+  doneAt: string | null;
+  /** Lines and questions that still wait for a person. */
+  left: number;
+}
+
+export interface InvoicePageView {
+  n: number;
+  /** null: not read yet. */
+  fileId: string | null;
+  width: number | null;
+  height: number | null;
+}
+
+/** ask: something about it has to be decided first. out: the company had none. later: nobody knows yet what it is. */
+export type InvoiceLineState = 'check' | 'ask' | 'ok' | 'out' | 'later';
+
+export interface LineView {
+  id: string;
+  page: number;
+  area: Area | null;
+  code: string | null;
+  /** As it is printed. */
+  name: string;
+  size: string | null;
+  barcode: string | null;
+  qty: number | null;
+  unit: Unit | null;
+  unitPrice: Money | null;
+  amount: Money | null;
+  /** null: not known yet, or no goods to sell. */
+  product: ProductRow | null;
+  /** Something the shop uses itself, such as bags. */
+  supply: boolean;
+  perBox: number | null;
+  lbCount: number | null;
+  /** What really came, in `unit`. */
+  got: number | null;
+  state: InvoiceLineState;
+}
+
+export interface LikeView {
+  product: ProductRow;
+  why: Alike['why'];
+  sizeDiffers: boolean;
+}
+
+export interface AskView {
+  kind: AskKind;
+  /** null only for `missing`. */
+  lineId: string | null;
+  /** Only for `missing`: what was ordered and is not on the invoice. */
+  order: { lineId: string; product: ProductRow; left: number; unit: OrderUnit; sentAt: string } | null;
+  /** Only for `unsure`: what could not be read. */
+  parts: ReadPart[];
+  /** Only for `unknown`: the products it may be, the likeliest first. */
+  like: LikeView[];
+  /** What we would say, when we can: how many a box holds, the quantity for `math`, or the only number of `parts` that is missing. */
+  suggest: number | null;
+  /** The last price for the same unit. */
+  last: Money | null;
+}
+
+export interface InvoiceView {
+  id: string;
+  state: InvoiceState;
+  /** Why it could not be read. */
+  error: string | null;
+  supplier: { id: string; name: string } | null;
+  /** The name on the paper, when the company is not one we know. */
+  supplierName: string | null;
+  number: string | null;
+  date: string | null;
+  total: Money | null;
+  /** What the lines and charges add up to. */
+  sum: Money;
+  pages: InvoicePageView[];
+  missingPages: number[];
+  problems: InvoiceProblem[];
+  /** The invoice of the same number that is already in the stock. */
+  duplicate: { id: string; doneAt: string } | null;
+  /** Products that somebody counted on the day of the invoice or later. */
+  counted: string[];
+  lines: LineView[];
+  charges: { id: string; name: string; amount: Money | null }[];
+  asks: AskView[];
+  leftToCheck: number;
+  leftToAsk: number;
+  canFinish: boolean;
+}
+
+/** What the last invoices know about a barcode that no product has. */
+export interface FromInvoice {
+  lineId: string;
+  name: string;
+  size: string | null;
+  supplier: string | null;
+  eachPrice: Money | null;
+  /** Pieces that came. */
+  count: number | null;
 }

@@ -1,9 +1,11 @@
+export * from './alike';
 export * from './api';
 export * from './barcode';
 export * from './category';
 export * from './invoice';
 export * from './invoice-check';
 export * from './invoice-lines';
+export { foldCode } from './invoice-numbers';
 export * from './invoice-read';
 export * from './money';
 export * from './order';

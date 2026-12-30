@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ARTS, type Art } from './category';
+import type { FromInvoice } from './invoice';
 import type { Money, PriceUnit } from './money';
 import type { ComingLine, LineState } from './order';
 import { MAX_COUNT } from './units';
@@ -95,7 +96,7 @@ export interface ProductDetail extends ProductRow {
   history: HistoryRow[];
 }
 
-export type ScanResult = { product: ProductDetail } | { product: null; key: string; suggest: ProductRow | null };
+export type ScanResult = { product: ProductDetail } | { product: null; key: string; suggest: ProductRow | null; fromInvoice: FromInvoice | null };
 
 /** Products that may all be the same one. A person decides. */
 export interface MergeGroup {

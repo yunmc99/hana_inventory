@@ -1,0 +1,213 @@
+import { barcodeKey, codeKey, type KnownSupplier, type Layout, mergePages, nameKey, type ReadPage, toMoney, type Unit } from '@hana/core';
+import type { FastifyInstance } from 'fastify';
+import { dayIn } from '../day';
+import { type Db, inTx, type Tx } from '../db';
+import { saveFile } from '../files/routes';
+import { matchLines } from './match';
+
+const NO_LINES = '상품 줄을 못 찾았어요. invoice 전체가 보이게 다시 찍어 주세요.';
+const NOT_READ = (n: number) => `${n}번째 장을 못 읽었어요. 다시 읽거나 다시 찍어 주세요.`;
+
+export interface Reading {
+  /** Reads the pages of an invoice that nobody has read yet. Call it after they are in the database. */
+  start(invoiceId: string): void;
+  /** Goes on with what was being read when the server stopped. */
+  resume(): Promise<void>;
+  /** Until nothing is being read. */
+  idle(): Promise<void>;
+}
+
+type App = Pick<FastifyInstance, 'db' | 'reader' | 'now' | 'timeZone' | 'log'>;
+
+export function invoiceReading(app: App): Reading & { stop(): Promise<void> } {
+  const running = new Map<string, Promise<void>>();
+  const stopped = { now: false };
+
+  const start = (id: string) => {
+    const mine: Promise<void> = (running.get(id) ?? Promise.resolve())
+      .then(() => readInvoice(app, id, stopped))
+      .catch((error) => app.log.error(error))
+      .finally(() => {
+        if (running.get(id) === mine) running.delete(id);
+      });
+    running.set(id, mine);
+  };
+  const idle = async () => {
+    while (running.size) await Promise.all(running.values());
+  };
+  return {
+    start,
+    idle,
+    async resume() {
+      const { rows } = await app.db.query<{ id: string }>(`select id from invoice where state = 'reading' order by created_at`);
+      for (const { id } of rows) start(id);
+    },
+    async stop() {
+      stopped.now = true;
+      await app.reader.close();
+      await idle();
+    },
+  };
+}
+
+async function readInvoice(app: App, id: string, stopped: { now: boolean }) {
+  for (;;) {
+    const { rows } = await app.db.query<{ n: number; original_id: string; pdf_page: number | null; bytes: Buffer }>(
+      `select g.n, g.original_id, g.pdf_page, f.bytes from invoice_page g join invoice v on v.id = g.invoice_id join file f on f.id = g.original_id
+       where g.invoice_id = $1 and v.state = 'reading' and g.read is null order by g.n limit 1`,
+      [id],
+    );
+    const next = rows[0];
+    if (stopped.now) return;
+    if (!next) {
+      if (await inTx(app.db, (tx) => compose(tx, app, id))) return;
+      continue;
+    }
+    const suppliers = await knownSuppliers(app.db);
+    try {
+      const { page, image, width, height } = next.pdf_page ? await app.reader.pdfPage(next.bytes, next.pdf_page, suppliers) : await app.reader.photo(next.bytes, suppliers);
+      await inTx(app.db, async (tx) => {
+        // The page may have been photographed again, or the whole invoice deleted, while we read.
+        const still = await tx.query('select 1 from invoice_page where invoice_id = $1 and n = $2 and original_id = $3 for update', [id, next.n, next.original_id]);
+        if (!still.rowCount) return;
+        const fileId = await saveFile(tx, 'image/jpeg', image, app.now());
+        await tx.query('update invoice_page set read = $3, file_id = $4, width = $5, height = $6, page_no = $7, fresh = true where invoice_id = $1 and n = $2', [
+          id,
+          next.n,
+          JSON.stringify(page),
+          fileId,
+          width,
+          height,
+          page.pageNo,
+        ]);
+      });
+    } catch (error) {
+      // The server is going down. It reads this page when it is back.
+      if (stopped.now) return;
+      app.log.error(error);
+      const failed = await app.db.query(
+        `update invoice v set state = 'failed', error = $4 from invoice_page g where v.id = $1 and v.state = 'reading' and g.invoice_id = v.id and g.n = $2 and g.original_id = $3`,
+        [id, next.n, next.original_id, NOT_READ(next.n)],
+      );
+      if (failed.rowCount) return;
+    }
+  }
+}
+
+async function knownSuppliers(db: Db): Promise<KnownSupplier[]> {
+  const { rows } = await db.query<KnownSupplier>(
+    `select s.id, s.name, s.invoice_layout as layout, array(select i.code from supplier_item i where i.supplier_id = s.id and i.code is not null order by i.code) as codes from supplier s order by s.id`,
+  );
+  return rows;
+}
+
+const DAY = 86_400_000;
+
+/** Makes the lines of the pages that were just read, and what the pages say together. False when a page is still to be read. */
+export async function compose(tx: Tx, app: Pick<App, 'now' | 'timeZone'>, id: string): Promise<boolean> {
+  const { rows: found } = await tx.query<{ fixed: string[]; supplier_id: string | null }>(`select fixed, supplier_id from invoice where id = $1 and state = 'reading' for update`, [id]);
+  const invoice = found[0];
+  if (!invoice) return true;
+  const { rows: pages } = await tx.query<{ n: number; read: ReadPage | null; fresh: boolean }>('select n, read, fresh from invoice_page where invoice_id = $1 order by n', [id]);
+  if (pages.some((p) => !p.read)) return false;
+  const all = mergePages(pages.map((p) => p.read!));
+
+  for (const [i, { n, fresh }] of pages.entries()) {
+    if (!fresh) continue;
+    await tx.query('delete from invoice_line where invoice_id = $1 and page = $2', [id, n]);
+    for (const [sort, line] of all.lines.filter((l) => l.page === i + 1).entries()) {
+      await addLine(tx, id, n, sort, {
+        ...line,
+        qty: line.qty === null ? null : Number(line.qty),
+        unitPrice: line.unitPrice === null ? null : toMoney(line.unitPrice),
+        amount: line.amount === null ? null : toMoney(line.amount),
+      });
+    }
+  }
+  await tx.query('update invoice_page set fresh = false where invoice_id = $1', [id]);
+
+  const supplier = all.supplierId ?? (all.supplier && (await sameNamed(tx, all.supplier)));
+  // A day that cannot be was read wrong.
+  const near = (days: number) => dayIn(app.timeZone, new Date(app.now().getTime() + days * DAY));
+  const date = all.date && all.date <= near(7) && all.date >= near(-365) ? all.date : null;
+  const { rowCount: goods } = await tx.query(`select 1 from invoice_line where invoice_id = $1 and kind = 'item'`, [id]);
+  const keep = (field: string) => invoice.fixed.includes(field);
+  await tx.query(
+    `update invoice set state = $2, error = $3, layout = $4, page_count = $5, missing_pages = $6, supplier_name = $7,
+       supplier_id = case when $8 then supplier_id else $9::uuid end, number = case when $10 then number else $11 end, number_key = case when $10 then number_key else $12 end,
+       on_date = case when $13 then on_date else $14::date end, total = case when $15 then total else $16::bigint end where id = $1`,
+    [
+      id,
+      goods ? 'checking' : 'failed',
+      goods ? null : NO_LINES,
+      all.layout && JSON.stringify(all.layout satisfies Layout),
+      all.pageCount,
+      all.missingPages,
+      supplier ? null : all.supplier,
+      keep('supplier'),
+      supplier,
+      keep('number'),
+      all.number,
+      all.number && numberKey(all.number),
+      keep('date'),
+      date,
+      keep('total'),
+      all.total === null ? null : toMoney(all.total),
+    ],
+  );
+  const now = keep('supplier') ? invoice.supplier_id : supplier;
+  if (now !== invoice.supplier_id) await tx.query('update invoice_line set supplier_item_id = null where invoice_id = $1', [id]);
+  if (now) await matchLines(tx, now);
+  return true;
+}
+
+/** Two numbers with the same key are the same invoice. */
+export const numberKey = (number: string) => nameKey(number).toUpperCase() || null;
+
+async function sameNamed(tx: Tx, printed: string): Promise<string | null> {
+  const { rows } = await tx.query<{ id: string; name: string; invoice_name: string | null }>('select id, name, invoice_name from supplier');
+  const key = nameKey(printed);
+  return rows.find((s) => key && (nameKey(s.name) === key || nameKey(s.invoice_name ?? '') === key))?.id ?? null;
+}
+
+export interface NewLine {
+  kind: 'item' | 'charge';
+  code: string | null;
+  name: string;
+  size: string | null;
+  barcode: string | null;
+  qty: number | null;
+  unit: Unit | null;
+  unitPrice: number | null;
+  amount: number | null;
+  out: boolean;
+  unsure: string[];
+  area: object | null;
+}
+
+export async function addLine(tx: Tx, invoiceId: string, page: number, sort: number, l: NewLine): Promise<string> {
+  const { rows } = await tx.query<{ id: string }>(
+    `insert into invoice_line (invoice_id, page, sort, area, kind, code, code_key, name, size, barcode, barcode_key, qty, unit, unit_price, amount, out, unsure)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) returning id`,
+    [
+      invoiceId,
+      page,
+      sort,
+      l.area && JSON.stringify(l.area),
+      l.kind,
+      l.code,
+      l.code && codeKey(l.code),
+      l.name,
+      l.size,
+      l.barcode,
+      l.barcode && barcodeKey(l.barcode),
+      l.qty,
+      l.unit,
+      l.unitPrice,
+      l.amount,
+      l.out,
+      l.unsure,
+    ],
+  );
+  return rows[0]!.id;
+}

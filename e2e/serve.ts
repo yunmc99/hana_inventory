@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import pg from 'pg';
 import { buildApp } from '../server/src/app';
+import { localReader } from '../server/src/invoices/reader';
 import { createStore } from '../server/src/auth/account';
 import { connect, type Db } from '../server/src/db';
 import { MemoryMailer } from '../server/src/mail';
@@ -38,7 +39,7 @@ async function open(more: string | null) {
   const db = connect(urlOf(name));
   await MORE[more ?? '']?.(db);
   const mailer = new MemoryMailer();
-  const app = buildApp({ db, mailer, now: () => new Date(), timeZone: 'America/Denver', publicUrl: 'https://hana.example', webDir });
+  const app = buildApp({ db, mailer, reader: localReader(), now: () => new Date(), timeZone: 'America/Denver', publicUrl: 'https://hana.example', webDir });
   const url = await app.listen({ port: 0, host: '127.0.0.1' });
   running.set(url, {
     app,

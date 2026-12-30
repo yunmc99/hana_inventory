@@ -19,7 +19,8 @@ const MAKERS =
 const MAKER = new RegExp(`\\((?:${MAKERS})\\)`, 'gi');
 const SIZE = /\d+(?:\.\d+)?\s*(?:kg|g|ml|l|oz|lb)(?![a-z])/gi;
 
-function pairs(name: string): Map<string, number> {
+/** Every two letters that stand together in a name, without the maker and the size. */
+export function pairs(name: string): Map<string, number> {
   const bare = nameKey(
     name
       .normalize('NFKC')
@@ -36,8 +37,10 @@ function pairs(name: string): Map<string, number> {
 }
 
 /** 0 to 1: how much of two product names overlaps, ignoring the maker and the size. */
-export function similarity(a: string, b: string): number {
-  const [x, y] = [pairs(a), pairs(b)];
+export const similarity = (a: string, b: string): number => overlap(pairs(a), pairs(b));
+
+/** 0 to 1: how much two names have in common. */
+export function overlap(x: Map<string, number>, y: Map<string, number>): number {
   let total = 0;
   let shared = 0;
   for (const n of x.values()) total += n;

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { type CheckInput, checkInvoice, checkLine, type InvoiceCheck, type KnownItem, PRICE_JUMP, stockCount, suggestQty, toMoney } from '../src';
+import { type CheckInput, checkInvoice, checkLine, follows, type InvoiceCheck, type KnownItem, PRICE_JUMP, stockCount, suggestQty, toMoney, unread } from '../src';
 
 const m = (text: string) => toMoney(text)!;
 const line = (x: Partial<CheckInput> = {}): CheckInput => ({
@@ -26,6 +26,23 @@ test('숫자가 unsure면 그것 하나만 묻고 math는 묻지 않는다. 코�
   expect(checkLine(line({ qty: null, unsure: ['qty', 'code'] }), null)).toEqual(['unsure']);
   expect(checkLine(line({ unsure: ['code'] }), null)).toEqual(['unknown']);
   expect(checkLine(line({ unsure: ['code'] }), item())).toEqual([]);
+});
+
+test('비어 있는 숫자는 unsure라고 적혀 있지 않아도 못 읽은 것이다', () => {
+  expect(checkLine(line({ unit: null }), item())).toEqual(['unsure']);
+  expect(unread(line({ qty: null, amount: null, unsure: ['code', 'amount'] }))).toEqual(['qty', 'amount']);
+  expect(unread(line({ unsure: ['code'] }))).toEqual([]);
+});
+
+test('숫자 하나만 못 읽었으면 나머지 둘이 알려준다', () => {
+  const x = { qty: 3, unitPrice: m('22'), amount: m('66') };
+  expect(follows({ ...x, qty: null }, 'qty')).toBe(3);
+  expect(follows({ ...x, unitPrice: null }, 'unitPrice')).toBe(m('22'));
+  expect(follows({ ...x, amount: null }, 'amount')).toBe(m('66'));
+  expect(follows({ ...x, unitPrice: null, amount: m('100') }, 'unitPrice')).toBe(m('33.3333'));
+  expect(follows({ ...x, unitPrice: null, amount: null }, 'unitPrice')).toBeNull();
+  expect(follows({ ...x, qty: 0, unitPrice: null }, 'unitPrice')).toBeNull();
+  expect(follows({ qty: null, unitPrice: 0, amount: 0 }, 'qty')).toBeNull();
 });
 
 test('모르는 상품 → unknown. 박스당 개수는 상품을 정한 다음에 묻는다', () => {

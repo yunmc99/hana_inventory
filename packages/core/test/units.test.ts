@@ -1,5 +1,10 @@
 import { expect, test } from 'vitest';
-import { boxText, countText, parseCount, parsePerBox, pieceSize, sameSize, sizeKey } from '../src';
+import { boxText, countText, likelyPerBox, parseCount, parsePerBox, pieceSize, sameSize, sizeKey } from '../src';
+
+test('낱개로 파는 크기는 박스에 하나다. 말이 안 되는 개수는 못 읽은 것이다', () => {
+  expect(['15 LB', '14KG', '6.6lb bulk', '15.00 #', '1/40#', '6/75G', 'BAG', ''].map(likelyPerBox)).toEqual([1, 1, 1, 1, 1, 6, null, null]);
+  expect(['10502/8', '12/ 4/150g'].map(parsePerBox)).toEqual([null, 12]);
+});
 
 test('규격에서 1박스 개수를 찾는다', () => {
   expect(['6/75G', '1/6/75G', '12.5oz/12', '4/4/120G', '8X400 G', '10/7.8 OZ', '75g'].map(parsePerBox)).toEqual([6, 6, 12, 4, 8, 10, null]);

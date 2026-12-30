@@ -42,7 +42,7 @@ export const foldCode = (code: string): string => code.toUpperCase().replace(/[^
 
 const AMOUNT = '(?:FL\\.?\\s*OZ|OZ|LBS?|KG|GRS?|G|ML|L|FZ|Z|CT|PCS?|P|PK|SHT|#)';
 const NUMBER = '\\d+(?:\\.\\d+)?';
-const PARTS = new RegExp(`(?<![\\d.])${NUMBER}\\s*${AMOUNT}?(?:\\s*[/X]\\s*${NUMBER}\\s*${AMOUNT}?)+(?![A-Z\\d]|\\.\\d)`, 'i');
+const PARTS = new RegExp(`(?<!\\d|\\d\\.)${NUMBER}\\s*${AMOUNT}?(?:\\s*[/X]\\s*${NUMBER}\\s*${AMOUNT}?)+(?![A-Z\\d]|\\.\\d)`, 'i');
 const SINGLE = new RegExp(`(?<![\\w./])${NUMBER}\\s*${AMOUNT}(?![A-Z\\d])`, 'i');
 
 /** Small letters on a photo: "1b" is lb, and "0z" and "02" after a decimal are oz. */

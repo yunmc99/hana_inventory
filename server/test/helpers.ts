@@ -7,6 +7,7 @@ import { openSession } from '../src/auth/session';
 import { connect, type Db } from '../src/db';
 import { MemoryMailer } from '../src/mail';
 import { migrate } from '../src/migrate';
+import { fakeReader } from './fake-reader';
 
 const BASE = process.env.TEST_DATABASE_URL ?? 'postgres://hana:hana@localhost:5432/postgres';
 
@@ -43,7 +44,8 @@ export async function testApp(extra?: (app: FastifyInstance) => void) {
   const clock = { at: new Date('2026-12-29T15:00:00Z').getTime(), add: (ms: number) => void (clock.at += ms) };
   const now = () => new Date(clock.at);
   const mailer = new MemoryMailer();
-  const app = buildApp({ db, mailer, now, timeZone: 'America/Denver', publicUrl: 'https://hana.example' });
+  const reader = fakeReader();
+  const app = buildApp({ db, mailer, reader, now, timeZone: 'America/Denver', publicUrl: 'https://hana.example' });
   extra?.(app);
   await app.ready();
   await createStore(db, STORE);
@@ -82,6 +84,7 @@ export async function testApp(extra?: (app: FastifyInstance) => void) {
     db,
     url,
     mailer,
+    reader,
     clock,
     as,
     ...as(await openSession(db, now())),

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { buildApp } from '../src/app';
+import { fakeReader } from './fake-reader';
 import type { Db } from '../src/db';
 import { NoMailer } from '../src/mail';
 
@@ -14,7 +15,7 @@ beforeAll(async () => {
   await mkdir(join(dir, '_expo'));
   await writeFile(join(dir, 'index.html'), '<title>하나마트 재고</title>');
   await writeFile(join(dir, '_expo/app-1a2b.js'), 'start()');
-  app = buildApp({ db: {} as Db, mailer: new NoMailer(), now: () => new Date(), timeZone: 'America/Denver', publicUrl: 'https://hana.example', webDir: dir });
+  app = buildApp({ db: {} as Db, mailer: new NoMailer(), reader: fakeReader(), now: () => new Date(), timeZone: 'America/Denver', publicUrl: 'https://hana.example', webDir: dir });
   await app.ready();
 });
 afterAll(async () => {

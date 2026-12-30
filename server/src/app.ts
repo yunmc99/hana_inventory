@@ -8,6 +8,9 @@ import { dashboardRoutes } from './dashboard/routes';
 import type { Db } from './db';
 import { AppError } from './errors';
 import { fileRoutes } from './files/routes';
+import type { InvoiceReader } from './invoices/reader';
+import { invoiceReading, type Reading } from './invoices/reading';
+import { invoiceRoutes } from './invoices/routes';
 import type { Mailer } from './mail';
 import { orderRoutes } from './orders/routes';
 import { supplierRoutes } from './suppliers/routes';
@@ -20,6 +23,8 @@ import { NOT_FOUND, webRoutes } from './web';
 export interface Deps {
   db: Db;
   mailer: Mailer;
+  /** Finds the words on photos and PDFs. */
+  reader: InvoiceReader;
   now: () => Date;
   /** The shop's own, such as America/New_York. It decides which day it is. */
   timeZone: string;
@@ -31,16 +36,22 @@ export interface Deps {
 }
 
 declare module 'fastify' {
-  interface FastifyInstance extends Pick<Deps, 'db' | 'mailer' | 'now' | 'timeZone' | 'publicUrl'> {}
+  interface FastifyInstance extends Pick<Deps, 'db' | 'mailer' | 'reader' | 'now' | 'timeZone' | 'publicUrl'> {
+    reading: Reading;
+  }
 }
 
 export function buildApp(deps: Deps): FastifyInstance {
   const app = Fastify({ logger: deps.log ?? false });
   app.decorate('db', deps.db);
   app.decorate('mailer', deps.mailer);
+  app.decorate('reader', deps.reader);
   app.decorate('now', deps.now);
   app.decorate('timeZone', deps.timeZone);
   app.decorate('publicUrl', deps.publicUrl);
+  const reading = invoiceReading(app);
+  app.decorate('reading', reading);
+  app.addHook('onClose', () => reading.stop());
   requireSession(app);
   app.register(multipart, { attachFieldsToBody: 'keyValues', limits: { fileSize: MAX_FILE, files: 20 } });
 
@@ -70,6 +81,7 @@ export function buildApp(deps: Deps): FastifyInstance {
   fileRoutes(app);
   dashboardRoutes(app);
   orderRoutes(app);
+  invoiceRoutes(app);
   supplierRoutes(app);
   return app;
 }

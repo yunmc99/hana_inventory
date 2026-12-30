@@ -26,7 +26,14 @@ function split(size: string): { perBox: number | null; piece: string[] } {
 }
 
 /** How many pieces one case holds, read from a supplier's size text such as "24/125g". */
-export const parsePerBox = (size: string): number | null => split(size).perBox;
+export const parsePerBox = (size: string): number | null => {
+  const { perBox } = split(size);
+  return perBox !== null && perBox <= MOST_IN_A_BOX ? perBox : null; // "10502/8" was "10.5oz/8"
+};
+const MOST_IN_A_BOX = 1000;
+
+/** The same, and one for goods that come as they are, such as a bag of "15 LB". */
+export const likelyPerBox = (size: string): number | null => parsePerBox(size) ?? (/^\s*\d+(?:\.\d+)?\s*(?:lbs?|kg|gr?|oz|ml|l|#)(?![a-z])/i.test(size) && !size.includes('/') ? 1 : null);
 
 const NICE: Record<string, string> = { gr: 'g', grs: 'g', lbs: 'lb', l: 'L', z: 'oz', '#': 'lb', fz: 'fl oz', floz: 'fl oz' };
 

@@ -15,6 +15,7 @@ test('수량과 단위', () => {
 
 test('규격: 이름에 붙어 있어도 찾고, 잘못 읽은 lb와 oz를 고친다', () => {
   const size = (t: string) => printedSize(t)?.size ?? null;
+  expect(size('TUNA-CAN.12/ 4/150g')).toBe('12/ 4/150g');
   expect(['SESAME OIL 12/320ml', 'MAYO12/3.3Z', '8X5X4.9OZ', '4/4/4.5 oz(127g)', 'KIMCHI 10/2.331b', 'RADISH 10/2.2 Ib(1kg)', 'TUNA 12/4/4.76oz.', 'WRAPPER 12/10Z', 'PRETZ 12/10/1.09 0Z', '13.702/8', '75G', 'GOMA 9P', 'NOODLE'].map(size)).toEqual([
     '12/320ml', '12/3.3Z', '8X5X4.9OZ', '4/4/4.5 oz', '10/2.33lb', '10/2.2lb', '12/4/4.76oz', '12/10Z', '12/10/1.09 oz', '13.7oz/8', '75G', '9P', null,
   ]);

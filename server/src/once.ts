@@ -8,6 +8,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /**
  * The one way to add a route that changes data. The whole handler runs in a transaction, and a
  * request id that already succeeded gets its first answer back without running again.
+ * `done` runs once the change is in the database, and again when the request is repeated.
  */
 export function write<S extends z.ZodType>(
   app: FastifyInstance,
@@ -15,7 +16,7 @@ export function write<S extends z.ZodType>(
   url: string,
   schema: S,
   fn: (tx: Tx, input: z.output<S>, req: FastifyRequest) => Promise<unknown>,
-  config: { open?: boolean } = {},
+  { done, ...config }: { open?: boolean; done?: (body: never, req: FastifyRequest) => void } = {},
 ) {
   app.route({
     method,
@@ -24,7 +25,7 @@ export function write<S extends z.ZodType>(
     handler: async (req) => {
       const id = requestId(req);
       const input = schema.parse(req.body ?? {});
-      return inTx(app.db, async (tx) => {
+      const answer = await inTx(app.db, async (tx) => {
         await tx.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [id]);
         const seen = await tx.query('select body from request_log where id = $1', [id]);
         if (seen.rows[0]) return seen.rows[0].body;
@@ -32,6 +33,8 @@ export function write<S extends z.ZodType>(
         await tx.query('insert into request_log (id, body, created_at) values ($1, $2, $3)', [id, JSON.stringify(body), app.now()]);
         return body;
       });
+      done?.(answer as never, req);
+      return answer;
     },
   });
 }

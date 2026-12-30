@@ -33,11 +33,15 @@ export interface KnownItem {
 
 export const PRICE_JUMP = 0.3;
 
+/** The numbers of a line that a person has to read. An unread code is another question: which product is it? */
+export const unread = (line: Pick<CheckInput, 'unsure' | 'qty' | 'unit' | 'unitPrice' | 'amount'>) =>
+  (['qty', 'unit', 'unitPrice', 'amount'] as const).filter((part) => line[part] === null || line.unsure.includes(part));
+
 /** What to ask about a line, in the order to ask it. Nothing for a line that is clear. */
 export function checkLine(line: CheckInput, known: KnownItem | null): AskKind[] {
   if (line.kind === 'charge' || line.out) return [];
   // With a number missing, nothing else can be judged yet.
-  if (line.unsure.some((part) => part !== 'code')) return ['unsure'];
+  if (unread(line).length) return ['unsure'];
   const { qty, unit, unitPrice, amount } = line;
   const asks: AskKind[] = [];
   if (qty !== null && unitPrice !== null && amount !== null && lineAmount(qty, unitPrice) !== amount) asks.push('math');
@@ -57,6 +61,13 @@ export function checkLine(line: CheckInput, known: KnownItem | null): AskKind[] 
 export function suggestQty(unitPrice: Money, amount: Money): number | null {
   const n = unitPrice ? Math.round(amount / unitPrice) : 0;
   return n !== 0 && lineAmount(n, unitPrice) === amount ? n : null;
+}
+
+/** What one number must be when the other two are right. */
+export function follows({ qty, unitPrice, amount }: Pick<CheckInput, 'qty' | 'unitPrice' | 'amount'>, part: 'qty' | 'unitPrice' | 'amount'): number | null {
+  if (part === 'qty') return unitPrice && amount ? suggestQty(unitPrice, amount) : null;
+  if (part === 'amount') return qty !== null && unitPrice !== null ? lineAmount(qty, unitPrice) : null;
+  return qty && amount !== null ? Math.round(amount / qty) : null;
 }
 
 export interface InvoiceCheck {

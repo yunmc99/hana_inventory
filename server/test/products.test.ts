@@ -161,7 +161,7 @@ test('스캔: 등록한 바코드의 어떤 표기로 찍어도 같은 상품', 
 });
 
 test('스캔: 모르는 바코드', async () => {
-  expect(await scan('8801043032100')).toEqual({ product: null, key: '08801043032100', suggest: null });
+  expect(await scan('8801043032100')).toEqual({ product: null, key: '08801043032100', suggest: null, fromInvoice: null });
 });
 
 test('스캔: 박스와 낱개 바코드가 짝이면 권하기만 한다', async () => {

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { Tx } from '../db';
 import { AppError } from '../errors';
 import { savePhoto } from '../files/routes';
+import { fromInvoice } from '../invoices/barcode';
 import { write } from '../once';
 import { idParam } from '../params';
 import { checkCategory, createProduct } from './create';
@@ -57,7 +58,9 @@ export function productRoutes(app: FastifyInstance) {
        order by p.created_at limit 1`,
       [key],
     );
-    return { product: null, key, suggest: suggest ?? null };
+    const known = await fromInvoice(app.db, key, app.now());
+    const same = known?.productId ? (await listRows(app.db, `p.id = $1 and p.status = 'active'`, [known.productId]))[0] : undefined;
+    return { product: null, key, suggest: same ?? suggest ?? null, fromInvoice: known?.line ?? null };
   });
 
   app.get('/api/products/:id', async (req) => {
