@@ -24,6 +24,15 @@
 - 상품 고치기(`POST …/items/{itemId}`)로는 재고를 못 바꾼다.
 - 너무 자주 부르면 429가 온다. 1초 쉬고, `retry-after`가 있으면 그만큼 쉰다.
 - Clover 상품에는 바코드 칸이 하나다. 그래서 앱의 상품 하나가 Clover 상품 여러 개와 이어진다.
+- 상품, 재고, 카테고리, 주문은 Clover가 매장(merchantId)마다 자기 쪽에 저장한다. 앱은 그 데이터베이스에 직접 들어가지 못하고 API로만 읽고 쓴다([데이터 모델](https://docs.clover.com/dev/docs/clover-data-model)).
+
+2026-12-30에 더 확인한 것:
+
+- `quantity`는 음수도 된다([재고 문서](https://docs.clover.com/dev/docs/managing-item-availability)). 그래도 0개에서 팔 때 어떻게 되는지는 매장에서 시험한다.
+- 토큰 하나에 1초 16번, 동시에 5개까지다([호출 제한](https://docs.clover.com/dev/docs/api-usage-rate-limits)). 상품 목록은 한 번에 100개씩 나눠 온다([재고 FAQ](https://docs.clover.com/dev/docs/inventory-faqs)).
+- 매장 하나만 쓰는 연동이면 매장이 만든 토큰을 쓰면 된다고 [토큰 FAQ](https://docs.clover.com/dev/docs/oauth-and-tokens-faqs)에 있다. 그런데 [다른 문서](https://docs.clover.com/dev/docs/generate-a-test-api-token)는 진짜 매장에서는 OAuth 토큰을 쓰라고 한다. **시작하기 전에 Clover에 물어본다.**
+- 바뀔 때마다 알려주는 웹훅(webhook)은 개발자 앱을 만들어야 쓸 수 있다([웹훅](https://docs.clover.com/dev/docs/webhooks)). 첫 버전은 1분마다 읽는다.
+- 카테고리와 하위 카테고리도 API로 만들고 고칠 수 있다([카테고리](https://docs.clover.com/dev/docs/managing-categories)). 첫 버전에서는 맞추지 않는다. 앱의 카테고리는 앱에서만 쓴다.
 
 ## 순서
 
