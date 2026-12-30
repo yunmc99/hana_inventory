@@ -10,11 +10,10 @@ env:
 
 jobs:
   unit:
-    # Its pg_restore is version 16, like the database. A newer one cannot fill an older database.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     services: &services
       postgres:
-        image: postgres:16-alpine
+        image: postgres:17-alpine
         env: { POSTGRES_USER: hana, POSTGRES_PASSWORD: hana }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U hana" --health-interval 5s --health-retries 20
@@ -22,6 +21,11 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
+      # Making a backup and putting it back takes tools as new as the database.
+      - run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-17
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
@@ -43,4 +47,4 @@ jobs:
       - uses: actions/checkout@v5
       - run: docker build -t hana .
       # What the image brings along has to start in it too.
-      - run: docker run --rm hana sh -c "pg_dump --version && pg_restore --version && node --import tsx scripts/can-read.ts"
+      - run: docker run --rm hana sh -c "pg_dump --version && pg_restore --version && psql --version && node --import tsx scripts/can-read.ts"

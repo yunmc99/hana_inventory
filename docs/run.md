@@ -103,25 +103,25 @@ docker compose exec backup npm run backup
 docker compose logs --tail 20 backup
 ```
 
-되살리기는 새 데이터베이스를 만들어 거기에 넣는다. 쓰던 데이터베이스는 그대로 남는다.
+되살리면 백업이 지금 것의 자리에 들어간다. 쓰던 것은 `before_20261230_154500` 같은 이름으로 데이터베이스 안에 남는다.
 
 ```bash
-docker compose run --rm backup npm run restore -- /backups/hana-2026-12-30-0900.dump hana_2
+docker compose run --rm backup npm run restore -- /backups/hana-2026-12-30-0900.dump
 ```
 
-`.env`의 `DB_NAME`을 `hana_2`로 바꾸고 다시 켠다.
+서버를 다시 켠다.
 
 ```bash
-docker compose up -d
+docker compose restart server
 ```
 
-전으로 돌아가려면 `DB_NAME`을 원래 이름으로 바꾸고 다시 켠다.
+전으로 돌아가려면 백업 파일 자리에 화면에 나온 `before_` 이름을 적고 같은 순서로 한다.
 
 컴퓨터가 고장 나서 새 컴퓨터로 옮길 때:
 
 1. 새 컴퓨터에서 1번(컴퓨터에서 켜기)대로 켠다. 매장 계정은 만들지 않는다.
 2. USB에 복사해 둔 `.dump` 파일 중 가장 최근 것을 새 컴퓨터의 `backups/`에 넣는다.
-3. 위의 되살리기 명령을 그 파일 이름으로 쓰고, `DB_NAME`을 바꿔서 다시 켠다. 이메일과 비밀번호는 전과 같다.
+3. 위의 되살리기 명령을 그 파일 이름으로 쓰고, 서버를 다시 켠다. 이메일과 비밀번호는 전과 같다.
 4. 컴퓨터의 주소가 달라졌으면 휴대폰에서 여는 주소도 새 주소로 바꾼다.
 
 ## 6. 코드를 고칠 때
@@ -142,7 +142,7 @@ npm run web -w app && npm run dev -w server
 npm run typecheck && npm test && npm run e2e
 ```
 
-`npm test`에는 백업 시험도 있어서 `pg_dump`와 `pg_restore` 16이 컴퓨터에 있어야 한다. 더 새 버전으로는 16 데이터베이스에 되살리지 못한다. Docker로 켠 것은 버전이 맞춰져 있다. `npm run e2e`를 처음 돌리기 전에는 시험용 브라우저를 받는다.
+`npm test`에는 백업 시험도 있어서 `pg_dump`, `pg_restore`, `psql` 17이 컴퓨터에 있어야 한다. 더 옛 버전으로는 17 데이터베이스를 백업하지 못한다. Docker로 켠 것은 버전이 맞춰져 있다. `npm run e2e`를 처음 돌리기 전에는 시험용 브라우저를 받는다.
 
 ```bash
 npx playwright install chromium

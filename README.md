@@ -80,7 +80,7 @@ docker compose up -d --build
 
 [docs/run.md](docs/run.md) (in Korean) covers the store account, loading the supplier table, opening the app on a phone, and putting a backup back.
 
-To run it on the internet instead, [docs/deploy.md](docs/deploy.md) (in Korean) puts the server on Google Cloud Run and the database on Neon, step by step, within their free tiers.
+To run it on the internet instead, [docs/deploy.md](docs/deploy.md) (in Korean) puts the server on Google Cloud Run and the database on Supabase, step by step, within their free tiers.
 
 | Folder | What is in it |
 |---|---|

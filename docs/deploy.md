@@ -1,34 +1,35 @@
 # 인터넷에 서버 올리기
 
-매장 컴퓨터를 켜 두지 않아도 어디서나 휴대폰으로 쓰게 하는 방법이다. 서버는 Google Cloud Run에, 데이터베이스는 Neon에 둔다. 매장 하나가 쓰는 양이면 둘 다 무료 한도 안이다.
+매장 컴퓨터를 켜 두지 않아도 어디서나 휴대폰으로 쓰게 하는 방법이다. 서버는 Google Cloud Run에, 데이터베이스는 Supabase에 둔다. 매장 하나가 쓰는 양이면 둘 다 무료 한도 안이다.
 
 계정 두 개를 만들고, 명령 두 줄을 붙여 넣는다. 나머지는 스크립트가 한다. 처음에는 30분쯤 잡는다.
 
 | 이름 | 하는 일 |
 |---|---|
-| **Neon** | 상품, 재고, 발주가 들어 있는 데이터베이스(PostgreSQL) |
+| **Supabase** | 상품, 재고, 발주가 들어 있는 데이터베이스(PostgreSQL) |
 | **Cloud Run** | 우리 서버 프로그램이 도는 컴퓨터. 부를 때만 켜진다 |
 | **Cloud Storage** | invoice와 상품 사진, 매일 백업을 두는 곳 |
 | **Cloud Shell** | 인터넷 창 안에서 명령을 치는 곳. 내 컴퓨터에 아무것도 설치하지 않는다 |
 
-## 1. Neon: 데이터베이스 만들기
+## 1. Supabase: 데이터베이스 만들기
 
-1. [neon.com](https://neon.com)에서 **Sign up**을 누르고 구글 계정으로 가입한다. 카드는 필요 없다.
-2. 새 프로젝트(**New Project**)를 만든다.
+1. [supabase.com](https://supabase.com/dashboard)에서 가입한다. 카드는 필요 없다.
+2. **New project**를 누르고 채운다. 무료로는 프로젝트를 동시에 두 개까지 켤 수 있다.
    - 이름: `hana`
-   - **Postgres 버전: 16.** 처음에는 더 높은 숫자로 되어 있다. 버전이 안 보이면 Postgres 칸을 펼친다. 나중에 못 바꾼다.
-   - **지역(Region): 매장에서 가까운 AWS 지역.** 나중에 못 바꾼다.
+   - **Database password: Generate a password**를 누르고 **복사해서 비밀번호 관리 앱에 적어 둔다.** 만든 뒤에는 다시 보여 주지 않는다.
+   - **Region: 매장에서 가까운 곳.** `Americas`처럼 넓은 이름 말고 아래에서 고른다. 나중에 못 바꾼다.
 
      | 매장 | 고를 곳 |
      |---|---|
-     | 동부, 남부 | AWS US East 1 (N. Virginia) |
-     | 중부 | AWS US East 2 (Ohio) |
-     | 서부 | AWS US West 2 (Oregon) |
+     | 동부, 남부 | East US (North Virginia), `us-east-1` |
+     | 중부 | East US (Ohio), `us-east-2` |
+     | 서부 | West US (Oregon), `us-west-2` |
 
-3. 만든 프로젝트에서 **Connect**를 누른다. `postgresql://`로 시작하는 긴 주소가 나온다. **Connection pooling**은 끈다. 안 꺼도 스크립트가 고친다.
-4. 이 창을 열어 둔 채로 다음으로 간다.
+3. 다 만들어지면(1~2분) [Data API](https://supabase.com/dashboard/project/_/integrations/data_api/overview)를 열고 **Enable Data API를 끈다.** 데이터베이스를 인터넷으로 바로 내주는 기능인데, 우리는 서버만 거치므로 쓰지 않는다. 잊어도 우리 표는 안 보이게 서버가 막아 두지만, 안 쓰는 문은 닫아 두는 게 맞다.
+4. 화면 위의 **Connect**를 누르고 **Session pooler**를 고른다. `postgresql://`로 시작하고 가운데에 `pooler.supabase.com`이 들어 있는 주소가 나온다. 처음에 보이는 **Direct connection**은 Google에서 연결되지 않는다.
+5. 이 창을 열어 둔 채로 다음으로 간다. 주소 안의 `[YOUR-PASSWORD]`는 고치지 않아도 된다. 비밀번호는 스크립트가 따로 묻는다.
 
-**이 주소 안에는 비밀번호가 들어 있다.** 채팅, 이메일, GitHub에 붙이지 않는다. 3번의 스크립트에만 붙여 넣는다.
+**비밀번호는 채팅, 이메일, GitHub에 붙이지 않는다.** 3번의 스크립트에만 넣는다. 잊었으면 Supabase의 Database Settings에서 **Reset database password**로 새로 만든다. 서버를 올린 뒤에는 바꾸지 않는다. 서버가 옛 비밀번호로 연결하고 있다.
 
 ## 2. Google Cloud: 가입하기
 
@@ -57,7 +58,8 @@
 
    | 묻는 것 | 답 |
    |---|---|
-   | 데이터베이스 주소 | 1번에서 연 Neon 창의 주소를 붙여 넣고 Enter. **화면에는 아무것도 안 보이는 게 맞다** |
+   | 데이터베이스 주소 | 1번에서 연 Supabase 창의 Session pooler 주소를 붙여 넣고 Enter. **화면에는 아무것도 안 보이는 게 맞다** |
+   | 데이터베이스 비밀번호 | 프로젝트를 만들 때 적어 둔 것. 이것도 안 보인다 |
    | 매장 시간대 | 동부 `1`, 중부 `2`, 산악 `3`, 서부 `4` |
    | 매장 이름, 이메일, 비밀번호 | 앱에 로그인할 때 쓸 것. 비밀번호는 8자 이상이고 다른 곳에서 안 쓰는 것으로 |
 
@@ -120,10 +122,16 @@ cd ~/hana_inventory && bash deploy/google.sh account
 cd ~/hana_inventory && bash deploy/google.sh backup
 ```
 
-**되살리기.** 이름 없이 돌리면 있는 백업을 보여 준다. 새 데이터베이스에 넣고 서버가 그것을 쓰게 한다. 쓰던 데이터베이스는 Neon에 그대로 남는다. 백업을 뜬 뒤에 바뀐 것은 새 데이터베이스에 없다.
+**되살리기.** 이름 없이 돌리면 있는 백업을 보여 준다. 백업을 지금 것의 자리에 넣고, 쓰던 것은 `before_20261230_154500` 같은 이름으로 데이터베이스 안에 남겨 둔다. 백업을 뜬 뒤에 바뀐 것은 되살린 것에 없다. 다시 로그인해야 할 수 있다. 도중에 창이 꺼지면 아무것도 바뀌지 않으니 다시 돌리면 된다.
 
 ```bash
 cd ~/hana_inventory && bash deploy/google.sh restore
+```
+
+잘못 되살렸으면 화면에 나온 `before_`로 시작하는 이름을 백업 이름 자리에 적는다. 전으로 돌아간다.
+
+```bash
+cd ~/hana_inventory && bash deploy/google.sh restore before_20261230_154500
 ```
 
 **서버 기록 보기.** 지역은 주소에 있는 것(`us-east4` 등)을 적는다.
@@ -138,19 +146,21 @@ gcloud run services logs read hana --region=us-east4 --limit=50
 
 | 무엇 | 매달 무료 | 넘으면 |
 |---|---|---|
-| Neon이 켜져 있는 시간 | 약 400시간 (하루 13시간쯤) | **다음 달까지 데이터베이스가 멈춘다.** 돈은 안 나간다 |
-| Neon이 보내는 양 | 5GB | 같다 |
-| Neon에 담는 양 | 1GB | 더 저장하지 못한다 |
+| Supabase에 담는 양 | 500MB | 메일로 알려 주고, 그대로 두면 앱이 막힌다. 돈은 안 나간다 |
+| Supabase가 보내는 양 | 5GB | 같다 |
+| Supabase를 안 쓰는 날 | 7일 | **데이터베이스가 멈춘다.** 자료는 남아 있고, 1년 안에 **Resume project**를 누르면 다시 켜진다 |
 | Cloud Run이 일하는 시간 | 약 25시간 | 조금씩 돈이 나간다 |
 | 사진과 백업 | 5GB | 1GB에 한 달 2센트쯤 |
 | Google에서 휴대폰으로 보내는 양 | 1GB | 1GB에 12센트쯤 |
 
-- 앱이 화면에 떠 있으면 15초마다 서버에 묻고, 그동안 Neon도 켜져 있다. **안 쓸 때는 화면을 끈다.** 태블릿에 하루 종일 띄워 두면 400시간을 넘는다.
-- 바뀐 것이 없으면 목록을 다시 보내지 않고, 사진은 데이터베이스 밖에 둔다. 둘 다 Neon의 5GB를 아끼려고 그렇게 만들었다.
-- Neon은 5분 동안 아무도 안 쓰면 잠들고, 서버도 꺼진다. 오래 안 쓰다가 열면 처음 한 번은 몇 초 걸린다.
+- **담는 양:** 우리 표로 재 보니 1년에 17MB쯤 는다. 나중에 Clover에서 하루 1,000줄씩 받으면 1년에 85MB쯤이다. 500MB면 몇 년은 쓴다.
+- **보내는 양:** 바뀐 것이 없으면 목록을 다시 보내지 않고, 사진은 데이터베이스 밖에 둔다. 둘 다 5GB를 아끼려고 그렇게 만들었다.
+- **안 쓰는 날:** 매일 새벽 백업이 데이터베이스를 쓰므로, 매장이 며칠 쉬어도 멈출 일은 거의 없다. 멈추기 일주일쯤 전에 Supabase가 이메일을 보낸다. 오면 [Supabase](https://supabase.com/dashboard)에 들어가서 본다.
+- **서버:** 아무도 안 쓰면 꺼진다. 오래 안 쓰다가 열면 처음 한 번은 몇 초 걸린다.
+- **멈추면 안 될 만큼 쓰게 되면:** Supabase Pro는 한 달 25달러다. 멈추지 않고 8GB까지 담는다. 옮길 것 없이 그 자리에서 바꾼다.
 
 **요금 알림.** 스크립트가 "한 달 1달러의 50%와 100%" 알림을 만든다. Google은 금액에서 저절로 멈추지 않고 이메일만 보낸다. 못 만들었다고 나오면 [Budgets & alerts](https://console.cloud.google.com/billing/budgets)에서 **Create budget**으로 직접 만든다. 서버는 많아야 한 대만 켜지게 해서 갑자기 큰돈이 나오지 않게 했다.
 
 ## 다 그만두고 싶을 때
 
-Google Cloud의 [Manage resources](https://console.cloud.google.com/cloud-resource-manager)에서 프로젝트를 지우고, Neon에서도 프로젝트를 지운다. 사진, 백업, 재고가 모두 사라지므로 필요한 백업은 먼저 내려받는다.
+Google Cloud의 [Manage resources](https://console.cloud.google.com/cloud-resource-manager)에서 프로젝트를 지우고, Supabase에서도 프로젝트를 지운다. 사진, 백업, 재고가 모두 사라지므로 필요한 백업은 먼저 내려받는다.

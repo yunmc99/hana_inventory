@@ -23,7 +23,7 @@
 > - Turned the needs of a Korean grocery store with seven suppliers into a working app for stock, purchase orders and invoice receiving, directing an AI coding agent through written specs, plans and test-first builds.
 > - Chose free on-server OCR over a paid AI API. On the 17 real invoices used to tune it (317 lines), 94% of lines were read fully right and every wrong or unread line was flagged for a person to check.
 > - Kept stock counts correct when several phones write at once, using PostgreSQL row locks, a movement ledger, a database trigger and idempotent requests.
-> - Covered the app with 707 automated tests, including integration tests on real PostgreSQL and Playwright browser tests, run on every push.
+> - Covered the app with 713 automated tests, including integration tests on real PostgreSQL and Playwright browser tests, run on every push.
 
 **한국어**
 
@@ -32,7 +32,7 @@
 > - 거래처 7곳에서 물건을 받는 마트의 요구를 정리해 재고, 발주, 입고 앱으로 만들었다. 설계서와 계획을 먼저 쓰고 AI 코딩 도구에 테스트부터 만들게 했다.
 > - 돈 드는 AI 대신 서버에서 무료로 도는 글자 인식(OCR)을 골랐다. 조정에 쓴 진짜 invoice 17장(317줄)에서 94%를 정확히 읽었고, 틀리거나 못 읽은 줄은 모두 사람에게 물었다.
 > - 여러 휴대폰이 동시에 고쳐도 재고가 틀리지 않게 했다. PostgreSQL 행 잠금, 재고 기록, 데이터베이스 트리거, 한 번만 처리하는 요청을 썼다.
-> - 자동 테스트 707개를 코드를 올릴 때마다 돌린다.
+> - 자동 테스트 713개를 코드를 올릴 때마다 돌린다.
 
 설명할 수 있는 줄만 남긴다. 면접관은 이력서의 모든 줄을 물어볼 수 있다.
 
@@ -61,7 +61,7 @@
 ```mermaid
 flowchart LR
     A["휴대폰 앱<br>React Native (Expo)"] -- "REST API" --> B["서버<br>Node.js + Fastify"]
-    B --> C[("PostgreSQL 16")]
+    B --> C[("PostgreSQL 17")]
     B -- "사진, PDF" --> D["읽기 프로세스<br>OCR (ONNX Runtime)"]
     D -- "글자와 자리" --> B
     B -- "발주서" --> E["이메일 (SMTP)"]
@@ -78,7 +78,7 @@ flowchart LR
 | PostgreSQL | 재고, 가격, 발주가 한 번에 같이 바뀌어야 해서 트랜잭션(transaction)과 제약(constraint)이 필요하다 | MongoDB는 관계가 많은 이 자료에 덜 맞는다 |
 | ORM 없이 SQL | 잠금과 "거래처별 마지막 가격" 같은 질의를 그대로 적고 읽을 수 있다 | Prisma는 편하지만 이런 질의는 결국 SQL로 쓴다 |
 | PP-OCRv4 + ONNX Runtime | 무료이고, invoice가 밖으로 나가지 않는다 | 유료 AI나 Google Vision. 양이 늘면 돈이 들고 사진을 밖으로 보낸다 |
-| Google Cloud Run + Neon (올릴 곳) | 부를 때만 켜져서 매장 하나는 무료 한도 안이다. 글자 인식에 필요한 메모리(4GB)도 준다 | 늘 켜 두는 서버(VPS)는 매달 돈이 든다. Cloudflare Workers는 메모리가 작아 이 글자 인식을 못 돌린다 |
+| Google Cloud Run + Supabase (올릴 곳) | 서버는 부를 때만 켜져서 매장 하나는 무료 한도 안이다. 글자 인식에 필요한 메모리(4GB)도 준다. 데이터베이스는 늘 켜져 있고 500MB까지 무료다 | 늘 켜 두는 서버(VPS)는 매달 돈이 든다. Cloudflare Workers는 메모리가 작아 이 글자 인식을 못 돌린다 |
 
 표(table)는 21개다. 중심은 `product`(상품)이고, 상품 하나에 `barcode`(바코드)와 `supplier_item`(거래처마다의 코드와 이름)이 여러 개 붙는다. 이 모양 하나로 묶기, 가격 비교, 스캔이 모두 풀린다.
 
@@ -150,7 +150,7 @@ flowchart LR
 - **문제:** Cloud Run은 열린 요청이 없으면 CPU를 거의 안 준다. 그래서 무료에 가깝다. 그런데 invoice 읽기는 휴대폰에 답을 먼저 보내고 뒤에서 20~40초 일한다. 그대로 올리면 읽다가 멈춘다.
 - **고른 것:**
   - 읽는 동안 서버가 자기 주소로 요청 하나를 보내서 열어 둔다. 다 읽으면 닫는다. 늘 켜 두거나 작업 줄(queue) 서비스를 붙이지 않아도 된다.
-  - Neon의 무료 한도는 한 달에 보내는 양 5GB다. 재 보니 상품 목록 화면 하나가 한 시간에 60MB를 읽었다. 데이터베이스의 변경 번호(`pg_current_snapshot`)를 ETag로 써서, 바뀐 것이 없으면 목록을 읽지 않고 304로 답한다.
+  - 무료 데이터베이스가 한 달에 보내는 양은 5GB다. 재 보니 상품 목록 화면 하나가 한 시간에 60MB를 읽었다. 데이터베이스의 변경 번호(`pg_current_snapshot`)를 ETag로 써서, 바뀐 것이 없으면 목록을 읽지 않고 304로 답한다.
   - 매일 백업이 사진까지 보내면 두 달쯤 뒤에 한도를 넘는다고 계산했다. 사진을 데이터베이스 밖(Cloud Storage)으로 뺐다.
 - **결과:** 열린 요청이 없으면 컨테이너를 얼리는 중계기를 만들어 시험했다. 휴대폰은 0.02초 만에 답을 받았고, 아무도 묻지 않아도 사진 한 장을 22초에 끝까지 읽은 다음 얼었다. 안 바뀐 목록은 331KB에서 0이 됐다.
 - **꼭 같이 말할 것:** 진짜 Cloud Run이 아니라 내 컴퓨터에서 흉내 낸 시험이다. 올린 뒤에 진짜 숫자로 바꾼다.
@@ -196,6 +196,15 @@ PostgreSQL의 advisory lock을 쓴다. 요청 번호는 처음 올 때 표에 �
 
 **사진을 왜 데이터베이스에 넣었나?**
 컴퓨터 한 대에서 쓸 때는 서버 하나와 백업 하나로 끝나고, invoice와 사진이 같은 트랜잭션으로 저장되기 때문이다. 인터넷에 올릴 때는 데이터베이스의 한도가 작아서 사진만 파일 저장소에 둔다. 파일은 트랜잭션으로 못 묶으므로 행을 먼저 넣고 그 번호로 파일을 쓴다. 저장이 취소되면 주인 없는 파일이 남고, 청소가 한 달 뒤에 지운다. [`files/store.ts`](../server/src/files/store.ts)
+
+**데이터베이스를 Neon에서 Supabase로 바꾼 까닭은?**
+처음에는 안 쓸 때 꺼지는(scale-to-zero) Neon을 골랐다. 무료가 켜져 있는 시간으로 정해져서 가끔 쓰는 앱에 맞는다. 그런데 나중에 매장 계산대(Clover)를 1분마다 읽으면 꺼질 틈이 없어서 한 달 한도(약 400시간)를 넘는다. 한 달은 720시간이다. Supabase는 시간이 아니라 크기(500MB)로 센다. 표가 느는 속도를 재 보니 1년에 17MB, 판매 기록까지 하루 1,000줄씩 받으면 85MB쯤이라 몇 년은 들어간다. 올리기 전에 바꿔서 옮길 자료는 없었다.
+
+**Supabase를 쓰면서 왜 Supabase의 기능은 안 쓰나?**
+PostgreSQL로만 쓴다. 로그인과 규칙이 이미 서버에 있고, 재고와 기록이 한 트랜잭션으로 바뀌어야 해서 앱이 표를 바로 고치면 안 된다. 그래서 표를 인터넷으로 내주는 기능(Data API)은 끄고, 그 역할(`anon` 등)이 우리 표를 못 읽게 데이터베이스에서도 막았다. 덕분에 다른 PostgreSQL로 옮길 때 서버 코드는 거의 그대로다. [`007_only_our_server.sql`](../server/migrations/007_only_our_server.sql)
+
+**데이터베이스와 인터넷으로 잇는데 안전한가?**
+암호로 잇는 것(TLS)만으로는 모자라다. 상대가 진짜인지도 봐야 한다(`verify-full`). Supabase는 인증서를 스스로 만들어서 컴퓨터가 원래 믿는 목록에 없다. 확인을 끄면 간단하지만, 그러면 중간에 끼어든 사람에게 비밀번호를 줄 수 있다. 공개된 루트 인증서를 저장소에 두고 그것으로 확인한다. 가짜 인증서를 단 서버를 만들어 거절하는 것을 봤다. [`db.ts`](../server/src/db.ts)
 
 **표 구조는 어떻게 바꾸나?**
 번호가 붙은 SQL 파일을 서버가 켜질 때 순서대로 한 번씩 실행한다. advisory lock으로 잠가서 서버 두 대가 같이 켜져도 한 번만 돈다. [`migrate.ts`](../server/src/migrate.ts)
@@ -246,7 +255,7 @@ React Query가 받아 두고 15초마다 다시 묻는다. 바뀐 것이 없으�
 | 종류 | 개수 | 무엇을 |
 |---|---:|---|
 | 계산 (`packages/core`) | 109 | 바코드, 돈, invoice 읽기. 데이터베이스 없이 몇 초 |
-| 서버 (`server`) | 349 | 진짜 PostgreSQL로 저장, 잠금, 동시 요청 |
+| 서버 (`server`) | 355 | 진짜 PostgreSQL로 저장, 잠금, 동시 요청 |
 | 앱 (`app`) | 98 | 화면과 요청 |
 | 브라우저 (`e2e`) | 151 | 웹으로 뽑은 앱, 진짜 서버, 진짜 데이터베이스를 처음부터 끝까지 |
 
@@ -260,7 +269,7 @@ React Query가 받아 두고 15초마다 다시 묻는다. 바뀐 것이 없으�
 코드를 올릴 때마다 GitHub Actions가 세 가지를 동시에 한다. 타입 검사와 테스트, 브라우저 테스트, Docker 이미지를 만들어 그 안에서 글자 인식까지 켜 보기다.
 
 **백업은?**
-매일 `pg_dump`로 뜨고 14일 동안 둔다. 되살리기는 언제나 새 데이터베이스에 해서 쓰던 것을 덮지 않는다. 비어 있는 데이터베이스는 백업하지 않는다. 되살린 뒤 숫자가 같은지 테스트가 확인한다.
+매일 `pg_dump`로 뜨고 14일 동안 둔다. 되살릴 때는 쓰던 표를 다른 이름(schema)으로 옆에 두고 그 자리에 넣어서 덮지 않는다. 트랜잭션 하나로 하므로 도중에 끊겨도 반쯤 바뀐 상태가 없다. 잘못 되살렸으면 이름만 바꿔 바로 돌아간다. 비어 있는 데이터베이스는 백업하지 않는다. 되살린 뒤 숫자가 같은지 테스트가 확인한다.
 
 ### 더 커지면
 

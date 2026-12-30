@@ -23,10 +23,10 @@ COPY packages packages
 COPY server server
 COPY --from=web /app/app/dist app/dist
 
-# pg_dump has to be as new as the database, so it comes from the image that also runs the database.
-FROM postgres:16-bookworm AS tools
+# These have to be as new as the database, so they come from the image that also runs the database.
+FROM postgres:17-bookworm AS tools
 RUN mkdir -p /tools/bin /tools/lib \
-  && cp /usr/lib/postgresql/16/bin/pg_dump /usr/lib/postgresql/16/bin/pg_restore /tools/bin/ \
+  && cd /usr/lib/postgresql/17/bin && cp pg_dump pg_restore psql /tools/bin/ \
   && ldd /tools/bin/* | awk '$3 ~ /^\// && $3 !~ /\/(libc|libm|libdl|libpthread|librt|libresolv)\.so/ { print $3 }' | sort -u | xargs -I{} cp {} /tools/lib/
 
 FROM node:22-bookworm-slim

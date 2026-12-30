@@ -1,16 +1,19 @@
 import { execFile } from 'node:child_process';
-import { mkdir, readdir, rename, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { connect } from './db';
+import { connect, secured } from './db';
 
 const KEEP_DAYS = 14;
+const ASIDE = /^before_\d{8}_\d{6}$/;
 const NAME = /^hana-(\d{4}-\d{2}-\d{2})-\d{4}\.dump$/;
 
 /** Runs one of PostgreSQL's own tools. The password goes through the environment, where a list of running programs does not show it. */
-async function tool(name: 'pg_dump' | 'pg_restore', url: string, args: string[]) {
-  const u = new URL(url);
+async function tool(name: 'pg_dump' | 'pg_restore' | 'psql', url: string, args: string[]) {
+  const u = new URL(secured(url));
   const ssl = u.searchParams.get('sslmode');
+  const root = u.searchParams.get('sslrootcert');
   const env = {
     ...process.env,
     PGHOST: u.hostname,
@@ -19,6 +22,7 @@ async function tool(name: 'pg_dump' | 'pg_restore', url: string, args: string[])
     PGPASSWORD: decodeURIComponent(u.password),
     PGDATABASE: decodeURIComponent(u.pathname.slice(1)),
     ...(ssl && { PGSSLMODE: ssl }),
+    ...(root && { PGSSLROOTCERT: root }),
   };
   await promisify(execFile)(name, args, { env });
 }
@@ -33,7 +37,7 @@ async function refuseEmpty(url: string) {
   if (!rowCount) throw new Error('상품이 하나도 없어서 백업하지 않았습니다.');
 }
 
-/** Writes the whole database to one file, named by day and time, and returns where it is. */
+/** Writes all of our tables to one file, named by day and time, and returns where it is. Supabase keeps its own ones next to them. */
 export async function backup(url: string, dir: string, now: Date): Promise<string> {
   await refuseEmpty(url);
   await mkdir(dir, { recursive: true });
@@ -41,7 +45,7 @@ export async function backup(url: string, dir: string, now: Date): Promise<strin
   const file = join(dir, `hana-${dayOf(now)}-${time}.dump`);
   const half = `${file}.part`;
   try {
-    await tool('pg_dump', url, ['--format=custom', '--no-owner', '--no-privileges', `--file=${half}`]);
+    await tool('pg_dump', url, ['--format=custom', '--schema=public', '--no-owner', '--no-privileges', `--file=${half}`]);
     await rename(half, file);
   } finally {
     await rm(half, { force: true });
@@ -60,24 +64,21 @@ export async function removeOld(dir: string, now: Date): Promise<string[]> {
   return old;
 }
 
-/** Puts a backup into a new database on the same server. The database in use now is never touched. */
-export async function restore(url: string, file: string, name: string): Promise<void> {
-  if (!/^[a-z_][a-z0-9_]*$/.test(name)) throw new Error('새 데이터베이스 이름은 영어 소문자, 숫자, 밑줄로 적습니다.');
-  const db = connect(url);
+/**
+ * Puts a backup in the place of the tables in use. Those stay in the same database under the name that is returned, and
+ * giving that name instead of a file takes them back. Not in a database of its own, because Supabase looks after only one.
+ * Either all of it happens or nothing, even when it is stopped halfway, and a running server never sees a gap.
+ */
+export async function restore(url: string, from: string, now: Date): Promise<string> {
+  const aside = `before_${dayOf(now)}_${now.toTimeString().slice(0, 8)}`.replace(/[-:]/g, '');
+  const work = await mkdtemp(join(tmpdir(), 'hana-restore-'));
+  const steps = join(work, 'steps.sql');
   try {
-    await db.query(`create database ${name}`).catch((error: Error & { code?: string }) => {
-      if (error.code === '42P04') throw new Error(`${name} 데이터베이스가 이미 있습니다. 다른 이름을 적으세요.`);
-      throw error;
-    });
-    try {
-      const target = new URL(url);
-      target.pathname = `/${name}`;
-      await tool('pg_restore', target.href, ['--no-owner', '--no-privileges', '--exit-on-error', '--single-transaction', `--dbname=${name}`, file]);
-    } catch (error) {
-      await db.query(`drop database ${name}`);
-      throw error;
-    }
+    if (ASIDE.test(from)) await writeFile(steps, `alter schema ${from} rename to public;`);
+    else await tool('pg_restore', url, ['--no-owner', '--no-privileges', `--file=${steps}`, from]);
+    await tool('psql', url, ['--no-psqlrc', '--quiet', '--set=ON_ERROR_STOP=1', '--single-transaction', `--command=alter schema public rename to ${aside}`, `--file=${steps}`]);
+    return aside;
   } finally {
-    await db.end();
+    await rm(work, { recursive: true });
   }
 }

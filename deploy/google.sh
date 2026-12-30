@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Puts the server on Google Cloud Run, with a Neon database. Run it in Google Cloud Shell. docs/deploy.md tells how.
+# Puts the server on Google Cloud Run, with a Supabase database. Run it in Google Cloud Shell. docs/deploy.md tells how.
 #
 #   bash deploy/google.sh               sets everything up, and later puts up the newest code
 #   bash deploy/google.sh account       makes the shop's account, or changes its email and password
 #   bash deploy/google.sh import FILE   puts in the suppliers' item list, after showing what it would do
 #   bash deploy/google.sh mail          sets up sending orders by email
 #   bash deploy/google.sh backup        makes a backup now
-#   bash deploy/google.sh restore NAME  puts that backup into a new database, and uses it from then on
+#   bash deploy/google.sh restore NAME  puts that backup in the place of what is there, or takes back what was there before
 #
 # Each step looks at what is there already, so after a failure it can simply run again.
 set -euo pipefail
@@ -21,7 +21,9 @@ again() {
   "$@" >/dev/null
 }
 
-command -v psql >/dev/null || psql() { docker run --rm postgres:16-alpine psql "$@"; }
+# Supabase signs its own certificates.
+export PGSSLMODE=verify-full PGSSLROOTCERT=$PWD/server/certs/supabase-root-2021.crt
+command -v psql >/dev/null || psql() { docker run --rm -e PGSSLMODE -e PGSSLROOTCERT=/root.crt -v "$PGSSLROOTCERT:/root.crt:ro" postgres:17-alpine psql "$@"; }
 
 PROJECT=$(gcloud config get-value project 2>/dev/null) || true
 [[ -n $PROJECT && $PROJECT != '(unset)' ]] || stop '프로젝트를 먼저 골라야 합니다: gcloud config set project 프로젝트ID'
@@ -40,27 +42,44 @@ keep_secret() {
   printf %s "$2" | gcloud secrets versions add "$1" --data-file=- --quiet >/dev/null
 }
 
+# A password may hold signs that mean something else inside an address.
+in_address() {
+  local LC_ALL=C i c
+  for ((i = 0; i < ${#1}; i++)); do
+    c=${1:i:1}
+    case $c in [a-zA-Z0-9._~-]) printf %s "$c" ;; *) printf '%%%02X' $(($(printf %d "'$c") & 255)) ;; esac
+  done
+}
+
 ask_database() {
-  echo 'Neon의 Connect 창에서 복사한 주소를 붙여 넣고 Enter를 누르세요. 화면에는 안 보입니다.'
-  local typed
+  echo 'Supabase의 Connect 창에서 Session pooler 주소를 복사해 그대로 붙여 넣고 Enter를 누르세요. 화면에는 안 보입니다.'
+  local typed password
   read -rsp '데이터베이스 주소: ' typed
   echo
   [[ $typed =~ postgres(ql)?://[^[:space:]\'\"]+ ]] || stop '주소가 아닙니다. postgresql:// 로 시작하는 것을 복사하세요.'
   DATABASE_URL=${BASH_REMATCH[0]}
-  # Locks and backups need the database itself and not the pool in front of it.
-  DATABASE_URL=${DATABASE_URL/-pooler./.}
+  [[ $DATABASE_URL == *.pooler.supabase.com:* ]] || stop 'Google에서는 이 주소로 연결이 안 됩니다. Supabase의 Connect 창에서 Session pooler를 고르고 그 주소를 복사하세요.'
+  # Behind the other port each transaction may get another connection. A backup needs one that stays.
+  DATABASE_URL=${DATABASE_URL%%\?*}
+  DATABASE_URL=${DATABASE_URL/.com:6543/.com:5432}
+  if [[ $DATABASE_URL =~ ^([^:]+://[^:]+:)\[[^]]*\](@.*)$ ]]; then
+    local before=${BASH_REMATCH[1]} after=${BASH_REMATCH[2]}
+    read -rsp '데이터베이스 비밀번호: ' password
+    echo
+    DATABASE_URL=$before$(in_address "$password")$after
+  fi
   local version
-  version=$(psql "$DATABASE_URL" -Atc 'show server_version_num') || stop '데이터베이스에 연결하지 못했습니다. 주소를 다시 복사하세요.'
-  [[ $version == 16* ]] || stop "Postgres ${version:0:2}입니다. 백업이 되려면 16이어야 합니다. Neon에서 프로젝트를 16으로 새로 만드세요."
+  version=$(psql "$DATABASE_URL" -Atc 'show server_version_num') || stop '데이터베이스에 연결하지 못했습니다. 주소를 다시 복사하고, 프로젝트를 만들 때 정한 비밀번호를 적으세요.'
+  [[ $version == 17* ]] || stop "Postgres ${version:0:2}입니다. 백업이 되려면 17이어야 합니다. Supabase에서 프로젝트를 새로 만드세요."
   export DATABASE_URL
 }
 
 # Next to the database, because every answer asks it several things. The photos stay where Google keeps 5 GB for free.
 places() {
   case $DATABASE_URL in
-    *.us-east-1.aws.*) REGION=us-east4 STORAGE=us-east1 ;;
-    *.us-east-2.aws.*) REGION=us-east5 STORAGE=us-east1 ;;
-    *.us-west-2.aws.*) REGION=us-west1 STORAGE=us-west1 ;;
+    *us-east-1.pooler.*) REGION=us-east4 STORAGE=us-east1 ;;
+    *us-east-2.pooler.*) REGION=us-east5 STORAGE=us-east1 ;;
+    *us-west-[12].pooler.*) REGION=us-west1 STORAGE=us-west1 ;;
     *) REGION=us-central1 STORAGE=us-central1 ;;
   esac
   NUMBER=$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')
@@ -195,20 +214,20 @@ import() {
   tool npm run import -- /private/items.xlsx
 }
 
-# The database in use now stays as it is, so this can be undone by hand.
+# What is in use now stays in the database under another name, which the tool prints.
 restore() {
   known_database
-  [[ -n $1 ]] && quiet gcloud storage ls "gs://$BACKUPS/$1" || { gcloud storage ls "gs://$BACKUPS"; stop '위의 백업 가운데 하나를 적으세요: bash deploy/google.sh restore hana-2026-12-30-0340.dump'; }
-  mkdir -p private
-  gcloud storage cp "gs://$BACKUPS/$1" private/ --quiet
-  local name
-  name=hana_$(date +%m%d_%H%M%S)
-  tool npm run restore -- "/private/$1" "$name"
-  [[ $DATABASE_URL =~ ^([^/]+//[^/]+/)[^?]*(.*)$ ]]
-  keep_secret $DB_SECRET "${BASH_REMATCH[1]}$name${BASH_REMATCH[2]}"
-  # A running server keeps the address it started with.
-  gcloud run services update hana --region="$REGION" --update-secrets=DATABASE_URL=$DB_SECRET:latest --quiet
-  say "$1 을(를) $name 에 넣었고, 서버가 이제 그것을 씁니다."
+  if [[ $1 == before_* ]]; then
+    tool npm run restore -- "$1"
+  else
+    [[ -n $1 ]] && quiet gcloud storage ls "gs://$BACKUPS/$1" || { gcloud storage ls "gs://$BACKUPS"; stop '위의 백업 가운데 하나를 적으세요: bash deploy/google.sh restore hana-2026-12-30-0340.dump'; }
+    mkdir -p private
+    gcloud storage cp "gs://$BACKUPS/$1" private/ --quiet
+    tool npm run restore -- "/private/$1"
+  fi
+  # The server looks for unfinished work only when it starts, and it starts anew only when a setting changed.
+  gcloud run services update hana --region="$REGION" --update-env-vars="RESTORED=$(date +%Y%m%d_%H%M%S)" --quiet
+  say "$1 을(를) 되살렸고, 서버가 이제 그것을 씁니다."
 }
 
 everything() {

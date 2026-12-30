@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 
 // Money and counts stay far below 2^53, so bigint columns can be plain numbers.
@@ -8,9 +9,21 @@ pg.types.setTypeParser(pg.types.builtins.DATE, (s) => s);
 export type Db = pg.Pool;
 export type Tx = pg.PoolClient;
 
+// From https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt. Good until April 2031.
+const SUPABASE_ROOT = fileURLToPath(new URL('../certs/supabase-root-2021.crt', import.meta.url));
+
+/** Supabase signs its own certificates, and the address it shows says nothing of encryption. Others stay as they are. */
+export function secured(url: string): string {
+  const u = new URL(url);
+  if (!/\.supabase\.(com|co)$/.test(u.hostname)) return url;
+  u.searchParams.set('sslmode', 'verify-full');
+  u.searchParams.set('sslrootcert', SUPABASE_ROOT);
+  return u.href;
+}
+
 export function connect(url: string): Db {
-  // For now pg checks the certificate for `require` too, and prints a warning about it. This says what it does.
-  const pool = new pg.Pool({ connectionString: url.replace(/\bsslmode=require\b/, 'sslmode=verify-full'), max: 10 });
+  // Supabase allows 15 at a time. An old server, a new one and the daily backup have to fit into that together.
+  const pool = new pg.Pool({ connectionString: secured(url), max: 5 });
   // When the database restarts, every open connection reports an error. Without a listener that would stop the
   // whole server. The running request fails on its own, and the pool opens new connections for the next one.
   const lost = (error: Error) => console.error(`Lost a database connection: ${error.message}`);

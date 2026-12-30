@@ -2,7 +2,7 @@
 # docker compose up -d db        starts only the database, for working on the code
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: hana
@@ -22,7 +22,7 @@ services:
     restart: unless-stopped
     depends_on: { db: { condition: service_healthy } }
     environment: &settings
-      DATABASE_URL: postgres://hana:hana@db:5432/${DB_NAME:-hana}
+      DATABASE_URL: postgres://hana:hana@db:5432/hana
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-}

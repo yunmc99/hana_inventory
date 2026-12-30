@@ -1,10 +1,10 @@
-import { randomUUID } from 'node:crypto';
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { backup, removeOld, restore } from '../src/backup';
-import { connect } from '../src/db';
+import { connect, type Db, inTx } from '../src/db';
+import { migrate } from '../src/migrate';
 import { type TestApp, testApp, testDb } from './helpers';
 
 const NOW = new Date(2026, 11, 29, 9);
@@ -27,14 +27,6 @@ beforeEach(async () => {
   return () => rm(dir, { recursive: true });
 });
 
-/** The name for a database that is dropped again after the test. */
-async function target(use: (name: string, url: string) => Promise<void>) {
-  const name = `t_${randomUUID().replaceAll('-', '')}`;
-  const url = new URL(t.url);
-  url.pathname = `/${name}`;
-  await use(name, url.href).finally(() => t.db.query(`drop database if exists ${name} with (force)`));
-}
-
 const contents = async (url: string) => {
   const db = connect(url);
   const { rows } = await db.query(`select (select count(*) from product) as products, (select jsonb_object_agg(name, stock) from product) as stock,
@@ -43,13 +35,55 @@ const contents = async (url: string) => {
   return rows[0];
 };
 
-test('자료를 넣고 backup → 새 데이터베이스에 restore → 상품 수, 재고, 가격 기록 수가 같다', async () => {
+/** Another shop's database, where a backup is put back. */
+async function elsewhere(use: (url: string, db: Db) => Promise<void>) {
+  const { url, db, drop } = await testDb();
+  await db.query(`insert into product (name) values ('쓰던 것')`);
+  await use(url, db).finally(drop);
+}
+const names = async (db: Db) => (await db.query<{ name: string }>('select name from product order by name')).rows.map((r) => r.name);
+
+test('자료를 넣고 backup → restore → 상품 수, 재고, 가격 기록 수가 같다', async () => {
   const file = await backup(t.url, dir, NOW);
   expect(await readdir(dir)).toEqual(['hana-2026-12-29-0900.dump']);
-  await target(async (name, url) => {
-    await restore(t.url, file, name);
+  await elsewhere(async (url) => {
+    await restore(url, file, NOW);
     expect(await contents(url)).toEqual({ products: 2, stock: { '바삭 감자칩': 64, '포도 젤리': null }, changes: 2, prices: 1, store: '하나마트' });
     expect(await contents(url)).toEqual(await contents(t.url));
+  });
+});
+
+test('되살리면 쓰던 것은 다른 이름으로 남고, 그 이름을 주면 돌아간다', async () => {
+  const file = await backup(t.url, dir, NOW);
+  await elsewhere(async (url, db) => {
+    const aside = await restore(url, file, NOW);
+    expect(aside).toBe('before_20261229_090000');
+    expect(await names(db)).toEqual(['바삭 감자칩', '포도 젤리']);
+    // The server goes on with it, and so does the next backup.
+    expect(await migrate(db)).toEqual([]);
+    await backup(url, dir, new Date(2026, 11, 29, 10));
+
+    expect(await restore(url, aside, new Date(2026, 11, 29, 11))).toBe('before_20261229_110000');
+    expect(await names(db)).toEqual(['쓰던 것']);
+    await expect(restore(url, aside, new Date(2026, 11, 29, 12))).rejects.toThrow(`"${aside}" does not exist`);
+    expect(await names(db)).toEqual(['쓰던 것']);
+  });
+});
+
+test('Supabase처럼 남의 표가 같이 있어도 우리 것만 백업하고, 인터넷에 열린 역할은 우리 표를 못 읽는다', async () => {
+  await elsewhere(async (url, db) => {
+    await db.query(`do $$ begin create role anon; exception when duplicate_object or unique_violation then null; end $$`);
+    await db.query('create schema auth; create table auth.users (id int); grant usage on schema public to anon; grant all on all tables in schema public to anon');
+    await db.query(`delete from schema_migration where name = '007_only_our_server.sql'`);
+    expect(await migrate(db)).toEqual(['007_only_our_server.sql']);
+
+    const read = () => inTx(db, async (tx) => (await tx.query('set local role anon'), tx.query('select email from public.store')));
+    await expect(read()).rejects.toThrow('permission denied for schema public');
+    const file = await backup(url, dir, NOW);
+    await db.query('drop schema auth cascade');
+    await restore(url, file, NOW);
+    expect((await db.query(`select 1 from pg_namespace where nspname = 'auth'`)).rowCount).toBe(0);
+    await expect(read()).rejects.toThrow('permission denied for schema public');
   });
 });
 
@@ -85,17 +119,44 @@ test('백업이 안 되면 반쯤 쓴 파일이 남지 않고, 그날 먼저 받
   expect(await readdir(dir)).toEqual(['hana-2026-12-29-0900.dump']);
 });
 
-test('이미 있는 데이터베이스에는 되살리지 않는다', async () => {
-  const file = await backup(t.url, dir, NOW);
-  await expect(restore(t.url, file, new URL(t.url).pathname.slice(1))).rejects.toThrow('이미 있습니다');
-  expect(await contents(t.url)).toMatchObject({ products: 2 });
-});
-
-test('망가진 백업이면 반쯤 채운 데이터베이스를 남기지 않는다', async () => {
+test('망가진 백업이면 쓰던 것이 그대로 있다', async () => {
   const file = join(dir, 'hana-2026-12-29.dump');
   await writeFile(file, 'not a backup');
-  await target(async (name) => {
-    await expect(restore(t.url, file, name)).rejects.toThrow();
-    expect((await t.db.query('select 1 from pg_database where datname = $1', [name])).rowCount).toBe(0);
+  await elsewhere(async (url, db) => {
+    await expect(restore(url, file, NOW)).rejects.toThrow();
+    await expect(restore(url, join(dir, 'no-such.dump'), NOW)).rejects.toThrow('no-such.dump');
+    expect(await names(db)).toEqual(['쓰던 것']);
+    expect((await db.query(`select 1 from pg_namespace where nspname like 'before_%'`)).rowCount).toBe(0);
+  });
+});
+
+test('되살리는 동안에도 켜져 있는 서버는 표를 계속 본다', async () => {
+  const file = await backup(t.url, dir, NOW);
+  await elsewhere(async (url, db) => {
+    let busy = true;
+    const asking = (async () => {
+      let times = 0;
+      for (; busy; times++) await db.query('select 1 from store');
+      return times;
+    })();
+    asking.catch(() => {});
+    await restore(url, file, NOW).finally(() => (busy = false));
+    expect(await asking).toBeGreaterThan(0);
+    expect(await names(db)).toEqual(['바삭 감자칩', '포도 젤리']);
+  });
+});
+
+test('되살리다가 중간에 막히면 아무것도 바뀌지 않는다', async () => {
+  let file = '';
+  await elsewhere(async (url, db) => {
+    // A table that cannot be made where this function is missing.
+    await db.query('create schema far; create function far.one() returns int language sql as $$ select 1 $$; create table zz (n int default far.one())');
+    file = await backup(url, dir, NOW);
+  });
+  await elsewhere(async (url, db) => {
+    await db.query(`update product set name = '아직 있는 것'`);
+    await expect(restore(url, file, NOW)).rejects.toThrow('far');
+    expect(await names(db)).toEqual(['아직 있는 것']);
+    expect((await db.query(`select 1 from pg_namespace where nspname like 'before_%'`)).rowCount).toBe(0);
   });
 });
