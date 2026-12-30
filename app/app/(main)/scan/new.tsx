@@ -1,47 +1,36 @@
+import { parsePerBox, pieceSize } from '@hana/core';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
-import { useSimilar } from '../../../src/api/hooks';
+import { ActivityIndicator, View } from 'react-native';
+import { useScanned } from '../../../src/api/hooks';
+import { Alike } from '../../../src/product/Alike';
 import { fromOf, HOME, leave, openFresh } from '../../../src/product/open';
 import { ProductForm } from '../../../src/product/ProductForm';
 import { goBack } from '../../../src/ui/back';
-import { Press } from '../../../src/ui/Press';
 import { color } from '../../../src/ui/theme';
 import { Txt } from '../../../src/ui/Txt';
-
-/** Warns while the name is typed, before the same product gets a second stock count. */
-function Alike({ name, size, onPress }: { name: string; size: string; onPress: () => void }) {
-  const [asked, setAsked] = useState({ name: '', size: '' });
-  useEffect(() => {
-    const timer = setTimeout(() => setAsked({ name: name.trim(), size: size.trim() }), 300);
-    return () => clearTimeout(timer);
-  }, [name, size]);
-  const similar = useSimilar(asked.name, asked.size).data;
-  if (!name.trim() || !asked.name || !similar?.length) return null;
-  return (
-    <Press accessibilityLabel="비슷한 상품이 있어요" onPress={onPress} style={{ paddingVertical: 12, paddingHorizontal: 20, backgroundColor: color.yellow }}>
-      <Txt weight={700}>비슷한 상품이 있어요</Txt>
-      <Txt numberOfLines={1}>{similar.slice(0, 2).map((p) => p.name).join(', ')}</Txt>
-      <Txt weight={700} style={{ marginTop: 2, textDecorationLine: 'underline' }}>같은 상품이면 묶기</Txt>
-    </Press>
-  );
-}
 
 export default function New() {
   const router = useRouter();
   const { code, ...params } = useLocalSearchParams<{ code?: string; from?: string }>();
   const from = params.from ? fromOf(params.from) : 'scan';
+  const scanned = useScanned(code ?? null);
+  // What an invoice says has to be there when the form opens. Later it would overwrite what is typed.
+  if (code && scanned.isPending && scanned.fetchStatus !== 'paused') return <ActivityIndicator accessibilityLabel="불러오는 중" color={color.ink} style={{ marginTop: 160 }} />;
+  const known = scanned.data?.product === null ? scanned.data.fromInvoice : null;
+  const size = known?.size ?? '';
   return (
     <ProductForm
       title="새 상품"
       back={{ label: '뒤로', go: () => goBack(router, HOME[from]) }}
       barcode={code}
+      initial={known ? { name: known.name, size: pieceSize(size), perBox: parsePerBox(size), ...(known.count !== null && known.count > 0 && { count: known.count }) } : undefined}
+      hint={known?.name}
       // While counting, the next product matters more than a look at this one.
       onSaved={(id) => (from === 'count' ? leave(router, from) : openFresh(router, id, from))}
-      above={({ name, size }) => (
+      above={(form) => (
         <View>
-          <Txt tint={color.soft} style={{ paddingTop: 14, paddingBottom: 4, paddingHorizontal: 20 }}>{code ? `바코드 ${code}` : '바코드 없는 상품'}</Txt>
-          {!!code && <Alike name={name} size={size} onPress={() => router.push({ pathname: '/scan/bind', params: { code, name: name.trim(), size: size.trim(), from } })} />}
+          <Txt tint={color.soft} style={{ paddingTop: 14, paddingBottom: 4, paddingHorizontal: 20 }}>{[code ? `바코드 ${code}` : '바코드 없는 상품', known && `${known.supplier ?? ''} invoice에서 가져왔어요`.trim()].filter(Boolean).join(', ')}</Txt>
+          {!!code && <Alike name={form.name} size={form.size} onPress={() => router.push({ pathname: '/scan/bind', params: { code, name: form.name.trim(), size: form.size.trim(), from } })} />}
         </View>
       )}
     />

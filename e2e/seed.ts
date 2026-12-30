@@ -124,6 +124,52 @@ export async function seedOrder(db: Db) {
   });
 }
 
+/** [code, product, printed name, size, box price in 1/10000 dollar]. What 가나상사 sells under its own codes. */
+const SOLD: [string, string, string, string, number][] = [
+  ['NS2155', '초코 막대과자', 'CHOCO STICK ORIGINAL', '40/47G', 400_000],
+  ['NS2140', '바삭 새우칩', 'SHRIMP CHIPS SPICY', '20/75G', 220_000],
+  ['JM0310', '얼큰 라면 큰사발', 'HOT NOODLE BOWL', '16/114G', 192_000],
+  ['JM0200', '얼큰 라면', 'HOT NOODLE', '40/120G', 340_000],
+];
+
+/** Adds what a paper of GANA TRADING needs to be known: its codes, products that were counted long ago, and two cases that were ordered four days ago. */
+export async function seedReceive(db: Db) {
+  const now = new Date();
+  const ago = (days: number) => new Date(now.getTime() - days * DAY);
+  await inTx(db, async (tx) => {
+    const { rows } = await tx.query<{ id: string; name: string }>('select id, name from product');
+    const products = new Map(rows.map((p) => [p.name, p.id]));
+    await tx.query('update product set counted_at = $1 where counted_at is not null', [ago(30)]);
+    // Else they would be goods that somebody has just put in ahead of their invoice.
+    await tx.query('update pre_receipt set created_at = $1', [ago(30)]);
+    const { rows: gana } = await tx.query<{ id: string }>(`update supplier set invoice_name = 'GANA TRADING INC.', email = 'order@gana.example' where name = '가나상사' returning id`);
+    await tx.query('delete from price_history where supplier_item_id in (select id from supplier_item where supplier_id = $1)', [gana[0]!.id]);
+    await tx.query('delete from supplier_item where supplier_id = $1', [gana[0]!.id]);
+    const items = new Map<string, string>();
+    for (const [code, product, name, size, price] of SOLD) {
+      const perBox = Number(size.split('/')[0]);
+      const { rows: item } = await tx.query<{ id: string }>(
+        'insert into supplier_item (supplier_id, code, code_key, name, size, per_box, product_id) values ($1, $2, $2, $3, $4, $5, $6) returning id',
+        [gana[0]!.id, code, name, size, perBox, products.get(product)],
+      );
+      items.set(code, item[0]!.id);
+      await tx.query(`insert into price_history (supplier_item_id, unit, unit_price, each_price, on_date, source, created_at) values ($1, 'box', $2, $3, $4, 'import', $5)`, [item[0]!.id, price, price / perBox, ago(20), ago(20)]);
+      await refreshSearch(tx, products.get(product)!);
+    }
+    // Another company sells the potato chips under an English name, so that a new code of them can be guessed.
+    await tx.query(
+      `insert into supplier_item (supplier_id, code, code_key, name, size, per_box, product_id) select id, 'P60', 'P60', 'POTATO CHIPS SALTED', '16/60G', 16, $1 from supplier where name = '다라유통'`,
+      [products.get('바삭 감자칩')],
+    );
+    await refreshSearch(tx, products.get('바삭 감자칩')!);
+    const { rows: order } = await tx.query<{ id: string }>(
+      `insert into purchase_order (supplier_id, state, via, mail_to, created_at, sent_at) values ($1, 'sent', 'email', 'order@gana.example', $2, $2) returning id`,
+      [gana[0]!.id, ago(4)],
+    );
+    await tx.query(`insert into order_line (order_id, sort, supplier_item_id, code, name, size, qty, unit, per_box, est_price) values ($1, 1, $2, 'JM0200', 'HOT NOODLE', '40/120G', 2, 'box', 40, 340000)`, [order[0]!.id, items.get('JM0200')]);
+  });
+}
+
 /** The made-up shop that every browser test starts with. */
 export async function seed(db: Db) {
   const now = new Date();

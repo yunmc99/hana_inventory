@@ -143,7 +143,7 @@ export async function loadInvoice(db: Db | Tx, app: App, id: string): Promise<Lo
   const early = await earlyGoods(db, app, head, rows);
   const lines = rows.map((line): LoadedLine => {
     const waiting = head.state === 'done' && line.later;
-    const asks = (checking && !blocked) || waiting ? checkLine(line, line.known).filter((kind) => !(line.later && kind === 'unknown')) : [];
+    const asks = (checking && !blocked) || waiting ? checkLine(line, line.known).filter((kind) => !(line.later && kind === 'unknown' && checking)) : [];
     const later = line.later && !line.known;
     const state = line.out ? 'out' : asks.length ? 'ask' : later ? 'later' : line.got !== null ? 'ok' : 'check';
     const day = line.countedAt && dayIn(app.timeZone, line.countedAt);

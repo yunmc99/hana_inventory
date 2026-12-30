@@ -206,6 +206,13 @@ test('새 상품으로 추가하면 상품이 생기고 재고는 아직 그대�
   expect((await t.get('/api/scan/036000291452')).json()).toMatchObject({ product: { name: '보리차' } });
 });
 
+test('새 상품을 만들면서 고친 1박스 개수가 종이에 적힌 규격보다 먼저다', async () => {
+  await two();
+  const id = await put(page([item('DR5501', 'BARLEY TEA', 2, '17.76', { size: '24/500ML' })]));
+  await say(id, (await view(id)).asks[0]!.lineId!, { create: { name: '보리차', perBox: 12 } });
+  expect((await view(id)).lines[0]).toMatchObject({ state: 'ok', perBox: 12, got: 2 });
+});
+
 test('소모품, 나중에, 상품이 아닌 줄, 다른 상품으로 다시 묶기', async () => {
   const { chips, sticks } = await two();
   const id = await put(page([item('BG10', 'PLASTIC BAG', 1, '30.00'), item('ZZ10', 'MYSTERY', 1, '10.00'), item('OF 12', 'NO GOODS', 1, '5.00'), CHIPS], { total: '84.00' }));

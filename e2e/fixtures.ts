@@ -4,8 +4,8 @@ import { STORE } from './store';
 const CONTROL = `http://127.0.0.1:${process.env.E2E_PORT ?? 4600}`;
 
 type Fixtures = {
-  /** alike: also products that wait to be joined and counted. order: also companies with an email, and what they ask. */
-  more: 'alike' | 'order' | undefined;
+  /** alike: also products that wait to be joined and counted. order: also companies with an email, and what they ask. receive: also the codes on the papers of one company. */
+  more: 'alike' | 'order' | 'receive' | undefined;
   /** Signs in. The dashboard is the first page. */
   home: Page;
   /** Signs in and opens the shelves. */

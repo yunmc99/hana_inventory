@@ -8,6 +8,7 @@ import { PdfPaper, PhonePaper } from '../../../src/receive/drawings';
 import { useOpenNew, usePdf } from '../../../src/receive/usePdf';
 import { goBack } from '../../../src/ui/back';
 import { dayText } from '../../../src/ui/date';
+import { GoLine } from '../../../src/ui/GoLine';
 import { Icon, type IconName } from '../../../src/ui/Icon';
 import { Press } from '../../../src/ui/Press';
 import { Header, OfflineBand, Problem } from '../../../src/ui/Screen';
@@ -60,6 +61,8 @@ export default function PutIn() {
   const router = useRouter();
   const online = useOnline();
   const invoices = useInvoices().data ?? [];
+  const past = invoices.filter((v) => v.state === 'done');
+  const later = past.reduce((n, v) => n + v.left, 0);
   const pdf = usePdf(useOpenNew('push'));
   const off = !online || pdf.busy;
   return (
@@ -73,6 +76,7 @@ export default function PutIn() {
           <Way name="PDF 올리기" best note={pdf.busy ? '올리고 있어요.' : '받은 파일을 골라요. 가장 정확해요.'} icon="up" busy={pdf.busy} disabled={off} onPress={pdf.pick}><PdfPaper /></Way>
           <Way name="사진 찍기" note="종이 invoice만 있을 때 써요." icon="camera" disabled={off} onPress={() => router.push('/receive/camera')}><PhonePaper /></Way>
         </View>
+        {past.length > 0 && <GoLine name="지난 입고" value={later ? `나중에 정할 것 ${later}개` : ''} onPress={() => router.push('/receive/past')} />}
       </ScrollView>
     </View>
   );

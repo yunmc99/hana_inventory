@@ -1,4 +1,4 @@
-import { artOf, countText, guessCategory, type ProductDetail, parseCount } from '@hana/core';
+import { artOf, countText, guessCategory, parseCount, type ProductDetail, type ProductInput } from '@hana/core';
 import { type ReactNode, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useAct, useCategories } from '../api/hooks';
@@ -22,6 +22,10 @@ type Props = {
   /** The product to change, or what is already known about a new one. */
   initial?: Partial<ProductDetail> & { count?: number };
   barcode?: string;
+  /** Adds it another way than on its own, and gives back its id. It has no count then, and `make` says what the button does. */
+  make?: { words: (form: Form) => string; send: (product: ProductInput) => Promise<string | null> };
+  /** The name on an English invoice, which also says what kind of goods it is. */
+  hint?: string;
   onSaved: (id: string) => void;
   /** Shown above and below the lines. Both can look at what is typed. */
   above?: (form: Form) => ReactNode;
@@ -29,7 +33,7 @@ type Props = {
 };
 
 /** Adds a product, or changes one when `initial` has an id. */
-export function ProductForm({ title, back, initial = {}, barcode, onSaved, above, below }: Props) {
+export function ProductForm({ title, back, initial = {}, barcode, make, hint = '', onSaved, above, below }: Props) {
   const { id } = initial;
   const toast = useToast();
   const online = useOnline();
@@ -42,7 +46,7 @@ export function ProductForm({ title, back, initial = {}, barcode, onSaved, above
   const [problem, setProblem] = useState<string | null>(null);
 
   // Until the person picks a category, the name says which one it is most likely.
-  const guess = chosen ? null : guessCategory(form.name, '', false);
+  const guess = chosen ? null : guessCategory(form.name, hint, false);
   const likely = guess && categories.find((c) => c.name === guess.category);
   const kind = likely ? { categoryId: likely.id, sub: likely.subs.includes(guess.sub) ? guess.sub : '' } : { categoryId: form.categoryId, sub: form.sub };
   const art = artOf(categories.find((c) => c.id === kind.categoryId)?.art ?? null, kind.sub);
@@ -63,19 +67,21 @@ export function ProductForm({ title, back, initial = {}, barcode, onSaved, above
       if (saved) {
         const change = changes(before as ProductDetail, typed.values);
         if (Object.keys(change).length) await api.write('PATCH', `/api/products/${saved}`, change);
+      } else if (make) {
+        saved = (await make.send({ ...typed.values, ...(barcode && { barcode }) })) ?? undefined;
       } else {
         const product = { ...typed.values, ...(barcode && { barcode }), ...(typed.count !== null && { count: typed.count }) };
         const made = await api.write<{ id: string }>('POST', '/api/products', product, idOf(product));
         saved = made.id;
       }
       // The product is safe by now. A photo that does not arrive must not make it look lost.
-      const lost = photo ? await sendPhoto(saved, photo).then(() => false, () => true) : false;
-      return { saved, lost };
+      const lost = photo ? !saved || (await sendPhoto(saved, photo).then(() => false, () => true)) : false;
+      return { saved: saved ?? '', lost };
     },
     {
       quiet: true,
       done: ({ saved, lost }) => {
-        toast.show(`${form.name.trim()} ${id ? '고침' : '등록함'}${lost ? '. 사진은 못 올렸어요' : ''}`);
+        toast.show(`${form.name.trim()} ${id ? '고침' : make ? '추가함' : '등록함'}${lost ? '. 사진은 못 올렸어요' : ''}`);
         onSaved(saved);
       },
     },
@@ -109,12 +115,12 @@ export function ProductForm({ title, back, initial = {}, barcode, onSaved, above
         <CategoryField {...kind} onChange={(next) => (setChosen(true), change(next))} />
         <Line label="판매가" labelWidth={96} value={form.price} onChangeText={(price) => change({ price })} inputMode="decimal" maxLength={12} placeholder="나중에 넣어도 돼요" />
         <Line label="1박스 개수" labelWidth={96} value={form.perBox} onChangeText={(perBox) => change({ perBox })} inputMode="numeric" maxLength={7} placeholder="모르면 비워 두세요" />
-        {!id && <Line label="지금 개수" labelWidth={96} value={form.count} onChangeText={(text) => change({ count: text })} inputMode="numeric" maxLength={9} placeholder="나중에 세어도 돼요" />}
+        {!id && !make && <Line label="지금 개수" labelWidth={96} value={form.count} onChangeText={(text) => change({ count: text })} inputMode="numeric" maxLength={9} placeholder="나중에 세어도 돼요" />}
         {below}
         <View style={{ height: 24 }} />
       </ScrollView>
       <Footer>
-        <Pill height={60} style={{ flex: 1 }} busy={save.isPending} disabled={!online} onPress={press}>{id ? '저장' : count === null ? '등록하기' : `등록하고 ${countText(count)}개 넣기`}</Pill>
+        <Pill height={60} style={{ flex: 1 }} busy={save.isPending} disabled={!online} onPress={press}>{id ? '저장' : make ? make.words(form) : count === null ? '등록하기' : `등록하고 ${countText(count)}개 넣기`}</Pill>
       </Footer>
     </AboveKeys>
   );

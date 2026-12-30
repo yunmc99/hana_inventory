@@ -1,4 +1,4 @@
-import type { ProductRow } from '@hana/core';
+import type { FromInvoice, ProductRow } from '@hana/core';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProductPicture } from '../art/ProductPicture';
@@ -7,10 +7,10 @@ import { MenuButton } from '../ui/Screen';
 import { color } from '../ui/theme';
 import { Title, Txt } from '../ui/Txt';
 
-type Props = { code: string; suggest: ProductRow | null; onNew: () => void; onBind: () => void; onSuggest: () => void; onClose: () => void };
+type Props = { code: string; suggest: ProductRow | null; fromInvoice: FromInvoice | null; onNew: () => void; onBind: () => void; onSuggest: () => void; onClose: () => void };
 
 /** Rises over the camera when nobody has seen this barcode before. */
-export function Unknown({ code, suggest, onNew, onBind, onSuggest, onClose }: Props) {
+export function Unknown({ code, suggest, fromInvoice, onNew, onBind, onSuggest, onClose }: Props) {
   const { top, bottom } = useSafeAreaInsets();
   return (
     <View style={StyleSheet.absoluteFill}>
@@ -21,6 +21,12 @@ export function Unknown({ code, suggest, onNew, onBind, onSuggest, onClose }: Pr
       <ScrollView style={styles.sheet} contentContainerStyle={{ flexGrow: 1, paddingTop: 26, paddingHorizontal: 20, paddingBottom: bottom + 18 }}>
         <Title size={30}>처음 보는 바코드예요</Title>
         <Txt tint={color.muted} style={{ marginTop: 4, marginBottom: 18 }}>{code}</Txt>
+        {fromInvoice && (
+          <View style={{ marginBottom: 18 }}>
+            <Txt size={18} weight={700}>{`${fromInvoice.supplier ?? ''} invoice에 있어요`.trim()}</Txt>
+            <Txt tint={color.soft}>{[fromInvoice.name, fromInvoice.size].filter(Boolean).join(', ')}</Txt>
+          </View>
+        )}
         {suggest && (
           <Press accessibilityLabel={`${[suggest.name, suggest.size].filter(Boolean).join(' ')}에 묶기`} onPress={onSuggest} style={styles.suggest}>
             <View style={{ flex: 1, paddingVertical: 14 }}>

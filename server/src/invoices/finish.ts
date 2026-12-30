@@ -16,9 +16,11 @@ export async function finishInvoice(tx: Tx, app: App, id: string): Promise<DoneV
   const invoice = await openInvoice(tx, app, id);
   if (!settled(invoice)) throw new AppError('not_settled', '아직 확인할 것이 남았어요.', 409);
 
-  const applied: Applied = { view: { stock: [], prices: [], notAdded: [], short: [] }, stock: [], receipts: [], received: [], out: [], closed: [] };
+  const applied: Applied = { view: { stock: [], prices: [], notAdded: [], short: [], waiting: [] }, stock: [], receipts: [], received: [], out: [], closed: [] };
   await apply(tx, app, invoice, invoice.lines.filter((l) => l.kind === 'item' && !l.later), applied);
-  applied.closed = await setLines(tx, Object.entries(invoice.answers.missing ?? {}).flatMap(([line, wait]) => (wait ? [] : line)), 'closed');
+  const missing = Object.entries(invoice.answers.missing ?? {});
+  applied.closed = await setLines(tx, missing.flatMap(([line, wait]) => (wait ? [] : line)), 'closed');
+  applied.view.waiting = await stillWaiting(tx, missing.flatMap(([line, wait]) => (wait ? line : [])));
 
   await tx.query(`update invoice set state = 'done', done_at = $2, applied = $3 where id = $1`, [id, app.now(), JSON.stringify(applied)]);
   await tx.query('update supplier s set invoice_layout = coalesce(v.layout, s.invoice_layout), invoice_name = coalesce(v.supplier_name, s.invoice_name) from invoice v where v.id = $1 and s.id = v.supplier_id', [id]);
@@ -77,6 +79,15 @@ async function apply(tx: Tx, app: App, invoice: Loaded, lines: LoadedLine[], app
 
 const setLines = async (tx: Tx, ids: string[], state: 'out' | 'closed') =>
   (await tx.query<{ id: string }>(`update order_line set state = $2 where id = any($1) and state = 'open' returning id`, [ids, state])).rows.map((l) => l.id);
+
+const stillWaiting = async (tx: Tx, ids: string[]) =>
+  (
+    await tx.query<DoneView['waiting'][number]>(
+      `select p.name, l.qty - l.received as qty, l.unit from order_line l join supplier_item i on i.id = l.supplier_item_id join product p on p.id = i.product_id
+       where l.id = any($1) and l.state = 'open' order by l.sort`,
+      [ids],
+    )
+  ).rows;
 
 async function receive(tx: Tx, app: App, invoice: Loaded, line: LoadedLine, early: EarlyGoods[], created: Set<string | null>, { view, ...applied }: Applied) {
   const productId = line.productId!;

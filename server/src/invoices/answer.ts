@@ -133,7 +133,9 @@ async function apply(tx: Tx, app: App, supplierId: string, line: LoadedLine, inp
   if ('create' in input) {
     const productId = await createProduct(tx, input.create, app.now());
     await set(tx, id, { answers: JSON.stringify({ ...line.answers, created: true } satisfies LineAnswers) });
-    return bind(tx, supplierId, line, productId);
+    await bind(tx, supplierId, line, productId);
+    if (input.create.perBox) await tx.query('update supplier_item set per_box = $2, per_box_ok = true where id = (select supplier_item_id from invoice_line where id = $1)', [id, input.create.perBox]);
+    return;
   }
   if ('supply' in input) return bind(tx, supplierId, line, null);
   if (input.answer === 'per_box') return tx.query('update supplier_item set per_box = $2, per_box_ok = true where id = $1', [line.itemId, input.value]);

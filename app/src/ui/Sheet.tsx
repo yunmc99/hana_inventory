@@ -17,7 +17,7 @@ export function Sheet({ label, onClose, children, pad = true }: { label: string;
           <Press accessibilityLabel="닫기" onPress={onClose} style={{ flex: 1, minHeight: top + 24 }} />
           <PanelNote />
           <View role="dialog" aria-label={label} style={[styles.sheet, { paddingBottom: bottom }]}>
-            <View style={pad && styles.pad}>{children}</View>
+            <View style={[{ flexShrink: 1 }, pad && styles.pad]}>{children}</View>
           </View>
         </AboveKeys>
       </Frame>

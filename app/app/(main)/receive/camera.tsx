@@ -26,7 +26,8 @@ export default function Camera() {
   const toast = useToast();
   const shown = useIsFocused();
   const { top, bottom } = useSafeAreaInsets();
-  const { invoice, page } = useLocalSearchParams<{ invoice?: string; page?: string }>();
+  /** `no` is the number printed on the page, when it is another one than its place. */
+  const { invoice, page, no = page } = useLocalSearchParams<{ invoice?: string; page?: string; no?: string }>();
   const [shots, setShots] = useState<Shot[]>([]);
   const [looking, setLooking] = useState(false);
   const [done, setDone] = useState(false);
@@ -60,7 +61,7 @@ export default function Camera() {
   }, [!ready, done, save.isIdle]);
 
   const saving = done || (!!invoice && shots.length > 0);
-  const hint = saving ? '사진을 보내고 있어요' : invoice ? `${page}번째 장이 다 보이게 찍어 주세요` : shots.length ? '다음 장이 있으면 이어서 찍어 주세요' : 'invoice가 다 보이게 찍어 주세요';
+  const hint = saving ? '사진을 보내고 있어요' : invoice ? `${no}번째 장이 다 보이게 찍어 주세요` : shots.length ? '다음 장이 있으면 이어서 찍어 주세요' : 'invoice가 다 보이게 찍어 주세요';
   return (
     <View style={{ flex: 1, backgroundColor: '#29343A' }}>
       <Title style={styles.unseen}>invoice 찍기</Title>

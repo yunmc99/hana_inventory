@@ -1,21 +1,11 @@
 import type { Page } from '@playwright/test';
 import { invoicePdf, invoicePhoto, smeared } from '../server/test/fixtures/invoice';
 import { call, expect, openMenu, test } from './fixtures';
+import { button, choose, heading, pdf as made, photo, printed, type Upload } from './papers';
 
-const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true }).filter({ visible: true });
-const heading = (page: Page, name: string | RegExp) => page.getByRole('heading', { name }).filter({ visible: true });
-
-// An invoice of long ago would be asked about.
-const day = new Date(Date.now() - 3 * 86_400_000);
-const date = `${day.getUTCMonth() + 1}/${day.getUTCDate()}/${day.getUTCFullYear()}`;
-const pdf = (buffer = invoicePdf([{ date }])) => ({ name: 'invoice.pdf', mimeType: 'application/pdf', buffer });
-const photo = (buffer: Buffer) => ({ name: 'page.jpg', mimeType: 'image/jpeg', buffer });
+const date = printed(3);
+const pdf = (buffer?: Buffer): Upload => ({ ...made({ date }), ...(buffer && { buffer }) });
 const good = invoicePhoto({ made: { date } });
-
-async function choose(page: Page, name: string, files: { name: string; mimeType: string; buffer: Buffer }[]) {
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button(page, name).click()]);
-  await chooser.setFiles(files);
-}
 
 async function openCamera(page: Page) {
   await openMenu(page, '입고');

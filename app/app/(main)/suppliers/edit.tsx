@@ -1,6 +1,6 @@
 import { type StopPreview, type SupplierDetail, type SupplierInput } from '@hana/core';
 import { useQuery } from '@tanstack/react-query';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useAct, useSupplier } from '../../../src/api/hooks';
@@ -20,6 +20,8 @@ import { color } from '../../../src/ui/theme';
 import { useToast } from '../../../src/ui/Toast';
 import { Txt } from '../../../src/ui/Txt';
 import { useForm } from '../../../src/ui/useForm';
+
+const homeOf = (id?: string, invoice?: string): Href => (id ? `/suppliers/${id}` : invoice ? `/receive/${invoice}` : '/suppliers');
 
 const LANGS = [['ko', '한글'], ['en', '영어']] as const;
 
@@ -44,13 +46,15 @@ function Stop({ supplier: s, onStopped, onClose }: { supplier: SupplierDetail; o
   );
 }
 
-function SupplierForm({ supplier }: { supplier?: SupplierDetail }) {
+/** `invoice`: an invoice of a company that is not one of ours yet waits for this one, and `name` is on it. */
+function SupplierForm({ supplier, invoice, name = '' }: { supplier?: SupplierDetail; invoice?: string; name?: string }) {
   const router = useRouter();
   const toast = useToast();
   const online = useOnline();
   const id = supplier?.id;
-  const { before, form, ...typed } = useForm<Form>(`supplier ${id ?? ''}`, formOf(supplier ?? EMPTY), id ? '고친 내용 버림' : '거래처 추가 안 함', () =>
-    router.push({ pathname: '/suppliers/edit', params: id ? { id } : {} }),
+  const home = homeOf(id, invoice);
+  const { before, form, ...typed } = useForm<Form>(`supplier ${id ?? invoice ?? ''}`, formOf(supplier ?? { ...EMPTY, name }), id ? '고친 내용 버림' : '거래처 추가 안 함', () =>
+    router.push({ pathname: '/suppliers/edit', params: id ? { id } : invoice ? { invoice, name } : {} }),
   );
   const [problem, setProblem] = useState<string | null>(null);
   const [stopping, setStopping] = useState(false);
@@ -75,14 +79,16 @@ function SupplierForm({ supplier }: { supplier?: SupplierDetail }) {
         return { undo: () => undoEdit.mutate(changes(input, was)) };
       }
       const added = await api.write<{ id: string }>('POST', '/api/suppliers', input, idOf(input));
-      return { undo: () => undoAdd.mutate(added.id) };
+      if (!invoice) return { undo: () => undoAdd.mutate(added.id) };
+      await api.write('POST', `/api/invoices/${invoice}/problem`, { kind: 'supplier', value: added.id });
+      return {};
     },
     {
       quiet: true,
       done: ({ undo }) => {
         typed.saved();
-        if (undo) toast.show(id ? '저장함' : `${form.name.trim()} 추가함`, undo);
-        goBack(router, id ? `/suppliers/${id}` : '/suppliers');
+        if (undo || invoice) toast.show(id ? '저장함' : `${form.name.trim()} 추가함`, undo);
+        goBack(router, home);
       },
     },
   );
@@ -96,8 +102,8 @@ function SupplierForm({ supplier }: { supplier?: SupplierDetail }) {
       <Problem>{problem ?? save.error?.message}</Problem>
       <OfflineBand />
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ flex: 1, borderTopWidth: 1, borderTopColor: color.line }}>
-        <Line label="이름" labelWidth={96} value={form.name} onChangeText={(name) => change({ name })} maxLength={60} autoFocus={!id} placeholder="invoice에 적힌 이름" />
-        <Line label="이메일" labelWidth={96} value={form.email} onChangeText={(email) => change({ email })} inputMode="email" autoCapitalize="none" autoCorrect={false} maxLength={200} autoFocus={!!id && !form.email} placeholder="발주 이메일을 받는 곳" />
+        <Line label="이름" labelWidth={96} value={form.name} onChangeText={(name) => change({ name })} maxLength={60} autoFocus={!id && !name} placeholder="invoice에 적힌 이름" />
+        <Line label="이메일" labelWidth={96} value={form.email} onChangeText={(email) => change({ email })} inputMode="email" autoCapitalize="none" autoCorrect={false} maxLength={200} autoFocus={(!!id || !!name) && !form.email} placeholder="발주 이메일을 받는 곳" />
         <View role="radiogroup" aria-label="이메일 언어" style={styles.langs}>
           <Txt tint={color.muted} style={{ width: 96 }}>이메일 언어</Txt>
           {LANGS.map(([lang, name]) => (
@@ -131,12 +137,12 @@ function SupplierForm({ supplier }: { supplier?: SupplierDetail }) {
 
 export default function EditSupplier() {
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, invoice, name } = useLocalSearchParams<{ id?: string; invoice?: string; name?: string }>();
   const supplier = useSupplier(id);
   return (
     <AboveKeys>
-      <Header title={id ? '거래처 고치기' : '거래처 추가'} size={27} back={{ label: '뒤로', go: () => goBack(router, id ? `/suppliers/${id}` : '/suppliers') }} />
-      {id ? <Loaded query={supplier}>{(s) => <SupplierForm supplier={s} />}</Loaded> : <SupplierForm />}
+      <Header title={id ? '거래처 고치기' : '거래처 추가'} size={27} back={{ label: '뒤로', go: () => goBack(router, homeOf(id, invoice)) }} />
+      {id ? <Loaded query={supplier}>{(s) => <SupplierForm supplier={s} />}</Loaded> : <SupplierForm invoice={invoice} name={name} />}
     </AboveKeys>
   );
 }

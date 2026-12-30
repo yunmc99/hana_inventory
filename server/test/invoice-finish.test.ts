@@ -85,6 +85,7 @@ test('3박스(20개입) 적혀 있고 2박스 왔으면 재고 +40, 가격은 �
     prices: [{ productId: chips, name: '새우칩', unit: 'each', before: 10_000, after: 11_000 }],
     notAdded: [],
     short: [{ name: '새우칩', qty: 1, unit: 'box' }],
+    waiting: [],
     later: 0,
   });
   expect([await stock(chips), await stock(sticks)]).toEqual([43, 43]);
@@ -241,7 +242,7 @@ test('안 온다고 한 발주는 닫히고, 온다고 한 발주는 남는다',
   await t.post(`/api/invoices/${id}/missing`, { orderLineIds: [sticksLine], wait: false });
   await t.post(`/api/invoices/${id}/missing`, { orderLineIds: [teaLine], wait: true });
   expect(await s.coming()).toHaveLength(2);
-  await finish(id);
+  expect(await finish(id)).toMatchObject({ waiting: [{ name: '보리차', qty: 1, unit: 'box' }] });
   expect(await s.coming()).toEqual(['보리차 1/1']);
   await cancel(id);
   expect(await s.coming()).toHaveLength(2);
@@ -320,6 +321,8 @@ test('나중에 정한 줄은 정하는 그때 재고와 가격이 들어간다.
   expect(await finish(id)).toMatchObject({ later: 1, stock: [{ name: '새우칩' }] });
   const list = async () => (await t.get('/api/invoices')).json()[0];
   expect(await list()).toMatchObject({ state: 'done', left: 1 });
+  // Now it can only be decided, so it asks again, with the products it may be.
+  expect(await view(id)).toMatchObject({ asks: [{ kind: 'unknown', lineId: mystery, like: [] }], lines: [{ state: 'ok' }, { state: 'ask' }] });
 
   await say(id, mystery, { bind: sticks });
   // How many a box holds is not on the paper, and nobody has said it for this code.

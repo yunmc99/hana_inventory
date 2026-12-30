@@ -8,7 +8,7 @@ import { createStore } from '../server/src/auth/account';
 import { connect, type Db } from '../server/src/db';
 import { MemoryMailer } from '../server/src/mail';
 import { migrate } from '../server/src/migrate';
-import { seed, seedAlike, seedOrder } from './seed';
+import { seed, seedAlike, seedOrder, seedReceive } from './seed';
 import { STORE } from './store';
 
 /**
@@ -30,7 +30,7 @@ await seed(first);
 await first.end();
 
 const running = new Map<string, { app: FastifyInstance; mailer: MemoryMailer; close: () => Promise<void> }>();
-const MORE: Record<string, (db: Db) => Promise<void>> = { alike: seedAlike, order: seedOrder };
+const MORE: Record<string, (db: Db) => Promise<void>> = { alike: seedAlike, order: seedOrder, receive: seedReceive };
 let made = 0;
 
 async function open(more: string | null) {

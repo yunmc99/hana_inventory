@@ -42,7 +42,7 @@ export function Scanner({ from, onProduct, close }: Props) {
   const [asking, setAsking] = useState<ProductRow | null>(null);
   // Once the barcode is on a product, on this phone or another, the camera is free again.
   const scanned = useScanned(code).data;
-  const unknown = code && scanned?.product === null ? { code, suggest: scanned.suggest } : null;
+  const unknown = code && scanned?.product === null ? { code, suggest: scanned.suggest, fromInvoice: scanned.fromInvoice } : null;
 
   const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(leaving.current), []);
@@ -94,6 +94,7 @@ export function Scanner({ from, onProduct, close }: Props) {
         <Unknown
           code={unknown.code}
           suggest={unknown.suggest}
+          fromInvoice={unknown.fromInvoice}
           onClose={() => setCode(null)}
           onNew={() => router.push({ pathname: '/scan/new', params: { code: unknown.code, from } })}
           onBind={() => router.push({ pathname: '/scan/bind', params: { code: unknown.code, from } })}

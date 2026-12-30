@@ -182,6 +182,8 @@ export interface DoneView {
   notAdded: { productId: string; name: string; count: number; why: NotAdded }[];
   /** What the invoice says and did not come. */
   short: { name: string; qty: number; unit: Unit }[];
+  /** What was ordered, is not on the invoice, and is still expected. */
+  waiting: { name: string; qty: number; unit: OrderUnit }[];
   /** Lines that still wait for somebody to say what they are. */
   later: number;
 }
