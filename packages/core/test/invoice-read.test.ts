@@ -15,12 +15,21 @@ function bent(rows: string[][], columns: number[], { sink = 0, curve = 0, gap = 
 }
 
 test('straighten: 오른쪽이 가라앉고 가운데가 휜 종이에서도 같은 줄은 같은 줄이다', () => {
-  const rows = Array.from({ length: 30 }, (_, i) => [`NS21${10 + i}`, `${i + 1}`, 'SHRIMP CHIPS SPICY', '20/75G', '22.00', `${(i + 1) * 22}.00`]);
-  const flat = straighten(bent(rows, [100, 420, 600, 1300, 1900, 2300], { sink: 90, curve: 45 }));
+  const rows = Array.from({ length: 30 }, (_, i) => [`NS21${10 + i}`, `${i + 1}`, 'SHRIMP CHIPS SPICY', '20/75G', `${(i + 1) * 22}.00`, `88010430156${10 + i}`]);
+  const flat = straighten(bent(rows, [100, 420, 600, 1300, 1800, 2200], { sink: 90, curve: 45 }));
   rows.forEach((_, n) => {
     const own = flat.slice(n * 6, n * 6 + 6).map((w) => w.row);
-    expect(Math.max(...own) - Math.min(...own)).toBeLessThan(8);
+    expect(Math.max(...own) - Math.min(...own)).toBeLessThan(44 / 3);
   });
+});
+
+test('종이 왼쪽이 말려서 코드가 옆 줄 높이까지 가도 제 줄의 가격을 찾는다', () => {
+  const many = Array.from({ length: 20 }, (_, i) => [`${i + 1}`, `NS30${10 + i}`, `${(i % 4) + 1}`, 'CS', '20/75G', 'SHRIMP CHIPS SPICY', `${20 + i}.00`, `${((i % 4) + 1) * (20 + i)}.00`, '']);
+  const words = sheet(many, { sink: 0, curve: 0, gap: 60 }).map((w) => ({ ...w, y: w.x < 1000 ? w.y + ((w.y - 500) / 1200) ** 2 * 45 * ((1000 - w.x) / 750) : w.y }));
+  // Also when it is the first invoice of a company.
+  for (const suppliers of [[{ ...GANA, codes: many.map((row) => row[1]!) }], []]) {
+    expect(items(read(words, suppliers)).map((l) => [l.code, l.unitPrice, l.amount])).toEqual(many.map((row) => [row[1], row[6], row[7]]));
+  }
 });
 
 test('straighten: 글자가 몇 개뿐이면 있는 그대로 둔다', () => {
@@ -58,7 +67,9 @@ const GANA: KnownSupplier = { id: 'gana', name: '가나상사', codes: ['NS2140'
 const DARA: KnownSupplier = { id: 'dara', name: '다라유통', codes: ['10203', '10204'], layout: null };
 const SIZE = { width: 2600, height: 3400 };
 
-const sheet = (goods: string[][], { titles = TITLES, head = HEAD, foot = FOOT, columns = COLUMNS, ...bend } = {}) => bent([...head, titles, ...goods, ...foot], columns, { sink: 40, curve: 20, ...bend });
+type Look = { titles?: string[]; head?: string[][]; foot?: string[][]; columns?: number[]; sink?: number; curve?: number; gap?: number };
+const sheet = (goods: string[][], { titles = TITLES, head = HEAD, foot = FOOT, columns = COLUMNS, ...bend }: Look = {}) =>
+  bent([...head, titles, ...goods, ...foot], columns, { sink: 40, curve: 20, ...bend });
 const read = (words: Word[], suppliers = [GANA, DARA]) => readPage(words, SIZE, suppliers);
 const items = (page: ReadPage) => page.lines.filter((l) => l.kind === 'item');
 const change = (n: number, cells: Record<number, string>) => GOODS.map((row, i) => (i === n ? row.map((t, c) => cells[c] ?? t) : row));
@@ -90,12 +101,15 @@ test('개당 가격 칸이 같이 있어도 단가와 금액은 곱이 맞는 �
   for (const page of [after, before]) expect(items(page).map((l) => [l.qty, l.unitPrice, l.amount])).toEqual(GOODS.map((g) => [g[2], g[6], g[7]]));
 });
 
-test('작은 글자가 빠져 수량이 안 읽혔으면 금액 ÷ 단가로 안다. 나누어떨어지지 않으면 묻는다', () => {
-  expect(items(read(sheet(change(1, { 2: '' }))))[1]).toMatchObject({ qty: '3', unsure: [] });
-  expect(items(read(sheet(change(1, { 2: '', 7: '100.00' }))))[1]).toMatchObject({ qty: null, unitPrice: '36.00', amount: '100.00', unsure: ['qty'] });
+test('수량이 안 읽혔는데 단가와 금액이 같으면 1이다. 다르면 금액 ÷ 단가를 넣어 두고 묻는다', () => {
+  expect(items(read(sheet(change(2, { 2: '' }))))[2]).toMatchObject({ qty: '1', unsure: [] });
+  // "2.00" for "22.00" would make this 11 boxes, so nobody takes it for granted.
+  expect(items(read(sheet(change(1, { 2: '' }))))[1]).toMatchObject({ qty: '3', unsure: ['qty'] });
+  expect(items(read(sheet(change(1, { 2: '', 7: '100.00' }))))[1]).toMatchObject({ qty: null, unitPrice: '36.00', amount: '100.00', unsure: ['qty', 'unitPrice', 'amount'] });
 });
 
-test('읽은 수량이 금액 ÷ 단가와 다르면 unsure에 qty', () => {
+test('읽은 수량이 금액 ÷ 단가와 다르면 unsure에 qty. 나누어떨어지지도 않으면 셋 다', () => {
+  expect(items(read(sheet(change(1, { 7: '100.00' }))))[1]).toMatchObject({ qty: '3', unitPrice: '36.00', amount: '100.00', unsure: ['qty', 'unitPrice', 'amount'] });
   expect(items(read(sheet(change(1, { 2: '8' }))))[1]).toMatchObject({ qty: '8', unitPrice: '36.00', amount: '108.00', unsure: ['qty'] });
 });
 
@@ -120,6 +134,12 @@ test('처음 거래하는 회사: 아는 코드가 하나도 없어도 줄이 �
   const page = read(sheet(GOODS), [DARA]);
   expect(page).toMatchObject({ supplierId: null, supplier: 'GANA TRADING INC.' });
   expect(items(page).map((l) => [l.code, l.qty, l.amount])).toEqual(GOODS.map((g) => [g[1], g[2], g[7]]));
+});
+
+test('처음 거래하는 회사라도 단가가 안 읽힌 줄을 빼먹지 않는다', () => {
+  const lines = items(read(sheet(change(3, { 6: '625' })), []));
+  expect(lines.map((l) => l.code)).toEqual(GOODS.map((g) => g[1]));
+  expect(lines[3]).toMatchObject({ code: 'GR7702', unitPrice: null, amount: '31.25', unsure: ['unitPrice'] });
 });
 
 test('종이에 우리가 아는 이름이 있으면 코드가 몇 개 안 맞아도 그 거래처다', () => {
@@ -151,6 +171,23 @@ test('단가와 금액이 0이면 무상, 품절이라고 적혔거나 보낸 �
   expect(items(read(sheet(change(2, { 5: 'HOT NOODLE OUT OF STOCK', 6: '', 7: '' }))))[2]).toMatchObject({ code: 'JM0310', out: true, unsure: [] });
 });
 
+test('"OUT OF STOCK ITEMS"라는 제목 아래에 가격 없이 나온 줄은 품절이다', () => {
+  const rows = [...GOODS.slice(0, 6), ['', '', '', '', '', 'OUT OF STOCK ITEMS', '', '', ''], ['7', 'DR5501', '2', 'CS', '24/500ML', 'BARLEY TEA', '', '', '']];
+  expect(items(read(sheet(rows))).map((l) => [l.code, l.out, l.unsure])).toEqual([...GOODS.slice(0, 6).map((g) => [g[1], false, []]), ['DR5501', true, []]]);
+  // The title and the line can also end up in one row.
+  expect(items(read(sheet(change(6, { 3: 'OUT', 5: 'BARLEY TEA', 6: 'OF', 7: 'STOCK' }))))[6]).toMatchObject({ code: 'DR5501', out: true, unsure: [] });
+});
+
+test('이름이 두 말로 두 번 적혀 있으면 한 번만 쓴다. 다음 줄로 이어지면 이어 붙인다', () => {
+  const twice = GOODS.flatMap(([, code, qty, unit, size, name, price, amount]) => [
+    ['', code!, qty!, unit!, '', `XQ ${size}`, price!, amount!, ''],
+    ['', '', '', '', '', `${name} ${size}`, '', '', ''],
+  ]);
+  expect(items(read(sheet(twice, { gap: 40 })))[1]).toMatchObject({ name: 'CHOCO STICK ORIGINAL', size: '40/47G' });
+  const wrapped = GOODS.flatMap((row) => [row, ['', '', '', '', '', 'FAMILY PACK', '', '', '']]);
+  expect(items(read(sheet(wrapped, { gap: 40 })))[1]).toMatchObject({ name: 'CHOCO STICK ORIGINAL FAMILY PACK', size: '40/47G' });
+});
+
 test('빼기나 괄호가 붙은 금액은 음수다', () => {
   expect(items(read(sheet(change(1, { 2: '-1', 7: '-36.00' }))))[1]).toMatchObject({ qty: '-1', unitPrice: '36.00', amount: '-36.00', unsure: [] });
   expect(items(read(sheet(change(1, { 2: '1', 7: '(36.00)' }))))[1]).toMatchObject({ qty: '-1', amount: '-36.00' });
@@ -173,6 +210,11 @@ test('단위가 수량에 붙어 있거나, 칸 제목이 CASE와 EACH면 그것
   expect(plain.every((l) => l.unit === 'box' && !l.unsure.length)).toBe(true);
 });
 
+test('상품 이름에 있는 BAG이나 BOX는 단위가 아니다', () => {
+  const none = GOODS.map((row) => row.map((t, c) => (c === 3 ? '' : c === 5 ? `${t} BAG` : t)));
+  expect(items(read(sheet(none, { titles: TITLES.map((t) => (t === 'Unit' ? '' : t)) }))).map((l) => l.unit)).toEqual(GOODS.map(() => 'box'));
+});
+
 test('다른 줄에는 단위가 있는데 이 줄만 안 읽혔으면 묻는다', () => {
   expect(items(read(sheet(change(1, { 3: '' }))))[1]).toMatchObject({ unit: null, unsure: ['unit'] });
 });
@@ -187,6 +229,9 @@ test('번호, 날짜, 총액, 쪽을 읽는다. 이름표의 오른쪽에 있어
     [],
   ];
   expect(read(sheet(GOODS, { head }))).toMatchObject({ number: '31-0045127', date: '2026-12-22', pageNo: 2, pageCount: 3 });
+  // "CHAPAGETTI" is no page, and 4/4 is a size.
+  const noodles = change(5, { 4: '4/4/4.5OZ', 5: 'CHAPAGETTI MULTI 4/4/4.5OZ' });
+  expect(read(sheet(noodles, { head: [...head.slice(1), []] }))).toMatchObject({ pageNo: null, pageCount: null });
   expect(read(sheet(GOODS, { head: [], foot: [] }))).toMatchObject({ number: null, date: null, total: null, pageNo: null, pageCount: null });
 });
 

@@ -29,27 +29,39 @@ function slopes(words: Word[], size: number): (x: number, y: number) => number {
   const usual = Math.tan(median(words.map((w) => w.tilt)));
   // A short word leans whichever way its letters happen to end.
   let points = words
-    .filter((w) => w.w > 3.5 * w.h)
-    .map((w) => ({ x: w.x / size, y: w.y / size, slope: Math.tan(w.tilt), weight: w.w }))
-    .filter((p) => Math.abs(p.slope - usual) < 0.12);
+    .filter((w) => w.w > 3 * w.h)
+    .map((w) => ({ x: w.x / size, y: w.y / size, is: Math.tan(w.tilt), weight: w.w }))
+    .filter((p) => Math.abs(p.is - usual) < 0.12);
   if (points.length < 12) return () => usual;
-  let curve: number[] = [];
-  const at = (x: number, y: number) => terms(x, y).reduce((sum, term, i) => sum + term * curve[i]!, 0);
-  for (let round = 0; round < 4; round++) {
-    curve = fit(points);
-    const off = points.map((p) => Math.abs(at(p.x, p.y) - p.slope));
-    const limit = Math.max(0.012, 2.5 * median(off));
-    const kept = points.filter((_, i) => off[i]! < limit);
-    if (kept.length < 12) break;
-    points = kept;
-  }
+  const at = surface(points, 0.012);
   return (x, y) => at(x / size, y / size);
+}
+
+interface Point {
+  x: number;
+  y: number;
+  is: number;
+  weight: number;
 }
 
 const terms = (x: number, y: number) => [1, x, y, x * y, x * x, y * y];
 
-/** Weighted least squares. The last addition keeps it sane when all words stand in one place. */
-function fit(points: { x: number; y: number; slope: number; weight: number }[]): number[] {
+/** One smooth surface through all the points. Those further off than most, and than `loose`, do not count. */
+function surface(points: Point[], loose: number): (x: number, y: number) => number {
+  let kept = points;
+  let factors: number[] = [];
+  const at = (x: number, y: number) => terms(x, y).reduce((sum, term, i) => sum + term * factors[i]!, 0);
+  for (let round = 0; round < 4 && kept.length >= 12; round++) {
+    factors = fit(kept);
+    const off = kept.map((p) => Math.abs(at(p.x, p.y) - p.is));
+    const limit = Math.max(loose, 2.5 * median(off));
+    kept = kept.filter((_, i) => off[i]! < limit);
+  }
+  return at;
+}
+
+/** Weighted least squares. The last addition keeps it sane when all points stand in one place. */
+function fit(points: Point[]): number[] {
   const n = 6;
   const m = Array.from({ length: n }, () => new Array<number>(n + 1).fill(0));
   const total = points.reduce((sum, p) => sum + p.weight, 0);
@@ -57,7 +69,7 @@ function fit(points: { x: number; y: number; slope: number; weight: number }[]):
     const t = terms(p.x, p.y);
     for (let i = 0; i < n; i++) {
       for (let j = 0; j < n; j++) m[i]![j]! += (t[i]! * t[j]! * p.weight) / total;
-      m[i]![n]! += (t[i]! * p.slope * p.weight) / total;
+      m[i]![n]! += (t[i]! * p.is * p.weight) / total;
     }
   }
   for (let i = 1; i < n; i++) m[i]![i]! += 1e-6;
@@ -78,4 +90,50 @@ export function median(numbers: number[]): number {
   if (!numbers.length) return 0;
   const sorted = [...numbers].sort((a, b) => a - b);
   return sorted[Math.floor(sorted.length / 2)]!;
+}
+
+/** One word of a line. Words that stand close together come as one from the reader, so their places are worked out. */
+export interface Piece {
+  t: string;
+  left: number;
+  right: number;
+  /** The middle. */
+  x: number;
+  row: number;
+  h: number;
+  from: Straight;
+}
+
+export function pieces(words: Straight[]): Piece[] {
+  return words.flatMap((from) => {
+    const text = from.t.normalize('NFKC');
+    const start = from.x - from.w / 2;
+    const letter = from.w / Math.max(text.length, 1);
+    return [...text.matchAll(/\S+/g)].map((m) => {
+      const [left, right] = [start + m.index * letter, start + (m.index + m[0].length) * letter];
+      return { t: m[0], left, right, x: (left + right) / 2, row: from.row, h: from.h, from };
+    });
+  });
+}
+
+/**
+ * Moves the lines of a table onto the codes that begin them. Near the edges paper bends more than its words tell, so
+ * the prices of the lowest lines can end up beside the wrong code. The lines that already fit show how the rest runs on.
+ */
+export function settle(all: Piece[], codes: Piece[], inLines: Piece[]): void {
+  const rows = codes.map((c) => c.row).sort((a, b) => a - b);
+  const apart = median(rows.slice(1).map((row, i) => row - rows[i]!));
+  if (rows.length < 5 || !apart) return;
+  const size = Math.max(...all.map((p) => Math.max(p.right, p.row)));
+  for (let round = 0; round < 6; round++) {
+    const points: Point[] = codes.map((c) => ({ x: c.x / size, y: c.row / size, is: 0, weight: 1 }));
+    for (const p of inLines) {
+      const off = rows.reduce((least, row) => (Math.abs(p.row - row) < Math.abs(least) ? p.row - row : least), Infinity);
+      if (Math.abs(off) < 0.3 * apart) points.push({ x: p.x / size, y: (p.row - off) / size, is: off, weight: 1 });
+    }
+    if (points.length < codes.length + 12) return;
+    const off = surface(points, 0.06 * apart);
+    const own = new Set(codes);
+    for (const p of all) if (!own.has(p)) p.row -= off(p.x / size, p.row / size);
+  }
 }

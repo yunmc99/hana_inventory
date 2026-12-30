@@ -3,6 +3,7 @@ export * from './barcode';
 export * from './category';
 export * from './invoice';
 export * from './invoice-lines';
+export * from './invoice-read';
 export * from './money';
 export * from './order';
 export * from './order-mail';
