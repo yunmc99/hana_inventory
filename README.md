@@ -4,7 +4,7 @@ A Korean-language inventory and purchasing app for a single Korean grocery store
 
 The store's register runs on [Clover](https://www.clover.com/) POS. The first version works on its own and keeps its own stock counts. Connecting it to Clover is a later step.
 
-> **Status: design approved, implementation plan written.** There is no application code yet. This document describes what the app is for and what the first version will do.
+> **Status: stage 1 of 3 is built.** Login, inventory, scanning, product grouping, the first count, and settings work. Ordering and invoice receiving come next. The app has not been tried in the store yet.
 
 ## Why
 
@@ -59,11 +59,32 @@ The first version is for one store. Until Clover is connected, a sale at the reg
 - [x] Agree on the workflow and data design ([design doc, in Korean](docs/superpowers/specs/2026-12-29-mart-inventory-app-design.md))
 - [x] Choose the screen designs, one screen at a time
 - [x] Write the implementation plans (in Korean)
-- [ ] Stage 1, stock: login, inventory, scanning, product grouping, first count ([plan](docs/superpowers/plans/2026-12-29-1-stock.md))
+- [x] Stage 1, stock: login, inventory, scanning, product grouping, first count ([plan](docs/superpowers/plans/2026-12-29-1-stock.md))
 - [ ] Stage 2, ordering: dashboard, price comparison, order emails ([plan](docs/superpowers/plans/2026-12-29-2-order.md))
 - [ ] Stage 3, receiving: invoice PDFs and photos, checklist, stock and price updates ([plan](docs/superpowers/plans/2026-12-29-3-receive.md))
 - [ ] Try it in the store on real phones and adjust
 - [ ] Later: connect Clover so that sales lower the stock ([outline](docs/superpowers/plans/2026-12-29-4-clover-later.md))
+
+## Running it
+
+The server, the web app, the database, and a daily backup start together with Docker. The phone app opens in Expo Go until it is published.
+
+```bash
+cp .env.example .env
+```
+
+```bash
+docker compose up -d --build
+```
+
+[docs/run.md](docs/run.md) (in Korean) covers the store account, loading the supplier table, opening the app on a phone, and putting a backup back.
+
+| Folder | What is in it |
+|---|---|
+| `app` | The Expo app for Android, iPhone, and the web |
+| `server` | The Fastify API and its PostgreSQL migrations |
+| `packages/core` | Calculations both sides share: barcodes, pack sizes, money, Korean text |
+| `e2e` | Browser tests against the exported web app and a real server |
 
 ## Data and privacy
 

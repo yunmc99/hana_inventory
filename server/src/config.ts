@@ -19,3 +19,8 @@ export const config = () => ({
 export function databaseUrl() {
   return need('DATABASE_URL');
 }
+
+/** Where backups go. The folder is outside git. */
+export function backupDir() {
+  return resolve(process.env.BACKUP_DIR || '../backups');
+}

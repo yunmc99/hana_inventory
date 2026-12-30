@@ -9,7 +9,9 @@
     "test": "vitest run",
     "typecheck": "tsc -p .",
     "account": "tsx --env-file-if-exists=../.env scripts/account.ts",
-    "import": "tsx --env-file-if-exists=../.env scripts/import.ts"
+    "import": "tsx --env-file-if-exists=../.env scripts/import.ts",
+    "backup": "tsx --env-file-if-exists=../.env scripts/backup.ts",
+    "restore": "tsx --env-file-if-exists=../.env scripts/restore.ts"
   },
   "dependencies": {
     "@fastify/multipart": "^10.1.10",

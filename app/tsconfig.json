@@ -1,5 +1,22 @@
 {
   "extends": "../tsconfig.base.json",
-  "compilerOptions": { "jsx": "react-jsx", "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["jest", "node"], "customConditions": ["react-native"] },
-  "include": ["app", "src", "expo-env.d.ts"]
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "jest",
+      "node"
+    ],
+    "customConditions": [
+      "react-native"
+    ]
+  },
+  "include": [
+    "app",
+    "src"
+  ]
 }

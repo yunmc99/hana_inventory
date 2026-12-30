@@ -1,0 +1,43 @@
+name: test
+on: push
+
+permissions:
+  contents: read
+
+env:
+  TEST_DATABASE_URL: postgres://hana:hana@localhost:5432/postgres
+  EXPO_NO_TELEMETRY: 1
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    services: &services
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: hana, POSTGRES_PASSWORD: hana }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U hana" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  browser:
+    runs-on: ubuntu-latest
+    services: *services
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build .

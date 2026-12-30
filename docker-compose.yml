@@ -1,11 +1,45 @@
+# docker compose up -d --build   starts everything
+# docker compose up -d db        starts only the database, for working on the code
 services:
   db:
-    image: postgres:16
+    image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: hana
       POSTGRES_PASSWORD: hana
       POSTGRES_DB: hana
+    # Only this computer can reach it.
     ports: ["127.0.0.1:5432:5432"]
     volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "hana"]
+      interval: 5s
+      retries: 20
+
+  server: &server
+    build: .
+    image: hana
+    restart: unless-stopped
+    depends_on: { db: { condition: service_healthy } }
+    environment: &settings
+      DATABASE_URL: postgres://hana:hana@db:5432/${DB_NAME:-hana}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      TZ: ${TZ:-UTC}
+    ports: ["8080:8080"]
+
+  backup:
+    <<: *server
+    command: ["node", "--import", "tsx", "scripts/backup.ts", "--daily"]
+    environment:
+      <<: *settings
+      BACKUP_DIR: /backups
+    ports: []
+    volumes: ["./backups:/backups"]
+    # The folder on the computer belongs to whoever started Docker.
+    user: root
+    healthcheck: { disable: true }
+
 volumes:
   db:
