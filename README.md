@@ -23,7 +23,7 @@ The register tracks what is sold, but it does not know that two barcodes are the
 | 5 | **Invoice receiving** | A PDF received by email, or a photo of the paper, is read into a checklist. A product the app has not seen before can be joined to a similar one or added as new with a name and category. Once the owner confirms it, stock and the latest purchase prices update together. |
 | 6 | **Barcode scanning** | Scanning any barcode in a group with the phone camera opens the product under the name it was first registered with. From there the owner can check and update the quantity and see past orders, newest first. Unknown barcodes can be added as new products. |
 | 7 | **Purchase orders by email** | The owner sets quantities, the app sorts the order by supplier, and each supplier gets its own order email, written in Korean. |
-| 8 | **Inventory by category** | The full inventory opens as broad categories such as snacks, drinks, and noodles. Tapping one shows its products and quantities, and a search bar at the top finds any product by name or barcode. |
+| 8 | **Inventory by category** | The full inventory opens as broad categories such as snacks, drinks, and noodles. Tapping one shows its products and quantities, and a search bar at the top finds any product by name or barcode. Categories can be renamed, added, and deleted, and many products can be moved, stopped, or deleted at once. |
 
 After login the app opens on the dashboard. A drawer menu on the right leads to the other screens.
 
@@ -62,6 +62,7 @@ The first version is for one store. Until Clover is connected, a sale at the reg
 - [x] Stage 1, stock: login, inventory, scanning, product grouping, first count ([plan](docs/superpowers/plans/2026-12-29-1-stock.md))
 - [x] Stage 2, ordering: dashboard, price comparison, order emails ([plan](docs/superpowers/plans/2026-12-29-2-order.md))
 - [x] Stage 3, receiving: invoice PDFs and photos, checklist, stock and price updates ([plan](docs/superpowers/plans/2026-12-29-3-receive.md), [reading trial, in Korean](docs/read-test.md))
+- [x] Tidying: edit categories, add products from inside one, and change many products at once ([plan](docs/superpowers/plans/2026-12-30-5-tidy.md))
 - [ ] Try it in the store on real phones and adjust
 - [ ] Later: connect Clover so that sales lower the stock ([outline](docs/superpowers/plans/2026-12-29-4-clover-later.md))
 

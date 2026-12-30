@@ -119,6 +119,8 @@ test('다른 휴대폰이 먼저 고쳤으면 저장하지 않고 알려준다',
 
 test('카테고리 정리에서 새 카테고리를 만들고, 설정에서도 같은 화면으로 온다', async ({ shop }) => {
   await button(shop, '고치기').click();
+  // The page before has a button of that name too.
+  await expect(heading(shop, '카테고리 정리')).toBeVisible();
   await button(shop, '카테고리 추가').click();
   await shop.getByLabel('카테고리 이름').fill('건강식품');
   await button(shop, '추가하기').click();
