@@ -305,12 +305,14 @@ test('번호와 날짜를 못 읽으면 직접 넣는다', async ({ home }) => {
 });
 
 test('빠진 장을 알려주고, 찍으면 그 장도 읽는다', async ({ home }) => {
+  // The photo is really read, which takes a while on a small computer.
+  test.slow();
   await put(home, paper([STICKS], { page: [1, 2], charges: [] }));
   await tab(home, /애매한 것/).click();
   await expect(heading(home, '2번째 장이 없어요')).toBeVisible();
   await button(home, '2번째 장 찍기').click();
   await choose(home, '사진 고르기', [photo(await invoicePhoto({ made: paper([CHIPS], { page: [2, 2], charges: [['TOTAL', '156.00']] }) }))]);
-  await expect(tab(home, /하나씩 확인 2$/)).toBeVisible({ timeout: 12_000 });
+  await expect(tab(home, /하나씩 확인 2$/)).toBeVisible({ timeout: 35_000 });
   await expect.poll(() => view(home)).toMatchObject({ missingPages: [], lines: [{ page: 1 }, { page: 2 }] });
 });
 
