@@ -8,7 +8,9 @@ import type { Db } from './db';
 import { AppError } from './errors';
 import { fileRoutes } from './files/routes';
 import type { Mailer } from './mail';
+import { moveRoutes } from './products/move';
 import { productRoutes } from './products/routes';
+import { setupRoutes } from './setup/routes';
 import { stockRoutes } from './stock/routes';
 
 export interface Deps {
@@ -52,6 +54,8 @@ export function buildApp(deps: Deps): FastifyInstance {
   authRoutes(app);
   categoryRoutes(app);
   productRoutes(app);
+  moveRoutes(app);
+  setupRoutes(app);
   stockRoutes(app);
   fileRoutes(app);
   return app;

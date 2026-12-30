@@ -61,7 +61,15 @@ export function productRoutes(app: FastifyInstance) {
   });
 
   app.get('/api/products/:id', async (req) => {
-    const found = await productDetail(app.db, idParam(req));
+    // A product that was joined into another opens the one it became.
+    const { rows } = await app.db.query<{ id: string }>(
+      `with recursive r as (
+         select id, merged_into from product where id = $1
+         union all select p.id, p.merged_into from product p join r on p.id = r.merged_into
+       ) select id from r where merged_into is null`,
+      [idParam(req)],
+    );
+    const found = rows[0] && (await productDetail(app.db, rows[0].id));
     if (!found) throw notFound();
     return found;
   });

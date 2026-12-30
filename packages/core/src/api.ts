@@ -91,10 +91,28 @@ export interface ProductDetail extends ProductRow {
 
 export type ScanResult = { product: ProductDetail } | { product: null; key: string; suggest: ProductRow | null };
 
+/** Products that may all be the same one. A person decides. */
+export interface MergeGroup {
+  id: string;
+  name: string;
+  size: string;
+  art: Art;
+  rows: { productId: string; supplier: string; name: string; size: string; stock: number | null; differs: boolean }[];
+}
+
+export interface SetupCount {
+  total: number;
+  done: number;
+  categories: { id: string; name: string; art: Art; left: number }[];
+  /** The next products to count, 50 at most. */
+  rows: ProductRow[];
+}
+
 export interface StockResult {
   before: number | null;
   after: number | null;
   delta: number;
+  /** True when the change would have gone below 0 and stopped there. */
   clipped: boolean;
   movementId: number | null;
 }

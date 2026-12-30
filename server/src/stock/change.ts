@@ -1,17 +1,10 @@
-import { MAX_COUNT } from '@hana/core';
+import { MAX_COUNT, type StockResult } from '@hana/core';
 import type { Tx } from '../db';
 import { AppError } from '../errors';
 
 export type StockReason = 'first_count' | 'adjust' | 'undo' | 'register' | 'merge' | 'receive' | 'receive_cancel';
 
-export interface StockChange {
-  before: number | null;
-  after: number | null;
-  delta: number;
-  /** True when the change would have gone below 0 and stopped there. */
-  clipped: boolean;
-  movementId: number | null;
-}
+export type StockChange = StockResult;
 
 /** `add` moves from the current count. `set` replaces it; null means "not counted". */
 type Change = { productId: string; reason: StockReason; ref?: string; at: Date } & ({ add: number } | { set: number | null });
