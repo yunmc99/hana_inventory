@@ -69,6 +69,8 @@ export function createApi({ baseUrl, getToken, onSignedOut, newId, fetch = globa
 
   return {
     get: <T>(url: string) => call<T>('GET', url, {}),
+    /** Where a photo is, and what has to be sent along to be allowed to see it. */
+    file: (id: string) => ({ uri: `${baseUrl}/api/files/${id}`, headers: { authorization: `Bearer ${getToken()}` } }),
     write: <T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, body?: unknown) => {
       const text = body === undefined ? undefined : JSON.stringify(body);
       return send<T>(method, url, text === undefined ? {} : { 'content-type': 'application/json' }, text, `${method} ${url} ${text ?? ''}`);

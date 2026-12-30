@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { codeKey, nameKey, similarity, tidyName } from '../src';
+import { codeKey, nameKey, ro, similarity, tidyName } from '../src';
 
 test('상품코드는 공백과 대소문자를 안 가린다', () => {
   expect(codeKey(' ns 2140 ')).toBe('NS2140');
@@ -33,4 +33,13 @@ test('거래처 품명에서 상품 이름만 남긴다', () => {
     ['12/16oz', '12/16oz'],
   ];
   for (const [from, to] of cases) expect(tidyName(from), from).toBe(to);
+});
+
+test('ro: 받침에 따라 "로"나 "으로"를 붙인다', () => {
+  expect(ro('얼큰 라면')).toBe('얼큰 라면으로');
+  expect(ro('배 주스')).toBe('배 주스로');
+  expect(ro('생강물')).toBe('생강물로');
+  expect(ro('라면 (매운맛)')).toBe('라면 (매운맛)으로');
+  expect(ro('비타민 3')).toBe('비타민 3으로');
+  expect(ro('콜라 500ml')).toBe('콜라 500ml로');
 });

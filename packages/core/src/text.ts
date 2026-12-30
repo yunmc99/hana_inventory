@@ -47,3 +47,12 @@ export function similarity(a: string, b: string): number {
   }
   return total ? (2 * shared) / total : 0;
 }
+
+/** The word with the particle that means "to": 라면으로, 주스로. */
+export function ro(word: string): string {
+  const last = word.replace(/[^\p{L}\p{N}]+$/u, '').at(-1) ?? '';
+  const code = last.charCodeAt(0) - 0xac00;
+  // Syllables come in groups of 28 by their final sound: 0 is none and 8 is ㄹ.
+  const closed = code >= 0 && code < 11_172 ? ![0, 8].includes(code % 28) : /[036]/.test(last);
+  return `${word}${closed ? '으로' : '로'}`;
+}

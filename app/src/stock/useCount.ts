@@ -23,6 +23,8 @@ export function useCount(stock: number | null) {
     n,
     change,
     problem,
+    /** The person has typed or pressed something that is not saved. */
+    touched: typed !== null || added !== 0,
     type: setTyped,
     add(by: number) {
       if (typed === null && stock !== null) setAdded(clamp(stock + added + by) - stock);

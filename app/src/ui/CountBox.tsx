@@ -17,6 +17,9 @@ export function CountBox({ count, perBox, label = '지금 개수', autoFocus, on
     { by: 1, text: '+1', name: '1개 더하기', wide: 1 },
     ...(cased ? [{ by: perBox, text: '+1박스', name: '1박스 더하기', wide: 1.35 }] : []),
   ];
+  const now = count.n === null ? '아직 안 셌어요' : cased ? boxText(count.n, perBox) : null;
+  const box = cased ? `1박스에 ${countText(perBox)}개` : '1박스에 몇 개인지 몰라요';
+  const words = count.n === null && count.touched ? '개수를 넣어 주세요' : [now, box].filter(Boolean).join(', ');
   return (
     <View>
       <TextInput
@@ -35,7 +38,7 @@ export function CountBox({ count, perBox, label = '지금 개수', autoFocus, on
         style={styles.input}
       />
       <Txt role={count.problem ? 'alert' : undefined} center tint={count.problem ? color.warn : color.muted} weight={count.problem ? 600 : 500} style={{ marginTop: 10, marginBottom: 14 }}>
-        {count.problem ?? (cased ? `${boxText(count.n ?? 0, perBox)}, 1박스에 ${countText(perBox)}개` : '1박스에 몇 개인지 몰라요')}
+        {count.problem ?? words}
       </Txt>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {steps.map((s) => (

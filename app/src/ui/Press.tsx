@@ -9,10 +9,12 @@ export const Press = ({ style, ...rest }: Omit<PressableProps, 'style'> & { styl
   <Pressable accessibilityRole="button" {...rest} style={({ pressed }) => [style, pressed && { opacity: 0.6 }]} />
 );
 
-type PillProps = { children: string; onPress: () => void; label?: string; tone?: 'dark' | 'light' | 'warn'; icon?: IconName; disabled?: boolean; busy?: boolean; height?: number; size?: number; style?: StyleProp<ViewStyle> };
+type PillProps = { children: string; onPress: () => void; label?: string; tone?: 'dark' | 'light' | 'white' | 'warn'; icon?: IconName; disabled?: boolean; busy?: boolean; height?: number; size?: number; style?: StyleProp<ViewStyle> };
+
+const TONES = { dark: [color.ink, color.white], light: [color.air, color.ink], white: [color.white, color.ink], warn: [color.warnGround, color.warn] } as const;
 
 export function Pill({ children, onPress, label, tone = 'dark', icon, disabled, busy, height = 58, size = 19, style }: PillProps) {
-  const [back, ink] = tone === 'dark' ? [color.ink, color.white] : tone === 'warn' ? [color.warnGround, color.warn] : [color.air, color.ink];
+  const [back, ink] = TONES[tone];
   const off = disabled || busy;
   return (
     <Press accessibilityLabel={label ?? children} accessibilityState={{ disabled: !!off, busy: !!busy }} disabled={off} onPress={onPress} style={[styles.pill, { height, borderRadius: height / 2, backgroundColor: off ? color.off : back }, style]}>

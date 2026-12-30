@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
-import { Modal, StyleSheet, View } from 'react-native';
-import { usePathname, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Modal, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import { useFocusEffect, usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOnline } from '../api/session';
 import { OFFLINE } from '../api/client';
 import { MENU, Menu } from './Menu';
 import { IconButton } from './Press';
 import { color, MAX_WIDTH } from './theme';
+import { useToast } from './Toast';
 import { Title, Txt } from './Txt';
 
 /** Keeps the width of a phone on bigger screens. */
@@ -17,14 +18,14 @@ export const Frame = ({ children, back = color.white }: { children: ReactNode; b
   </View>
 );
 
-export function MenuButton() {
+export function MenuButton({ tint, style }: { tint?: string; style?: StyleProp<ViewStyle> }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
   const path = usePathname();
   const close = () => setOpen(false);
   return (
     <>
-      <IconButton icon="menu" label="메뉴 열기" onPress={() => setOpen(true)} />
+      <IconButton icon="menu" label="메뉴 열기" tint={tint} onPress={() => setOpen(true)} style={style} />
       <Modal visible={open} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
         <Frame back="transparent">
           <Menu items={MENU.filter((m) => m.ready)} current={path} onClose={close} onGo={(href) => router.navigate(href)} />
@@ -50,6 +51,14 @@ export function Header({ title, size = 30, back, right = <MenuButton />, childre
   );
 }
 
+/** The buttons that stay at the bottom while the page above them moves. */
+export function Footer({ children }: { children: ReactNode }) {
+  const { bottom } = useSafeAreaInsets();
+  const { lift } = useToast();
+  useFocusEffect(useCallback(() => (lift(1), () => lift(-1)), [lift]));
+  return <View style={[styles.footer, { paddingBottom: bottom + 18 }]}>{children}</View>;
+}
+
 export function OfflineBand() {
   if (useOnline()) return null;
   return (
@@ -71,5 +80,6 @@ const styles = StyleSheet.create({
   outside: { flex: 1, alignItems: 'center' },
   frame: { flex: 1, width: '100%', maxWidth: MAX_WIDTH, overflow: 'hidden' },
   bar: { flexDirection: 'row', alignItems: 'center', paddingRight: 8, minHeight: 48 },
+  footer: { flexDirection: 'row', gap: 10, paddingTop: 12, paddingHorizontal: 16, backgroundColor: color.white, boxShadow: '0 -10px 24px rgba(29,43,42,0.08)' },
   band: { paddingVertical: 12, paddingHorizontal: 20, backgroundColor: color.warnGround },
 });

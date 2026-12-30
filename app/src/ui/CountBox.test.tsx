@@ -78,3 +78,12 @@ test('안 센 상품은 빈 칸으로 시작하고, 버튼을 누르면 0부터 
   await press('1개 더하기');
   expect(change()).toEqual({ set: 1 });
 });
+
+test('안 센 상품에 0개라고 말하지 않는다', async () => {
+  await render(<Try stock={null} perBox={4} />);
+  expect(screen.getByText('아직 안 셌어요, 1박스에 4개')).toBeTruthy();
+  await press('1개 더하기');
+  expect(screen.getByText('1개, 1박스에 4개')).toBeTruthy();
+  await fireEvent.changeText(box(), '');
+  expect(screen.getByText('개수를 넣어 주세요')).toBeTruthy();
+});

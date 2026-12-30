@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useProduct, useSaveStock } from '../api/hooks';
 import { useOnline } from '../api/session';
-import { ProductArt } from '../art/ProductArt';
+import { ProductPicture } from '../art/ProductPicture';
 import { CountBox } from '../ui/CountBox';
 import { dayText } from '../ui/date';
 import { Pill } from '../ui/Press';
@@ -32,7 +32,7 @@ export function CountSheet({ product: row, onClose }: { product: ProductRow; onC
       <View style={styles.top}>
         <Title size={product.name.length > 14 ? 22 : 27} weight={700} numberOfLines={2}>{product.name}</Title>
         <Txt line={1.6}>{product.size}</Txt>
-        <View style={{ position: 'absolute', right: 22, bottom: -2 }}><ProductArt art={product.art} id={product.id} width={90} /></View>
+        <View style={{ position: 'absolute', right: 22, bottom: 0 }}><ProductPicture product={product} width={90} /></View>
       </View>
       <OfflineBand />
       <View style={{ paddingTop: 18, paddingHorizontal: 20, paddingBottom: 22 }}>

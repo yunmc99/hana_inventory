@@ -2,7 +2,7 @@ import { countText, type ProductRow } from '@hana/core';
 import { type ReactElement, type ReactNode, useMemo } from 'react';
 import { FlatList, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ProductArt } from '../art/ProductArt';
+import { ProductPicture } from '../art/ProductPicture';
 import { Press } from '../ui/Press';
 import { Shade } from '../ui/Shade';
 import { color, MAX_WIDTH } from '../ui/theme';
@@ -45,7 +45,7 @@ export const PRODUCT_LABEL = 92;
 export const ProductCell = ({ product: p, onPress }: { product: ProductRow; onPress: () => void }) => (
   <Press testID="goods" accessibilityLabel={[p.name, p.size, stockText(p.stock)].filter(Boolean).join(' ')} onPress={onPress} style={{ alignItems: 'center' }}>
     <View style={[styles.stand, { height: PRODUCT_AIR }]}>
-      <ProductArt art={p.art} id={p.id} width={68} style={{ marginBottom: -2 }} />
+      <ProductPicture product={p} width={68} />
     </View>
     <View style={{ height: PRODUCT_LABEL, paddingTop: 6, paddingHorizontal: 5, alignItems: 'center' }}>
       {p.stock === null ? (
