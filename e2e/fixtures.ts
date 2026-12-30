@@ -17,6 +17,7 @@ export const test = base.extend<Fixtures>({
   },
   shop: async ({ page }, use) => {
     await signIn(page);
+    await expect(page.getByRole('heading', { name: /^재고 / })).toBeVisible();
     await use(page);
   },
 });

@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { AppError } from '../src/errors';
 import { clearOldRequests, write } from '../src/once';
 import { migrate } from '../src/migrate';
-import { testApp, type TestApp } from './helpers';
+import { connect, inTx } from '../src/db';
+import { testApp, type TestApp, testDb } from './helpers';
 
 let t: TestApp;
 let failNext = false;
@@ -98,4 +99,23 @@ test('30일 지난 요청 기록은 지운다', async () => {
   await clearOldRequests(t.db, new Date(t.clock.at));
   const { rows } = await t.db.query('select id from request_log where id = any($1)', [[old, fresh]]);
   expect(rows).toEqual([{ id: fresh }]);
+});
+
+test('데이터베이스가 연결을 끊어도 서버는 꺼지지 않고 다시 연결한다', async () => {
+  const { db, drop } = await testDb();
+  const died: unknown[] = [];
+  const note = (error: unknown) => died.push(error);
+  process.on('uncaughtException', note);
+  await db.query('select 1');
+  const busy = inTx(db, (tx) => tx.query('select pg_sleep(5)')).catch((error) => error.code);
+  await new Promise((done) => setTimeout(done, 50));
+  const other = connect(process.env.TEST_DATABASE_URL ?? 'postgres://hana:hana@localhost:5432/postgres');
+  await other.query('select pg_terminate_backend(pid) from pg_stat_activity where datname = $1', [db.options.connectionString!.split('/').at(-1)]);
+  await other.end();
+  await new Promise((done) => setTimeout(done, 100));
+  process.off('uncaughtException', note);
+  expect(died).toEqual([]);
+  expect(await busy).toBe('57P01');
+  expect((await db.query('select 1 as one')).rows).toEqual([{ one: 1 }]);
+  await drop();
 });

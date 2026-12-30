@@ -59,11 +59,17 @@ test('이름만으로 등록되고, 재고는 미확인이다', async () => {
     stock: null,
     perBox: null,
     stoppedAt: null,
+    countedAt: null,
     price: null,
     barcodes: [],
     items: [],
     history: [],
   });
+});
+
+test('마지막으로 센 날이 나온다', async () => {
+  const id = await add({ name: '세는 상품', count: 4 });
+  expect((await detail(id)).countedAt).toBe(new Date(t.clock.at).toISOString());
 });
 
 test('이름이 비면 등록하지 않는다', async () => {

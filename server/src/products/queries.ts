@@ -18,14 +18,14 @@ export async function listRows(db: Db | Tx, where: string, args: unknown[]): Pro
 }
 
 export async function productDetail(db: Db | Tx, id: string): Promise<ProductDetail | null> {
-  const { rows } = await db.query<DbRow & { price: number | null; barcodes: string[] }>(
-    `select ${ROW}, p.price, array(select b.raw from barcode b where b.product_id = p.id order by b.key) as barcodes
+  const { rows } = await db.query<DbRow & { price: number | null; countedAt: Date | null; barcodes: string[] }>(
+    `select ${ROW}, p.price, p.counted_at as "countedAt", array(select b.raw from barcode b where b.product_id = p.id order by b.key) as barcodes
      from product p left join category c on c.id = p.category_id where p.id = $1`,
     [id],
   );
   if (!rows[0]) return null;
-  const { price, barcodes, ...row } = rows[0];
-  return { ...toRow(row), price, barcodes, items: await supplierItems(db, id), history: await history(db, id) };
+  const { price, countedAt, barcodes, ...row } = rows[0];
+  return { ...toRow(row), countedAt: countedAt?.toISOString() ?? null, price, barcodes, items: await supplierItems(db, id), history: await history(db, id) };
 }
 
 async function supplierItems(db: Db | Tx, productId: string): Promise<SupplierItemRow[]> {

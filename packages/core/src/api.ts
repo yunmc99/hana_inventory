@@ -84,6 +84,8 @@ export interface HistoryRow {
 }
 
 export interface ProductDetail extends ProductRow {
+  /** When someone last looked at the shelf and counted. */
+  countedAt: string | null;
   price: Money | null;
   barcodes: string[];
   items: SupplierItemRow[];
