@@ -4,15 +4,15 @@ import type { FastifyInstance } from 'fastify';
 import pg from 'pg';
 import { buildApp } from '../server/src/app';
 import { createStore } from '../server/src/auth/account';
-import { connect } from '../server/src/db';
+import { connect, type Db } from '../server/src/db';
 import { MemoryMailer } from '../server/src/mail';
 import { migrate } from '../server/src/migrate';
-import { seed, seedAlike } from './seed';
+import { seed, seedAlike, seedOrder } from './seed';
 import { STORE } from './store';
 
 /**
  * Hands every test its own server and its own database, so tests can run side by side and never see each other's changes.
- * GET /new answers with the address of a fresh one, and /new?alike with products that wait to be joined and counted; GET /done?url= throws it away.
+ * GET /new?more= answers with the address of a fresh one. With its address, GET /mails tells what went out, /fail and /doubt break the next email, and /done throws it away.
  */
 const BASE = process.env.TEST_DATABASE_URL ?? 'postgres://hana:hana@localhost:5432/postgres';
 const webDir = fileURLToPath(new URL('../app/dist', import.meta.url));
@@ -28,18 +28,21 @@ await createStore(first, STORE);
 await seed(first);
 await first.end();
 
-const running = new Map<string, { app: FastifyInstance; close: () => Promise<void> }>();
+const running = new Map<string, { app: FastifyInstance; mailer: MemoryMailer; close: () => Promise<void> }>();
+const MORE: Record<string, (db: Db) => Promise<void>> = { alike: seedAlike, order: seedOrder };
 let made = 0;
 
-async function open(alike: boolean) {
+async function open(more: string | null) {
   const name = `${template}_${++made}`;
   await admin.query(`create database ${name} template ${template}`);
   const db = connect(urlOf(name));
-  if (alike) await seedAlike(db);
-  const app = buildApp({ db, mailer: new MemoryMailer(), now: () => new Date(), timeZone: 'America/Denver', publicUrl: 'https://hana.example', webDir });
+  await MORE[more ?? '']?.(db);
+  const mailer = new MemoryMailer();
+  const app = buildApp({ db, mailer, now: () => new Date(), timeZone: 'America/Denver', publicUrl: 'https://hana.example', webDir });
   const url = await app.listen({ port: 0, host: '127.0.0.1' });
   running.set(url, {
     app,
+    mailer,
     close: async () => {
       await app.close();
       await db.end();
@@ -51,10 +54,14 @@ async function open(alike: boolean) {
 
 const control = createServer(async (req, res) => {
   const at = new URL(req.url!, 'http://x');
-  if (at.pathname === '/new') return res.end(await open(at.searchParams.has('alike')));
+  if (at.pathname === '/new') return res.end(await open(at.searchParams.get('more')));
+  const url = at.searchParams.get('url')!;
+  const shop = running.get(url);
+  if (at.pathname === '/mails') return res.end(JSON.stringify(shop!.mailer.sent));
+  if (at.pathname === '/fail') shop!.mailer.failNext();
+  if (at.pathname === '/doubt') shop!.mailer.doubtNext();
   if (at.pathname === '/done') {
-    const url = at.searchParams.get('url')!;
-    await running.get(url)?.close();
+    await shop?.close();
     running.delete(url);
   }
   res.end('ok');

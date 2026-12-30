@@ -1,4 +1,4 @@
-import { artOf, type CartData, type CartLine, type CartSupplier, type Choice, unitCost } from '@hana/core';
+import { artOf, type CartData, type CartLine, type CartSupplier, type Choice, sumUp, unitCost } from '@hana/core';
 import { lowRows, TODAY } from '../dashboard/queries';
 import type { Db, Tx } from '../db';
 import { AppError } from '../errors';
@@ -79,11 +79,7 @@ export async function cartData(db: Db | Tx, now: Date, timeZone: string): Promis
     if (!suppliers.has(supplierId)) suppliers.set(supplierId, { supplierId, supplier, email, minOrder, shipFee, lines: [], total: 0, unknownPrices: 0, short: null });
     const item = items.get(line.supplierItemId)!;
     const cost = unitCost({ ...item, perBox: line.perBox }, line.unit);
-    const company = suppliers.get(supplierId)!;
-    company.lines.push({ ...line, art: artOf(art, sub), cost, costDate: item.last?.date ?? null });
-    if (cost === null) company.unknownPrices++;
-    else company.total += cost * line.qty;
-    company.short = minOrder !== null && company.total < minOrder ? minOrder - company.total : null;
+    suppliers.get(supplierId)!.lines.push({ ...line, art: artOf(art, sub), cost, costDate: item.last?.date ?? null });
   }
-  return { suppliers: [...suppliers.values()], dropped, orders: await recentOrders(db, now, timeZone) };
+  return { suppliers: [...suppliers.values()].map((s) => ({ ...s, ...sumUp(s.lines, s.minOrder) })), dropped, orders: await recentOrders(db, now, timeZone) };
 }

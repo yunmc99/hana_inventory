@@ -111,7 +111,7 @@ test('인터넷이 끊기면 저장이 꺼지고 띠가 나온다. 다시 연결
 
 test('두 휴대폰이 같은 상품에 하나씩 더하면 둘 다 남는다', async ({ shop, browser, baseURL }) => {
   const other = await (await browser.newContext({ baseURL, storageState: await shop.context().storageState() })).newPage();
-  await other.goto('/');
+  await other.goto('/stock');
   for (const page of [shop, other]) {
     await open(page, '과자');
     await page.getByRole('button', { name: /^바삭 새우칩/ }).click();
@@ -145,7 +145,7 @@ test('답을 못 받은 저장 뒤에 같은 숫자를 다시 저장하면 정�
   await listen();
   await shop.getByRole('button', { name: '닫기' }).click({ position: { x: 20, y: 20 } });
 
-  await other.goto('/');
+  await other.goto('/stock');
   await open(other, '과자');
   await count(other, '40', '55');
   await saved(other, '바삭 새우칩', '75g', '55');
@@ -190,7 +190,7 @@ test('와이파이는 되는데 서버가 답이 없으면 띠가 나오고, 다
   await expect(shop.getByRole('status')).toHaveText('인터넷이 끊겼어요. 연결되면 다시 바꿀 수 있어요.');
   await saved(shop, '바삭 새우칩', '75g', '3');
 
-  await other.goto('/');
+  await other.goto('/stock');
   await open(other, '과자');
   await other.getByRole('button', { name: /^바삭 새우칩/ }).click();
   await other.getByRole('button', { name: '1개 더하기' }).click();

@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { useProduct, useSaveStock } from '../api/hooks';
 import { useOnline } from '../api/session';
 import { ProductPicture } from '../art/ProductPicture';
+import { wasBought } from '../product/history';
 import { CountBox } from '../ui/CountBox';
 import { dayText } from '../ui/date';
 import { Pill } from '../ui/Press';
@@ -24,7 +25,7 @@ export function CountSheet({ product: row, onClose }: { product: ProductRow; onC
   const save = useSaveStock(onClose);
   const facts: [string, string][] = [
     ['저장된 개수', stockText(product.stock)],
-    ['지난번 산 곳', data ? (data.history[0]?.supplier ?? '기록 없음') : ''],
+    ['지난번 산 곳', data ? (data.history.find(wasBought)?.supplier ?? '기록 없음') : ''],
     ['마지막으로 센 날', data ? (data.countedAt ? dayText(data.countedAt) : '아직 안 셈') : ''],
   ];
   return (

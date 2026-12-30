@@ -97,7 +97,7 @@ test('판매 중지한 상품을 다시 팔기 → 재고 목록에 나온다', 
 test('비밀번호를 바꾸면 다른 브라우저는 로그인 화면으로 간다', async ({ shop, browser, baseURL }) => {
   const other = await (await browser.newContext({ baseURL })).newPage();
   await signIn(other);
-  await expect(other.getByRole('heading', { name: /^재고 / })).toBeVisible();
+  await expect(other.getByRole('tab', { name: /^부족/ })).toBeVisible();
 
   await openSettings(shop, '비밀번호 바꾸기');
   const change = async (now: string, next: string, again: string) => {
@@ -119,10 +119,10 @@ test('비밀번호를 바꾸면 다른 브라우저는 로그인 화면으로 �
   await expect(shop.getByRole('status')).toContainText('비밀번호 바꿈');
   await expect(shop.getByRole('heading', { name: '설정', exact: true })).toBeVisible();
 
-  await button(other, /^과자/).click();
+  await button(other, '바삭 새우칩 발주').click();
   await expect(button(other, '로그인')).toBeVisible();
   await signIn(other, 'new-mart-1');
-  await expect(other.getByRole('heading', { name: /^재고 / })).toBeVisible();
+  await expect(other.getByRole('tab', { name: /^부족/ })).toBeVisible();
   await other.context().close();
 });
 

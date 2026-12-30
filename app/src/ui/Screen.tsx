@@ -28,7 +28,7 @@ export function MenuButton({ tint, style }: { tint?: string; style?: StyleProp<V
       <IconButton icon="menu" label="메뉴 열기" tint={tint} onPress={() => setOpen(true)} style={style} />
       <Modal visible={open} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
         <Frame back="transparent">
-          <Menu items={MENU.filter((m) => m.ready)} current={path} onClose={close} onGo={(href) => router.navigate(href)} />
+          <Menu items={MENU.filter((m) => m.ready)} current={path} onClose={close} onGo={(href) => (href === '/' ? router.dismissTo(href) : router.navigate(href))} />
         </Frame>
       </Modal>
     </>

@@ -1,4 +1,4 @@
-import { type Category, countText, type MergeGroup, type ProductDetail, type ProductRow, type ScanResult, type SetupCount, type StockResult, type StoreSettings } from '@hana/core';
+import { type CartData, type Category, countText, type DashboardData, type MergeGroup, type OrderPreview, type ProductDetail, type ProductRow, type ScanResult, type SetupCount, type StockResult, type StoreSettings, type SupplierRow } from '@hana/core';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import type { CountChange } from '../stock/useCount';
 import { useToast } from '../ui/Toast';
@@ -31,6 +31,20 @@ export const useGroups = () => useQuery({ queryKey: ['groups'], queryFn: () => a
 
 export const useSettings = () => useQuery({ queryKey: ['settings'], queryFn: () => api.get<StoreSettings>('/api/settings') });
 
+export const useDashboard = () => useQuery({ queryKey: ['dashboard'], queryFn: () => api.get<DashboardData>('/api/dashboard') });
+
+export const useCart = () =>
+  useQuery({
+    queryKey: ['cart'],
+    queryFn: () => api.get<CartData>('/api/cart'),
+    // Whether an email got through is known within seconds.
+    refetchInterval: (q) => (q.state.data?.orders.some((o) => o.state === 'sending') ? 2000 : 15_000),
+  });
+
+export const usePreview = (supplierId: string) => useQuery({ queryKey: ['preview', supplierId], queryFn: () => api.get<OrderPreview>(`/api/orders/preview/${supplierId}`) });
+
+export const useSuppliers = () => useQuery({ queryKey: ['suppliers'], queryFn: () => api.get<SupplierRow[]>('/api/suppliers') });
+
 const scanned = (code: string) => ({ queryKey: ['scan', code], queryFn: () => api.get<ScanResult>(`/api/scan/${encodeURIComponent(code)}`) });
 
 /** Asks the server what a barcode is, always anew. */
@@ -53,6 +67,7 @@ type Options<In, Out> = {
 
 /** Only the answer may be missing: what the person asked for can be done all the same. */
 const UNSURE = '됐는지 확인 못 했어요. 다시 연결되면 봐 주세요.';
+export const unsure = (error: Error) => (error instanceof ApiError && error.code === 'offline' ? new ApiError('offline', UNSURE) : error);
 
 /** Something a person does. Every list is read again afterwards, and a refusal is said out loud. */
 export function useAct<In, Out>(act: (input: In) => Promise<Out>, { done, failed, quiet, quick }: Options<In, Out> = {}) {
@@ -60,7 +75,7 @@ export function useAct<In, Out>(act: (input: In) => Promise<Out>, { done, failed
   return useMutation({
     mutationFn: (input: In) =>
       act(input).catch((error: Error) => {
-        throw error instanceof ApiError && error.code === 'offline' ? new ApiError('offline', UNSURE) : error;
+        throw unsure(error);
       }),
     onSuccess: (out, input) => {
       done?.(out, input);
@@ -68,6 +83,8 @@ export function useAct<In, Out>(act: (input: In) => Promise<Out>, { done, failed
       return quick ? undefined : read;
     },
     onError: (error, input) => {
+      // Refused, often because another phone was faster. So what is on the screen is old.
+      if ((error as ApiError).status) void queries.invalidateQueries();
       if (failed) failed(error, input);
       else if (!quiet) toast.show(error.message);
     },

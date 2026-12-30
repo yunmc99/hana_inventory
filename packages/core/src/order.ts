@@ -142,3 +142,9 @@ export function unitCost(item: Pick<SupplierItemRow, 'last' | 'perBox'>, unit: O
   if (unit === 'each') return last.eachPrice;
   return perBox && last.unitPrice * perBox;
 }
+
+/** What an order comes to by the last known prices, and what is missing to the smallest order the company takes. */
+export function sumUp(lines: Pick<CartLine, 'cost' | 'qty'>[], minOrder: Money | null): Pick<CartSupplier, 'total' | 'unknownPrices' | 'short'> {
+  const total = lines.reduce((sum, l) => sum + (l.cost ?? 0) * l.qty, 0);
+  return { total, unknownPrices: lines.filter((l) => l.cost === null).length, short: minOrder !== null && total < minOrder ? minOrder - total : null };
+}

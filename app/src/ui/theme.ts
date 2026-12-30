@@ -13,6 +13,10 @@ export const color = {
   blue: '#1F5E8C',
   yellow: '#FFD37A',
   off: '#6F7F85',
+  carton: '#DDAE70',
+  flap: '#EBC48D',
+  plank: '#9C6B34',
+  cartonInk: '#3B220C',
   veil: 'rgba(20,24,28,0.45)',
 } as const;
 

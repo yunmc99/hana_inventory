@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, openSettings, signIn, test } from './fixtures';
 
-test.use({ alike: true });
+test.use({ more: 'alike' });
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 const row = (page: Page, name: string) => page.getByRole('checkbox', { name: new RegExp(`^${name},`) });

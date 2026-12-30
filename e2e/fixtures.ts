@@ -4,24 +4,31 @@ import { STORE } from './store';
 const CONTROL = `http://127.0.0.1:${process.env.E2E_PORT ?? 4600}`;
 
 type Fixtures = {
-  /** Starts with products that wait to be joined and counted. */
-  alike: boolean;
-  /** Signs in and opens a page of the app. */
+  /** alike: also products that wait to be joined and counted. order: also companies with an email, and what they ask. */
+  more: 'alike' | 'order' | undefined;
+  /** Signs in. The dashboard is the first page. */
+  home: Page;
+  /** Signs in and opens the shelves. */
   shop: Page;
 };
 
 export const test = base.extend<Fixtures>({
-  alike: [false, { option: true }],
+  more: [undefined, { option: true }],
   // Every test gets its own server and database.
-  baseURL: async ({ alike }, use) => {
-    const url = await (await fetch(`${CONTROL}/new${alike ? '?alike' : ''}`)).text();
+  baseURL: async ({ more }, use) => {
+    const url = await (await fetch(`${CONTROL}/new?more=${more ?? ''}`)).text();
     await use(url);
     await fetch(`${CONTROL}/done?url=${encodeURIComponent(url)}`);
   },
-  shop: async ({ page }, use) => {
+  home: async ({ page }, use) => {
     await signIn(page);
-    await expect(page.getByRole('heading', { name: /^재고 / })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /^부족/ })).toBeVisible();
     await use(page);
+  },
+  shop: async ({ home }, use) => {
+    await openMenu(home, '재고');
+    await expect(home.getByRole('heading', { name: /^재고 / })).toBeVisible();
+    await use(home);
   },
 });
 
@@ -40,6 +47,12 @@ export async function loseAnswers(page: Page, url: string) {
   });
   return () => page.unroute(url);
 }
+
+/** The emails that went out. */
+export const mails = async (baseURL: string | undefined): Promise<{ to: string; subject: string; text: string }[]> => (await fetch(`${CONTROL}/mails?url=${encodeURIComponent(baseURL!)}`)).json();
+
+/** The mail server refuses the next email (fail), or never says whether it took it (doubt). */
+export const breakMail = (baseURL: string | undefined, how: 'fail' | 'doubt') => fetch(`${CONTROL}/${how}?url=${encodeURIComponent(baseURL!)}`);
 
 /** Coming back to the app reads everything again. */
 export const look = (page: Page) => page.evaluate(() => void window.dispatchEvent(new Event('visibilitychange')));
@@ -63,10 +76,14 @@ export async function expectReadable(note: Locator) {
   await note.click({ trial: true, timeout: 5000 });
 }
 
+export async function openMenu(page: Page, name: string) {
+  await page.getByRole('button', { name: '메뉴 열기' }).click();
+  await page.getByRole('link', { name, exact: true }).click();
+}
+
 /** Opens the settings, and one of its pages by the start of its name. */
 export async function openSettings(page: Page, name?: string) {
-  await page.getByRole('button', { name: '메뉴 열기' }).click();
-  await page.getByRole('link', { name: '설정' }).click();
+  await openMenu(page, '설정');
   if (name) await page.getByRole('button', { name: new RegExp(`^${name}`) }).click();
 }
 

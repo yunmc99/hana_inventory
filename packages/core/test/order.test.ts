@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { type Money, type PriceUnit, rankOffers, type SupplierItemRow, toMoney, unitCost } from '../src';
+import { type Money, type PriceUnit, rankOffers, type SupplierItemRow, sumUp, toMoney, unitCost } from '../src';
 
 const item = (id: string, price: string | null, more: Partial<SupplierItemRow> & { unit?: PriceUnit; date?: string } = {}): SupplierItemRow => {
   const { unit = 'each', date = '2026-12-01', ...rest } = more;
@@ -43,4 +43,12 @@ test('unitCost: 박스 가격과 낱개 가격을 박스당 개수로 오간다'
   expect(unitCost({ ...each, perBox: null }, 'box')).toBeNull();
   expect(unitCost(item('lb', '2.00', { unit: 'lb' }), 'box')).toBeNull();
   expect(unitCost(item('모름', null), 'box')).toBeNull();
+});
+
+const line = (cost: number | null, qty: number) => ({ cost, qty });
+
+test('발주서 금액은 아는 가격만 더하고, 모르는 줄 수와 최소 주문까지 모자란 금액을 알려준다', () => {
+  expect(sumUp([line(220_000, 2), line(null, 3), line(9_500, 1)], 600_000)).toEqual({ total: 449_500, unknownPrices: 1, short: 150_500 });
+  expect(sumUp([line(600_000, 1)], 600_000).short).toBeNull();
+  expect(sumUp([line(600_000, 0)], null)).toEqual({ total: 0, unknownPrices: 0, short: null });
 });

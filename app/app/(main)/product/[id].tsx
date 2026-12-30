@@ -1,9 +1,12 @@
 import { formatMoney, type HistoryRow, type ProductDetail } from '@hana/core';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useAct, useProduct, useSaveStock } from '../../../src/api/hooks';
 import { api, useOnline } from '../../../src/api/session';
 import { ProductPicture } from '../../../src/art/ProductPicture';
+import { ReceiveSheet } from '../../../src/order/ReceiveSheet';
+import { orderText, wasBought } from '../../../src/product/history';
 import { type From, fromOf, HOME, leave } from '../../../src/product/open';
 import { Top } from '../../../src/product/Top';
 import { useCount } from '../../../src/stock/useCount';
@@ -18,15 +21,17 @@ import { Title, Txt } from '../../../src/ui/Txt';
 
 const codesText = (n: number) => (n > 1 ? `바코드 ${n}개 묶임` : n ? '바코드 1개' : '바코드 없음');
 
-function Bought({ row }: { row: HistoryRow }) {
+function Bought({ row, onReceive }: { row: HistoryRow; onReceive: () => void }) {
+  const state = orderText(row);
   return (
     <View testID="bought" style={styles.row}>
       <Txt tint={color.muted} style={{ width: 88 }}>{dayText(row.date)}</Txt>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Txt size={19} weight={700} line={1.35}>{row.supplier}</Txt>
         {!!row.qtyText && <Txt tint={color.muted}>{row.qtyText}</Txt>}
+        {state && <Txt weight={700}>{state}</Txt>}
       </View>
-      {row.eachPrice !== null && <Txt weight={600}>개당 {formatMoney(row.eachPrice)}</Txt>}
+      {row.order?.state === 'open' ? <Pill height={44} size={17} style={{ paddingHorizontal: 20 }} onPress={onReceive}>받음</Pill> : row.eachPrice !== null && <Txt weight={600}>개당 {formatMoney(row.eachPrice)}</Txt>}
     </View>
   );
 }
@@ -38,6 +43,10 @@ function Product({ product: p, from }: { product: ProductDetail; from: From }) {
   const save = useSaveStock(count.reset);
   const resume = useAct(() => api.write('POST', `/api/products/${p.id}/resume`));
   const edited = count.touched;
+  const [receiving, setReceiving] = useState<string | null>(null);
+  const arriving = p.history.find((row) => row.order?.lineId === receiving && row.order?.state === 'open');
+  const bought = p.history.filter(wasBought).length;
+  const order = () => router.push({ pathname: '/order/[productId]', params: { productId: p.id, from: 'product' } });
   return (
     <>
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ flex: 1 }}>
@@ -63,9 +72,9 @@ function Product({ product: p, from }: { product: ProductDetail; from: From }) {
           <>
             <View style={styles.head}>
               <Title size={20}>산 기록</Title>
-              <Txt tint="#4D6470">{p.history.length}번</Txt>
+              {bought > 0 && <Txt tint="#4D6470">{bought}번</Txt>}
             </View>
-            {p.history.map((row, i) => <Bought key={i} row={row} />)}
+            {p.history.map((row, i) => <Bought key={i} row={row} onReceive={() => setReceiving(row.order!.lineId)} />)}
           </>
         )}
         <View style={{ height: 24 }} />
@@ -77,9 +86,15 @@ function Product({ product: p, from }: { product: ProductDetail; from: From }) {
         </Footer>
       ) : from === 'scan' ? (
         <Footer>
+          {!p.stoppedAt && <Pill tone="light" style={{ width: 128 }} onPress={order}>발주하기</Pill>}
           <Pill icon="scan" style={{ flex: 1 }} onPress={() => leave(router, 'scan')}>다음 스캔</Pill>
         </Footer>
+      ) : !p.stoppedAt ? (
+        <Footer>
+          <Pill style={{ flex: 1 }} onPress={order}>발주하기</Pill>
+        </Footer>
       ) : null}
+      {arriving?.order && <ReceiveSheet supplier={arriving.supplier} lines={[{ ...p, ...arriving.order, productId: p.id }]} onClose={() => setReceiving(null)} />}
     </>
   );
 }

@@ -1,6 +1,6 @@
 import { expect, signIn, STORE, test } from './fixtures';
 
-const firstPage = (page: import('@playwright/test').Page) => page.getByRole('heading', { name: /^재고/ });
+const firstPage = (page: import('@playwright/test').Page) => page.getByRole('tab', { name: /^부족/ });
 
 test('로그인하면 첫 화면이 나오고, 새로고침해도 로그인되어 있다', async ({ page }) => {
   await signIn(page);
@@ -52,10 +52,10 @@ test('비밀번호를 잊었으면 이메일로 링크를 보낸다', async ({ p
 test('메뉴는 오른쪽에서 열리고 다 만든 화면만 보인다', async ({ shop }) => {
   await shop.getByRole('button', { name: '메뉴 열기' }).click();
   const links = shop.getByRole('navigation', { name: '메뉴' }).getByRole('link');
-  await expect(links).toHaveText(['재고', '스캔', '설정']);
+  await expect(links).toHaveText(['대시보드', '재고', '스캔', '발주서', '설정']);
   const box = (await links.first().boundingBox())!;
   expect(box.x).toBeGreaterThan(100);
-  await links.nth(2).click();
+  await links.nth(4).click();
   await expect(shop.getByRole('heading', { name: '설정' })).toBeVisible();
 });
 

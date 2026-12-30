@@ -94,6 +94,30 @@ export async function seedAlike(db: Db) {
   });
 }
 
+/** [supplier, email]. What they ask for the three products that run low: two companies, two companies, and one whose price nobody knows. */
+const COMPANIES: [string, string | null][] = [['가나상사', 'order@gana.example'], ['다라유통', 'order@dara.example'], ['마바식품', 'order@maba.example'], ['사아상회', null]];
+const OFFERS: Bought[] = [
+  ['다라유통', '바삭 새우칩', '20/75g', 13_000, 40],
+  ['다라유통', '초코 막대과자', '40/47g', 9_000, 12],
+  ['마바식품', '초코 막대과자', '40/47g', 9_500, 5],
+];
+
+/** Adds companies that can be sent an order. */
+export async function seedOrder(db: Db) {
+  const now = new Date();
+  await inTx(db, async (tx) => {
+    const { rows } = await tx.query<{ id: string; name: string }>('select id, name from product');
+    const products = new Map(rows.map((p) => [p.name, p.id]));
+    await addPrices(tx, products, OFFERS, now);
+    for (const [name, email] of COMPANIES) await tx.query('insert into supplier (name, name_key, email) values ($1, $1, $2) on conflict (name_key) do update set email = excluded.email', [name, email]);
+    await tx.query(
+      `insert into supplier_item (supplier_id, code, code_key, name, size, per_box, product_id) select id, 'BIG1', 'BIG1', '얼큰라면)큰사발', '16/114g', 16, $1 from supplier where name = '사아상회'`,
+      [products.get('얼큰 라면 큰사발')],
+    );
+    await refreshSearch(tx, products.get('얼큰 라면 큰사발')!);
+  });
+}
+
 /** The made-up shop that every browser test starts with. */
 export async function seed(db: Db) {
   const now = new Date();
