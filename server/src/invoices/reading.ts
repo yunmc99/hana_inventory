@@ -1,4 +1,5 @@
-import { barcodeKey, codeKey, type KnownSupplier, type Layout, mergePages, nameKey, type ReadPage, toMoney, type Unit } from '@hana/core';
+import { setTimeout as wait } from 'node:timers/promises';
+import { barcodeKey, codeKey, type KnownSupplier, type Layout, MAX_COUNT, mergePages, type Money, nameKey, type ReadPage, toMoney, type Unit } from '@hana/core';
 import type { FastifyInstance } from 'fastify';
 import { dayIn } from '../day';
 import { type Db, inTx, type Tx } from '../db';
@@ -6,6 +7,7 @@ import { saveFile } from '../files/routes';
 import { matchLines } from './match';
 
 const NO_LINES = '상품 줄을 못 찾았어요. invoice 전체가 보이게 다시 찍어 주세요.';
+const BROKEN = '읽다가 잘못됐어요. 다시 읽거나 다시 찍어 주세요.';
 const NOT_READ = (n: number) => `${n}번째 장을 못 읽었어요. 다시 읽거나 다시 찍어 주세요.`;
 
 export interface Reading {
@@ -21,12 +23,12 @@ type App = Pick<FastifyInstance, 'db' | 'reader' | 'now' | 'timeZone' | 'log'>;
 
 export function invoiceReading(app: App): Reading & { stop(): Promise<void> } {
   const running = new Map<string, Promise<void>>();
-  const stopped = { now: false };
+  const stopping = new AbortController();
 
   const start = (id: string) => {
     const mine: Promise<void> = (running.get(id) ?? Promise.resolve())
-      .then(() => readInvoice(app, id, stopped))
-      .catch((error) => app.log.error(error))
+      .then(() => readInvoice(app, id, stopping.signal))
+      .catch((error) => giveUp(app, id, error, stopping.signal))
       .finally(() => {
         if (running.get(id) === mine) running.delete(id);
       });
@@ -43,14 +45,27 @@ export function invoiceReading(app: App): Reading & { stop(): Promise<void> } {
       for (const { id } of rows) start(id);
     },
     async stop() {
-      stopped.now = true;
+      stopping.abort();
       await app.reader.close();
       await idle();
     },
   };
 }
 
-async function readInvoice(app: App, id: string, stopped: { now: boolean }) {
+/** Says that it did not work, so that nobody waits for it. When the database cannot be reached, as soon as it can. */
+async function giveUp(app: App, id: string, error: unknown, stopping: AbortSignal) {
+  app.log.error(error);
+  while (!stopping.aborted) {
+    try {
+      return void (await app.db.query(`update invoice set state = 'failed', error = $2 where id = $1 and state = 'reading'`, [id, BROKEN]));
+    } catch (again) {
+      app.log.error(again);
+      await wait(1000, undefined, { signal: stopping }).catch(() => {});
+    }
+  }
+}
+
+async function readInvoice(app: App, id: string, stopping: AbortSignal) {
   for (;;) {
     const { rows } = await app.db.query<{ n: number; original_id: string; pdf_page: number | null; bytes: Buffer }>(
       `select g.n, g.original_id, g.pdf_page, f.bytes from invoice_page g join invoice v on v.id = g.invoice_id join file f on f.id = g.original_id
@@ -58,7 +73,7 @@ async function readInvoice(app: App, id: string, stopped: { now: boolean }) {
       [id],
     );
     const next = rows[0];
-    if (stopped.now) return;
+    if (stopping.aborted) return;
     if (!next) {
       if (await inTx(app.db, (tx) => compose(tx, app, id))) return;
       continue;
@@ -83,7 +98,7 @@ async function readInvoice(app: App, id: string, stopped: { now: boolean }) {
       });
     } catch (error) {
       // The server is going down. It reads this page when it is back.
-      if (stopped.now) return;
+      if (stopping.aborted) return;
       app.log.error(error);
       const failed = await app.db.query(
         `update invoice v set state = 'failed', error = $4 from invoice_page g where v.id = $1 and v.state = 'reading' and g.invoice_id = v.id and g.n = $2 and g.original_id = $3`,
@@ -103,6 +118,12 @@ export async function knownSuppliers(db: Db | Tx): Promise<KnownSupplier[]> {
 
 const DAY = 86_400_000;
 
+/** Ten million dollars. Nobody sends an invoice for more. */
+const MOST = 1e11;
+/** A number that cannot be was read wrong. */
+const within = (n: number | null, most: number) => (n !== null && Math.abs(n) <= most ? n : null);
+const money = (text: string | null): Money | null => within(text === null ? null : toMoney(text), MOST);
+
 /** Makes the lines of the pages that were just read, and what the pages say together. False when a page is still to be read. */
 export async function compose(tx: Tx, app: Pick<App, 'now' | 'timeZone'>, id: string): Promise<boolean> {
   const { rows: found } = await tx.query<{ fixed: string[]; supplier_id: string | null }>(`select fixed, supplier_id from invoice where id = $1 and state = 'reading' for update`, [id]);
@@ -114,13 +135,13 @@ export async function compose(tx: Tx, app: Pick<App, 'now' | 'timeZone'>, id: st
 
   for (const [i, { n, fresh }] of pages.entries()) {
     if (!fresh) continue;
-    await tx.query('delete from invoice_line where invoice_id = $1 and page = $2', [id, n]);
+    await tx.query('delete from invoice_line where invoice_id = $1 and page = $2 and not by_hand', [id, n]);
     for (const [sort, line] of all.lines.filter((l) => l.page === i + 1).entries()) {
       await addLine(tx, id, n, sort, {
         ...line,
-        qty: line.qty === null ? null : Number(line.qty),
-        unitPrice: line.unitPrice === null ? null : toMoney(line.unitPrice),
-        amount: line.amount === null ? null : toMoney(line.amount),
+        qty: within(line.qty === null ? null : Number(line.qty), MAX_COUNT),
+        unitPrice: money(line.unitPrice),
+        amount: money(line.amount),
       });
     }
   }
@@ -152,7 +173,7 @@ export async function compose(tx: Tx, app: Pick<App, 'now' | 'timeZone'>, id: st
       keep('date'),
       date,
       keep('total'),
-      all.total === null ? null : toMoney(all.total),
+      money(all.total),
     ],
   );
   const now = keep('supplier') ? invoice.supplier_id : supplier;
@@ -167,7 +188,9 @@ export const numberKey = (number: string) => nameKey(number).toUpperCase() || nu
 async function sameNamed(tx: Tx, printed: string): Promise<string | null> {
   const { rows } = await tx.query<{ id: string; name: string; invoice_name: string | null }>('select id, name, invoice_name from supplier');
   const key = nameKey(printed);
-  return rows.find((s) => key && (nameKey(s.name) === key || nameKey(s.invoice_name ?? '') === key))?.id ?? null;
+  const same = rows.filter((s) => key && (nameKey(s.name) === key || nameKey(s.invoice_name ?? '') === key));
+  // With two of them, a person has to say which.
+  return same.length === 1 ? same[0]!.id : null;
 }
 
 export interface NewLine {
@@ -183,12 +206,13 @@ export interface NewLine {
   out: boolean;
   unsure: string[];
   area: object | null;
+  byHand?: boolean;
 }
 
 export async function addLine(tx: Tx, invoiceId: string, page: number, sort: number, l: NewLine): Promise<string> {
   const { rows } = await tx.query<{ id: string }>(
-    `insert into invoice_line (invoice_id, page, sort, area, kind, code, code_key, name, size, barcode, barcode_key, qty, unit, unit_price, amount, out, unsure)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) returning id`,
+    `insert into invoice_line (invoice_id, page, sort, area, kind, code, code_key, name, size, barcode, barcode_key, qty, unit, unit_price, amount, out, unsure, by_hand)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) returning id`,
     [
       invoiceId,
       page,
@@ -207,6 +231,7 @@ export async function addLine(tx: Tx, invoiceId: string, page: number, sort: num
       l.amount,
       l.out,
       l.unsure,
+      l.byHand ?? false,
     ],
   );
   return rows[0]!.id;

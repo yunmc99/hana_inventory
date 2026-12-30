@@ -5,7 +5,7 @@ import { parsePerBox } from './units';
 /** What a person has to decide about one line. `missing` is about goods that were ordered but are not on the invoice. */
 export type AskKind = 'unsure' | 'math' | 'unknown' | 'per_box' | 'lb_count' | 'free' | 'negative' | 'price_jump' | 'missing';
 /** What a person has to decide about the whole invoice. */
-export type InvoiceProblem = 'duplicate' | 'supplier' | 'number' | 'date' | 'pages' | 'counted' | 'total';
+export type InvoiceProblem = 'duplicate' | 'supplier' | 'number' | 'date' | 'pages' | 'twice' | 'counted' | 'total';
 
 export interface CheckInput {
   kind: 'item' | 'charge';
@@ -52,7 +52,8 @@ export function checkLine(line: CheckInput, known: KnownItem | null): AskKind[] 
     const printed = parsePerBox(line.size ?? '');
     if (unit === 'box' && (!known.perBox || (!known.perBoxOk && printed !== null && printed !== known.perBox))) asks.push('per_box');
     if (unit === 'lb' && line.lbCount === null) asks.push('lb_count');
-    if (unitPrice && known.lastUnitPrice && Math.abs(unitPrice - known.lastUnitPrice) >= PRICE_JUMP * known.lastUnitPrice - 1e-6) asks.push('price_jump');
+    // What came back or came for nothing says nothing about the price.
+    if ((qty ?? 0) > 0 && (amount ?? 0) > 0 && unitPrice && known.lastUnitPrice && Math.abs(unitPrice - known.lastUnitPrice) >= PRICE_JUMP * known.lastUnitPrice - 1e-6) asks.push('price_jump');
   }
   return asks.filter((kind) => !line.answered.includes(kind));
 }
@@ -82,6 +83,8 @@ export interface InvoiceCheck {
   /** The day each of its products was last counted. */
   countedOn: (string | null)[];
   duplicate: boolean;
+  /** Two of its photos seem to show the same page. */
+  twice?: boolean;
   answered: InvoiceProblem[];
 }
 
@@ -92,18 +95,20 @@ export function checkInvoice(x: InvoiceCheck): InvoiceProblem[] {
   if (x.number === null) problems.push('number');
   if (x.date === null) problems.push('date');
   if (x.missingPages.length) problems.push('pages');
+  const twice = !!x.twice && !x.answered.includes('twice');
+  if (twice) problems.push('twice');
   // Counted on that day or later: the goods may already be in the count.
   if (x.date !== null && x.countedOn.some((day) => day !== null && day >= x.date!)) problems.push('counted');
   const paid = x.lines.filter((l) => !l.out);
-  // A page that is not here, or a sum that is still to be read, would only make a false alarm.
-  if (!x.missingPages.length && paid.every((l) => l.amount !== null) && x.total !== paid.reduce((sum, l) => sum + l.amount!, 0)) problems.push('total');
+  // A page that is not here or is here twice, or a sum that is still to be read, would only make a false alarm.
+  if (!twice && !x.missingPages.length && paid.every((l) => l.amount !== null) && x.total !== paid.reduce((sum, l) => sum + l.amount!, 0)) problems.push('total');
   return problems.filter((problem) => !x.answered.includes(problem));
 }
 
-/** How many pieces go into the stock. Null when that is not known yet. */
+/** How many pieces go into the stock, or out of it when the goods were sent back. Null when that is not known yet. */
 export function stockCount({ got, unit, perBox, lbCount }: { got: number; unit: Unit; perBox: number | null; lbCount: number | null }): number | null {
   if (got === 0) return 0;
-  if (unit === 'lb') return lbCount;
+  if (unit === 'lb') return lbCount && got < 0 ? -lbCount : lbCount;
   if (unit === 'each') return got;
   return perBox && got * perBox;
 }

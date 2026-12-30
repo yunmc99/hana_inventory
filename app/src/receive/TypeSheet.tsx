@@ -12,30 +12,32 @@ import { dayOf } from './rows';
 
 export type What = { open: 'perBox'; line: LineView } | { open: 'date' | 'number' | 'total' };
 
-type Ask = { title: string; boxes: { label: string; unit?: string; keys: 'numeric' | 'decimal' | 'text'; most: number }[]; wrong: string; body: (typed: string[]) => object | null };
+type Ask = { title: string; boxes: { label: string; unit?: string; keys: 'numeric' | 'decimal' | 'text'; most: number; start?: string }[]; wrong: string; body: (typed: string[]) => object | null };
 
 /** null in the place of an answer: what was typed cannot be it. */
-function askOf(what: What): Ask {
+function askOf(what: What, { number, date }: Pick<InvoiceView, 'number' | 'date'>): Ask {
   if (what.open === 'perBox') {
     const read = ([text]: string[]) => parseCount(text!);
     return { title: `${nameOf(what.line)}, 1박스에 몇 개예요?`, boxes: [{ label: '1박스 개수', unit: '개', keys: 'numeric', most: 7 }], wrong: '1 이상 숫자로 넣어 주세요', body: (typed) => (read(typed) ? { answer: 'per_box', value: read(typed) } : null) };
   }
-  if (what.open === 'date')
+  if (what.open === 'date') {
+    const [month, day] = date ? date.split('-').slice(1).map((part) => String(Number(part))) : [];
     return {
       title: 'invoice 날짜가 언제예요?',
-      boxes: [{ label: '월', unit: '월', keys: 'numeric', most: 2 }, { label: '일', unit: '일', keys: 'numeric', most: 2 }],
+      boxes: [{ label: '월', unit: '월', keys: 'numeric', most: 2, start: month }, { label: '일', unit: '일', keys: 'numeric', most: 2, start: day }],
       wrong: '없는 날짜예요. 다시 봐 주세요',
       body: ([month, day]) => ((value) => (value === null ? null : { kind: 'date', value }))(dayOf(month!, day!)),
     };
-  if (what.open === 'number') return { title: 'invoice 번호를 넣어 주세요', boxes: [{ label: 'invoice 번호', keys: 'text', most: 40 }], wrong: '번호를 넣어 주세요', body: ([text]) => (text!.trim() ? { kind: 'number', value: text!.trim() } : null) };
+  }
+  if (what.open === 'number') return { title: 'invoice 번호를 넣어 주세요', boxes: [{ label: 'invoice 번호', keys: 'text', most: 40, start: number ?? '' }], wrong: '번호를 넣어 주세요', body: ([text]) => (text!.trim() ? { kind: 'number', value: text!.trim() } : null) };
   return { title: 'invoice 합계가 얼마예요?', boxes: [{ label: 'invoice 합계', unit: '달러', keys: 'decimal', most: 12 }], wrong: '숫자로 넣어 주세요', body: ([text]) => ((value) => (value === null ? null : { kind: 'total', value }))(toMoney(text!)) };
 }
 
 /** One small thing to read off the paper or the box and type. */
 export function TypeSheet({ invoice, what, onClose }: { invoice: InvoiceView; what: What; onClose: () => void }) {
   const online = useOnline();
-  const { title, boxes, wrong, body } = askOf(what);
-  const [typed, setTyped] = useState(boxes.map(() => ''));
+  const { title, boxes, wrong, body } = askOf(what, invoice);
+  const [typed, setTyped] = useState(boxes.map((b) => b.start ?? ''));
   const [problem, setProblem] = useState<string | null>(null);
   const url = `/api/invoices/${invoice.id}`;
   const save = useAct((answer: object) => api.write('POST', 'line' in what ? `${url}/lines/${what.line.id}` : `${url}/problem`, answer), { quiet: true, done: onClose });

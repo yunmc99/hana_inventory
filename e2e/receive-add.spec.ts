@@ -100,6 +100,17 @@ test('읽는 중에 나갔다 와도 입고 메뉴에 "이어서 하기"가 있�
   await expect(heading(home, 'GANA TRADING INC.')).toBeVisible();
 });
 
+test('읽는 중에도 지울 수 있다', async ({ home }) => {
+  await openMenu(home, '입고');
+  await slowly(home);
+  await choose(home, 'PDF 올리기', [pdf()]);
+  await expect(heading(home, 'invoice를 읽고 있어요')).toBeVisible();
+  await button(home, '이 invoice 지우기').click();
+  await home.getByRole('dialog').getByRole('button', { name: '지우기' }).click();
+  await expect(heading(home, 'invoice 넣기')).toBeVisible();
+  expect(await call(home, 'GET', '/api/invoices')).toEqual([]);
+});
+
 test('비밀번호 걸린 PDF의 이유가 보인다', async ({ home }) => {
   await openMenu(home, '입고');
   await choose(home, 'PDF 올리기', [pdf(invoicePdf([{}], { locked: true }))]);

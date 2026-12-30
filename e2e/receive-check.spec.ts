@@ -269,6 +269,62 @@ test('이미 입고한 invoice면 그것을 보거나 지울 수 있다', async 
   expect(await call(home, 'GET', '/api/invoices')).toMatchObject([{ state: 'done' }]);
 });
 
+test('번호를 못 읽었어도 이미 입고한 것과 같아 보이면 묻고, 다른 invoice면 이어 간다', async ({ home }) => {
+  await put(home, paper([STICKS]));
+  await button(home, '3박스 맞아요').click();
+  await button(home, '입고 완료').click();
+  await expect(heading(home, '입고했어요')).toBeVisible();
+  await put(home, paper([STICKS], { number: '' }));
+  await expect(heading(home, '이미 입고한 invoice 같아요')).toBeVisible();
+  await expect(home.getByText('오늘 입고한 것과 거래처, 날짜, 합계가 같아요.')).toBeVisible();
+  await button(home, '아니요, 다른 invoice예요').click();
+  await expect(heading(home, 'invoice 번호를 못 찾았어요')).toBeVisible();
+});
+
+test('읽은 번호와 날짜가 보이고, 잘못 읽었으면 고친다', async ({ home }) => {
+  await put(home, paper([STICKS], { number: 'GT-20471' }));
+  await button(home, 'invoice 번호 GT-20471, 고치기').click();
+  await expect(home.getByLabel('invoice 번호', { exact: true })).toHaveValue('GT-20471');
+  await home.getByLabel('invoice 번호', { exact: true }).fill('GT-20477');
+  await button(home, '저장').click();
+  await expect(button(home, 'invoice 번호 GT-20477, 고치기')).toBeVisible();
+  const day = new Date(Date.now() - 6 * 86_400_000);
+  await button(home, /^invoice 날짜 .*, 고치기$/).click();
+  await expect(home.getByLabel('월', { exact: true })).toHaveValue(String(day.getUTCMonth() + 1));
+  await expect(home.getByLabel('일', { exact: true })).toHaveValue(String(day.getUTCDate()));
+  const before = new Date(day.getTime() - 86_400_000);
+  await home.getByLabel('월', { exact: true }).fill(String(before.getUTCMonth() + 1));
+  await home.getByLabel('일', { exact: true }).fill(String(before.getUTCDate()));
+  await button(home, '저장').click();
+  await expect.poll(() => view(home)).toMatchObject({ number: 'GT-20477', date: before.toISOString().slice(0, 10) });
+});
+
+test('같은 장을 두 번 찍었으면 한 장을 뺀다', async ({ home }) => {
+  await put(home, paper([STICKS, CHIPS]), paper([STICKS, CHIPS]));
+  await tab(home, /애매한 것 1$/).click();
+  await expect(heading(home, '같은 장을 두 번 찍었어요?')).toBeVisible();
+  await button(home, '네, 2번째 사진을 뺄게요').click();
+  await expect(tab(home, /하나씩 확인 2$/)).toBeVisible();
+  await expect(home.getByText('합계 맞음')).toBeVisible();
+  await expect.poll(() => view(home)).toMatchObject({ pages: [{ n: 1 }], problems: [] });
+});
+
+test('다른 종이가 섞였으면 크게 보면서 그 장을 뺀다', async ({ home }) => {
+  await put(home, paper([STICKS]), paper([BOWL]));
+  await strip(home).click();
+  const big = home.getByRole('dialog', { name: 'invoice 크게 보기' });
+  await big.getByRole('button', { name: '다음 장' }).click();
+  await big.getByRole('button', { name: '이 장 빼기' }).click();
+  await expect(big.getByText('이 장에서 읽은 상품도 목록에서 빠져요.')).toBeVisible();
+  await big.getByRole('button', { name: '네, 뺄게요' }).click();
+  await expect(tab(home, /하나씩 확인 1$/)).toBeVisible();
+  await expect.poll(() => view(home)).toMatchObject({ pages: [{ n: 1 }], lines: [{ code: 'NS2155' }] });
+  // With one page left there is nothing to take out: that is the whole invoice.
+  await strip(home).click();
+  await expect(big).toBeVisible();
+  await expect(big.getByRole('button', { name: '이 장 빼기' })).toHaveCount(0);
+});
+
 test('합계가 안 맞으면 빠진 상품을 넣을 수 있다', async ({ home }) => {
   await put(home, paper([STICKS], { charges: [['TOTAL', '156.00']] }));
   await tab(home, /애매한 것 1$/).click();

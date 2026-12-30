@@ -18,11 +18,12 @@ export type Say =
 
 /** What a person says about the whole invoice. */
 export type ProblemAnswer =
-  | { kind: 'supplier' | 'date'; value: string }
+  /** Of a duplicate the value is the finished invoice that this one is not. */
+  | { kind: 'supplier' | 'date' | 'duplicate'; value: string }
   | { kind: 'number'; value: string | null }
   | { kind: 'total'; value: number | true }
-  | { kind: 'pages'; value: true }
-  | { kind: 'counted'; value: boolean };
+  | { kind: 'pages' | 'twice'; value: true }
+  | { kind: 'counted'; value: boolean; products: string[] };
 
 /** What we know already about a line that is on the paper and was not found. */
 export type NewLine = { name: string; qty: number; unit: Unit };
@@ -36,7 +37,7 @@ export type Open =
   | { open: 'date' | 'number' | 'total' | 'company' | 'newCompany' | 'delete' }
   | { open: 'other'; id: string };
 
-export type Act = { line: string; say: Say } | { problem: ProblemAnswer } | { missing: string; wait: boolean } | Open;
+export type Act = { line: string; say: Say } | { problem: ProblemAnswer } | { missing: string; wait: boolean } | /** Goes on without this photo. */ { without: number } | Open;
 export type Answer = { text: string; act: Act };
 
 /** Where on the paper to look. */
@@ -67,7 +68,7 @@ const onDay = (day: string, now: Date) => ((text) => (text.endsWith('일') ? `${
 
 /** Everything a person still has to decide, in the order to ask it. */
 export function cardsOf(v: InvoiceView, now = new Date()): Card[] {
-  const problems = (['duplicate', 'supplier', 'counted', 'pages', 'date', 'number', 'total'] as const).filter((kind) => v.problems.includes(kind)).map((kind) => ({ key: kind, ...PROBLEMS[kind](v, now) }));
+  const problems = (['duplicate', 'supplier', 'twice', 'counted', 'pages', 'date', 'number', 'total'] as const).filter((kind) => v.problems.includes(kind)).map((kind) => ({ key: kind, ...PROBLEMS[kind](v, now) }));
   const about = v.asks.flatMap((a) => {
     if (a.order) return missing(a.order, now);
     const line = v.lines.find((l) => l.id === a.lineId);
@@ -218,14 +219,28 @@ const firstPage = (v: InvoiceView): Spot => ({ page: v.pages[0]?.n ?? 1, at: 'to
 const lastPage = (v: InvoiceView): Spot => ({ page: v.pages.at(-1)?.n ?? 1, at: 'bottom' });
 
 const PROBLEMS: Record<InvoiceView['problems'][number], (v: InvoiceView, now: Date) => Omit<Card, 'key'>> = {
-  duplicate: (v, now) => ({
-    ask: '이미 입고한 invoice예요',
-    why: `${onDay(v.duplicate!.doneAt, now)} 같은 번호(${v.number})로 입고했어요.`,
-    yes: { text: '입고한 것 보기', act: { open: 'other', id: v.duplicate!.id } },
-    no: { text: '이 invoice 지우기', act: { open: 'delete' } },
-    links: [{ text: '번호가 달라요', act: { open: 'number' } }],
-    spot: firstPage(v),
-  }),
+  duplicate: (v, now) => {
+    const { id, doneAt, sure } = v.duplicate!;
+    const look: Answer = { text: '입고한 것 보기', act: { open: 'other', id } };
+    const drop: Answer = { text: '이 invoice 지우기', act: { open: 'delete' } };
+    const day = onDay(doneAt, now);
+    return sure
+      ? { ask: '이미 입고한 invoice예요', why: `${day} 같은 번호(${v.number})로 입고했어요.`, yes: look, no: drop, links: [{ text: '번호가 달라요', act: { open: 'number' } }], spot: firstPage(v) }
+      : { ask: '이미 입고한 invoice 같아요', why: `${day} 입고한 것과 거래처, 날짜, 합계가 같아요.`, yes: look, no: { text: '아니요, 다른 invoice예요', act: { problem: { kind: 'duplicate', value: id } } }, links: [drop], spot: firstPage(v) };
+  },
+
+  twice: (v) => {
+    const { n, like } = v.twice!;
+    const [later, first] = [n, like].map((page) => `${v.pages.findIndex((p) => p.n === page) + 1}번째 사진`);
+    return {
+      ask: '같은 장을 두 번 찍었어요?',
+      why: `${later}이 ${first}과 같은 장 같아요.`,
+      yes: { text: `네, ${later}을 뺄게요`, act: { without: n } },
+      no: { text: '아니요, 다른 장이에요', act: { problem: { kind: 'twice', value: true } } },
+      links: [],
+      spot: { page: n, at: 'top' },
+    };
+  },
 
   supplier: (v) => {
     const add: Answer = { text: '새 거래처로 추가', act: { open: 'newCompany' } };
@@ -236,14 +251,15 @@ const PROBLEMS: Record<InvoiceView['problems'][number], (v: InvoiceView, now: Da
   },
 
   counted: (v, now) => {
-    const names = v.counted;
+    const products = v.counted;
+    const goods = [...new Map(v.lines.flatMap((l) => (l.product && products.includes(l.product.id) ? [[l.product.id, l.product] as const] : []))).values()];
+    const names = goods.map((p) => p.name);
     const which = names.length > 3 ? `${names.slice(0, 2).join(', ')} 외 ${names.length - 2}가지를` : `${names.join(', ')} 개수를`;
-    const goods = [...new Map(v.lines.flatMap((l) => (l.product && names.includes(l.product.name) ? [[l.product.id, l.product] as const] : []))).values()];
     return {
       ask: '재고를 셀 때 이 물건도 같이 셌나요?',
-      why: `${which} invoice 날짜(${dayText(v.date, now)})나 그 뒤에 셌어요.`,
-      yes: { text: '네, 같이 셌어요', act: { problem: { kind: 'counted', value: true } } },
-      no: { text: '아니요, 새로 왔어요', act: { problem: { kind: 'counted', value: false } } },
+      why: `${which} invoice 날짜(${dayText(v.date, now)}) 무렵이나 그 뒤에 셌어요.`,
+      yes: { text: '네, 같이 셌어요', act: { problem: { kind: 'counted', value: true, products } } },
+      no: { text: '아니요, 새로 왔어요', act: { problem: { kind: 'counted', value: false, products } } },
       links: [],
       spot: null,
       goods,

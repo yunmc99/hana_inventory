@@ -10,14 +10,14 @@ const line = (more: Partial<LineView> = {}): LineView => ({
 const ask = (kind: AskView['kind'], more: Partial<AskView> = {}): AskView => ({ kind, lineId: 'l1', order: null, parts: [], like: [], suggest: null, last: null, ...more });
 const view = (more: Partial<InvoiceView> = {}): InvoiceView => ({
   id: 'v', state: 'checking', error: null, supplier: { id: 's', name: '가나상사' }, supplierName: null, number: 'A-1', date: '2026-12-26', total: 1_080_000, sum: 1_080_000,
-  pages: [{ n: 1, fileId: 'f1', width: 850, height: 1100 }], missingPages: [], problems: [], duplicate: null, counted: [], lines: [line()], charges: [], asks: [], leftToCheck: 0, leftToAsk: 0, canFinish: false, done: null, ...more,
+  pages: [{ n: 1, fileId: 'f1', width: 850, height: 1100 }], missingPages: [], problems: [], duplicate: null, twice: null, counted: [], lines: [line()], charges: [], asks: [], leftToCheck: 0, leftToAsk: 0, canFinish: false, done: null, ...more,
 });
 const first = (more: Partial<InvoiceView>) => cardsOf(view(more), NOW)[0]!;
 const one = (a: AskView, l: Partial<LineView> = {}) => first({ asks: [a], lines: [line(l)] });
 
-test('먼저 회사, 그다음 재고를 센 것, 빠진 장, 날짜, 번호, 줄마다, 합계는 맨 끝에 묻는다', () => {
-  const v = view({ problems: ['number', 'date', 'pages', 'counted', 'total'], missingPages: [2], counted: ['초코 막대과자'], asks: [ask('free')] });
-  expect(cardsOf(v, NOW).map((c) => c.key)).toEqual(['counted', 'pages', 'date', 'number', 'free l1', 'total']);
+test('먼저 회사, 그다음 두 번 찍은 장, 재고를 센 것, 빠진 장, 날짜, 번호, 줄마다, 합계는 맨 끝에 묻는다', () => {
+  const v = view({ problems: ['number', 'date', 'pages', 'counted', 'twice', 'total'], missingPages: [2], twice: { n: 1, like: 1 }, counted: ['초코 막대과자'], asks: [ask('free')] });
+  expect(cardsOf(v, NOW).map((c) => c.key)).toEqual(['twice', 'counted', 'pages', 'date', 'number', 'free l1', 'total']);
   expect(cardsOf(view({ problems: ['supplier'] }), NOW).map((c) => c.key)).toEqual(['supplier']);
 });
 
@@ -110,10 +110,12 @@ test('발주했는데 없는 물건은 종이 대신 상자를 보여준다', ()
 
 describe('invoice 전체에 대한 것', () => {
   test('재고를 셀 때 같이 셌는지', () => {
-    const lines = ['A', 'B', 'C', 'D'].map((name, i) => line({ id: `l${i}`, product: product(name) }));
-    const card = first({ problems: ['counted'], counted: ['A', 'B', 'C', 'D'], lines });
-    expect([card.ask, card.why, card.goods?.length]).toEqual(['재고를 셀 때 이 물건도 같이 셌나요?', 'A, B 외 2가지를 invoice 날짜(12월 26일)나 그 뒤에 셌어요.', 4]);
-    expect([card.yes, card.no]).toEqual([{ text: '네, 같이 셌어요', act: { problem: { kind: 'counted', value: true } } }, { text: '아니요, 새로 왔어요', act: { problem: { kind: 'counted', value: false } } }]);
+    const lines = ['A', 'B', 'C', 'D', 'E'].map((name, i) => line({ id: `l${i}`, product: product(name, { id: `p${i}` }) }));
+    const products = ['p0', 'p1', 'p2', 'p3'];
+    const card = first({ problems: ['counted'], counted: products, lines });
+    expect([card.ask, card.why, card.goods?.length]).toEqual(['재고를 셀 때 이 물건도 같이 셌나요?', 'A, B 외 2가지를 invoice 날짜(12월 26일) 무렵이나 그 뒤에 셌어요.', 4]);
+    // It says which products it was asked about: somebody may count another one meanwhile.
+    expect([card.yes, card.no]).toEqual([{ text: '네, 같이 셌어요', act: { problem: { kind: 'counted', value: true, products } } }, { text: '아니요, 새로 왔어요', act: { problem: { kind: 'counted', value: false, products } } }]);
   });
 
   test('합계가 모자라면 빠진 상품을, 남으면 고치기를 먼저 권한다', () => {
@@ -128,8 +130,25 @@ describe('invoice 전체에 대한 것', () => {
   test('빠진 장은 맨 뒤에 더하고, 같은 번호로 이미 입고했으면 그것을 보여준다', () => {
     const card = first({ problems: ['pages'], missingPages: [2, 3], pages: [1, 2].map((n) => ({ n, fileId: 'f', width: 1, height: 1 })) });
     expect([card.ask, card.why, card.yes, card.no!.text]).toEqual(['2번째 장이 없어요', '2, 3번째 장을 못 찾았어요.', { text: '2번째 장 찍기', act: { open: 'page', n: 3, no: 2 } }, '없는 채로 할게요']);
-    const twice = first({ problems: ['duplicate'], duplicate: { id: 'old', doneAt: new Date(2026, 11, 28, 9).toISOString() } });
+    const twice = first({ problems: ['duplicate'], duplicate: { id: 'old', doneAt: new Date(2026, 11, 28, 9).toISOString(), sure: true } });
     expect([twice.ask, twice.why, twice.yes.act, twice.no]).toEqual(['이미 입고한 invoice예요', '12월 28일에 같은 번호(A-1)로 입고했어요.', { open: 'other', id: 'old' }, { text: '이 invoice 지우기', act: { open: 'delete' } }]);
+  });
+
+  test('번호는 다른데 거래처와 날짜와 합계가 같으면 다른 invoice라고 할 수 있다', () => {
+    const card = first({ problems: ['duplicate'], duplicate: { id: 'old', doneAt: new Date(2026, 11, 28, 9).toISOString(), sure: false } });
+    expect([card.ask, card.why]).toEqual(['이미 입고한 invoice 같아요', '12월 28일에 입고한 것과 거래처, 날짜, 합계가 같아요.']);
+    expect([card.yes, card.no, ...card.links]).toEqual([
+      { text: '입고한 것 보기', act: { open: 'other', id: 'old' } },
+      { text: '아니요, 다른 invoice예요', act: { problem: { kind: 'duplicate', value: 'old' } } },
+      { text: '이 invoice 지우기', act: { open: 'delete' } },
+    ]);
+  });
+
+  test('같은 장을 두 번 찍었으면 뒤에 찍은 사진을 뺀다', () => {
+    const pages = [1, 3, 4].map((n) => ({ n, fileId: 'f', width: 1, height: 1 }));
+    const card = first({ problems: ['twice'], pages, twice: { n: 4, like: 1 } });
+    expect([card.ask, card.why, card.spot]).toEqual(['같은 장을 두 번 찍었어요?', '3번째 사진이 1번째 사진과 같은 장 같아요.', { page: 4, at: 'top' }]);
+    expect([card.yes, card.no]).toEqual([{ text: '네, 3번째 사진을 뺄게요', act: { without: 4 } }, { text: '아니요, 다른 장이에요', act: { problem: { kind: 'twice', value: true } } }]);
   });
 
   test('처음 보는 회사', () => {

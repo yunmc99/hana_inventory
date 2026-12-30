@@ -1,6 +1,7 @@
 import type { InvoicePageView } from '@hana/core';
 import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+import { TextButton } from '../ui/Press';
 import { color } from '../ui/theme';
 import { Title, Txt } from '../ui/Txt';
 import { Page } from './drawings';
@@ -8,7 +9,7 @@ import { Page } from './drawings';
 const [WIDTH, FROM, TO] = [252, 56, 280];
 
 /** The server reads by itself. Nobody has to wait here. */
-export function Reading({ pages }: { pages: InvoicePageView[] }) {
+export function Reading({ pages, onDelete }: { pages: InvoicePageView[]; onDelete: () => void }) {
   const at = useRef(new Animated.Value(FROM)).current;
   useEffect(() => {
     const move = Animated.loop(Animated.timing(at, { toValue: TO, duration: 1500, easing: Easing.inOut(Easing.quad), useNativeDriver: Platform.OS !== 'web' }));
@@ -28,6 +29,7 @@ export function Reading({ pages }: { pages: InvoicePageView[] }) {
       <Title size={27} center style={{ marginTop: 30 }}>invoice를 읽고 있어요</Title>
       {pages.length > 1 && <Txt role="status" aria-live="polite" size={18} weight={700} center style={{ marginTop: 4 }}>{pages.length}장 중 {pages.filter((p) => p.fileId).length}장 읽음</Txt>}
       <Txt size={18} tint={color.soft} center style={{ marginTop: 4 }}>나갔다 와도 계속 읽어요.</Txt>
+      <TextButton onPress={onDelete} style={{ marginTop: 10 }}>이 invoice 지우기</TextButton>
     </View>
   );
 }

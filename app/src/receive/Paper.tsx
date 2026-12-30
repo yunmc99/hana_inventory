@@ -2,8 +2,9 @@ import type { InvoiceView, LineView } from '@hana/core';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Modal, Platform, ScrollView, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useOnline } from '../api/session';
 import { Photo } from '../art/Photo';
-import { IconButton, Pill, Press } from '../ui/Press';
+import { IconButton, Pill, Press, TextButton } from '../ui/Press';
 import { Frame } from '../ui/Screen';
 import { color, MAX_WIDTH } from '../ui/theme';
 import { Txt } from '../ui/Txt';
@@ -106,12 +107,14 @@ export function CutOuts({ invoice, line }: { invoice: InvoiceView; line: LineVie
 const SHOWN = 0.57;
 
 /** A whole page to move around in, for whatever the strip does not show. */
-export function PageView({ invoice, spot, onClose }: { invoice: InvoiceView; spot: Spot; onClose: () => void }) {
+export function PageView({ invoice, spot, onRemove, onClose }: { invoice: InvoiceView; spot: Spot; /** Goes on without this page: it is there twice, or it is another paper. */ onRemove?: (n: number) => void; onClose: () => void }) {
   const { top, bottom } = useSafeAreaInsets();
   const width = useWidth();
   const { height } = useWindowDimensions();
   const place = placeOf(invoice, spot);
   const [n, setN] = useState(place?.n ?? invoice.pages[0]?.n ?? 1);
+  const [removing, setRemoving] = useState(false);
+  const online = useOnline();
   const down = useRef<ScrollViewInstance>(null);
   const across = useRef<ScrollViewInstance>(null);
   const at = invoice.pages.findIndex((p) => p.n === n);
@@ -147,9 +150,25 @@ export function PageView({ invoice, spot, onClose }: { invoice: InvoiceView; spo
             </ScrollView>
           </ScrollView>
           {invoice.pages.length > 1 && (
-            <View style={[styles.turn, { paddingBottom: bottom + 12 }]}>
-              <Pill tone="light" style={{ flex: 1 }} disabled={at <= 0} onPress={() => go(at - 1)}>앞 장</Pill>
-              <Pill tone="light" style={{ flex: 1 }} disabled={at >= invoice.pages.length - 1} onPress={() => go(at + 1)}>다음 장</Pill>
+            <View style={[styles.foot, { paddingBottom: bottom + 12 }]}>
+              {removing ? (
+                <>
+                  <Txt size={18} weight={700} center>이 장을 뺄까요?</Txt>
+                  <Txt size={17} tint={color.soft} center style={{ marginBottom: 12 }}>이 장에서 읽은 상품도 목록에서 빠져요.</Txt>
+                  <View style={styles.turn}>
+                    <Pill tone="light" style={{ width: 112 }} onPress={() => setRemoving(false)}>취소</Pill>
+                    <Pill style={{ flex: 1 }} disabled={!online} onPress={() => onRemove!(n)}>네, 뺄게요</Pill>
+                  </View>
+                </>
+              ) : (
+                <>
+                  <View style={styles.turn}>
+                    <Pill tone="light" style={{ flex: 1 }} disabled={at <= 0} onPress={() => go(at - 1)}>앞 장</Pill>
+                    <Pill tone="light" style={{ flex: 1 }} disabled={at >= invoice.pages.length - 1} onPress={() => go(at + 1)}>다음 장</Pill>
+                  </View>
+                  {onRemove && <TextButton style={{ marginTop: 4, marginBottom: -8 }} onPress={() => setRemoving(true)}>이 장 빼기</TextButton>}
+                </>
+              )}
             </View>
           )}
         </View>
@@ -162,5 +181,6 @@ const styles = StyleSheet.create({
   edge: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, boxShadow: 'inset 0 -12px 16px -10px rgba(29,43,42,0.45)', pointerEvents: 'none' },
   cut: { overflow: 'hidden', borderWidth: 1, borderColor: color.line, backgroundColor: color.white },
   bar: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 8, paddingBottom: 6, backgroundColor: color.white },
-  turn: { flexDirection: 'row', gap: 10, paddingTop: 12, paddingHorizontal: 16, backgroundColor: color.white },
+  foot: { paddingTop: 12, paddingHorizontal: 16, backgroundColor: color.white },
+  turn: { flexDirection: 'row', gap: 10 },
 });

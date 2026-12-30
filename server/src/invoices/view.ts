@@ -44,6 +44,7 @@ export async function invoiceView(db: Db, app: App, id: string): Promise<Invoice
     missingPages: v.missingPages,
     problems: v.problems,
     duplicate: v.duplicate,
+    twice: v.twice,
     counted: v.counted,
     lines: items.map((l) => lineView(l, products)),
     charges: v.lines.filter((l) => l.kind === 'charge').map(({ id: lineId, name, amount }) => ({ id: lineId, name, amount })),

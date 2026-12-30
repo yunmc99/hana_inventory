@@ -204,9 +204,11 @@ export interface InvoiceView {
   pages: InvoicePageView[];
   missingPages: number[];
   problems: InvoiceProblem[];
-  /** The invoice of the same number that is already in the stock. */
-  duplicate: { id: string; doneAt: string } | null;
-  /** Products that somebody counted on the day of the invoice or later. */
+  /** One that is already in the stock. `sure`: with the same number. Else its company, day and total are the same, and a person has to look. */
+  duplicate: { id: string; doneAt: string; sure: boolean } | null;
+  /** The photo `n` seems to show the same page as the photo `like`. */
+  twice: { n: number; like: number } | null;
+  /** The ids of the products whose last count may have these goods in it, while nobody has said so yet. */
   counted: string[];
   lines: LineView[];
   charges: { id: string; name: string; amount: Money | null }[];

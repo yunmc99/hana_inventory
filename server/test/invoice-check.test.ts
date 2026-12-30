@@ -1,5 +1,5 @@
 import type { InvoiceRow, InvoiceView, ReadPage, ScanResult } from '@hana/core';
-import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { clearOldFiles } from '../src/files/clean';
 import { ReadError } from '../src/invoices/ocr/pool';
 import { charge, item, page } from './fake-reader';
@@ -48,9 +48,9 @@ async function two() {
   const sticks = await s.add('초코스틱', 3, { size: '47g' });
   const chipsItem = await s.sells(chips, '가나상사', 220_000, { code: 'NS2140', name: 'SHRIMP CHIPS SPICY', size: '20/75G', perBox: 20 });
   const sticksItem = await s.sells(sticks, '가나상사', 360_000, { code: 'NS2155', name: 'CHOCO STICK ORIGINAL', size: '40/47G', perBox: 40 });
-  t.clock.add(-30 * DAY);
-  await t.db.query('update product set counted_at = $1', [new Date(t.clock.at)]);
-  t.clock.add(30 * DAY);
+  // Registered and counted a month ago.
+  await t.db.query('delete from pre_receipt');
+  await t.db.query('update product set counted_at = $1', [new Date(t.clock.at - 30 * DAY)]);
   return { chips, sticks, chipsItem, sticksItem };
 }
 const CHIPS = item('NS2140', 'SHRIMP CHIPS SPICY', 2, '22.00');
@@ -262,8 +262,8 @@ test('박스당 개수, 무게로 파는 것의 개수, 무상, 반품, 크게 �
   v = await view(id);
   expect(v.lines.map((l) => [l.state, l.got, l.lbCount])).toEqual([['ok', 2, null], ['ok', 12.35, 4], ['ok', 0, null], ['ok', -1, null], ['ok', 2, null]]);
   expect(v.lines[0]!.perBox).toBe(24);
-  // The beef and the tea were counted today, but as new products: those were these goods.
-  expect(v).toMatchObject({ problems: [], leftToCheck: 0, canFinish: true });
+  // The beef and the tea were counted today, when they were registered. Nobody knows if that was with these goods.
+  expect(v).toMatchObject({ problems: ['counted'], counted: [tea, beef], leftToCheck: 0, leftToAsk: 1 });
   expect(chips).toBe(v.lines[4]!.product!.id);
 });
 
@@ -308,8 +308,8 @@ test('invoice 날짜 뒤에 센 상품이 있으면 한 번만 묻는다', async
   const { chips } = await two();
   await t.post(`/api/products/${chips}/stock`, { set: 30 });
   const id = await put(page([CHIPS, STICKS]));
-  expect(await view(id)).toMatchObject({ problems: ['counted'], counted: ['새우칩'], leftToAsk: 1 });
-  await problem(id, 'counted', false);
+  expect(await view(id)).toMatchObject({ problems: ['counted'], counted: [chips], leftToAsk: 1 });
+  expect(said(await t.post(`/api/invoices/${id}/problem`, { kind: 'counted', value: false, products: [chips] }))).toEqual(FINE);
   expect(await view(id)).toMatchObject({ problems: [], leftToAsk: 0 });
 });
 
@@ -353,7 +353,7 @@ test('빠진 장이 있으면 알려주고, 그 장을 더하면 이어서 확�
   t.reader.will(page([CHIPS], { pageNo: 1, pageCount: 2, total: null }));
   await t.put(`/api/invoices/${id}/pages/3`, { photoId: await photo() });
   await t.app.reading.idle();
-  expect((await view(id)).problems).toEqual(['total']);
+  expect(await view(id)).toMatchObject({ problems: ['twice'], twice: { n: 3, like: 2 } });
   expect(said(await t.del(`/api/invoices/${id}/pages/3`))).toEqual(FINE);
   expect(await view(id)).toMatchObject({ problems: [], pages: [{ n: 1 }, { n: 2 }], lines: [{}, {}] });
   expect(said(await t.put(`/api/invoices/${id}/pages/9`, { photoId: await photo() }))).toEqual([404, '없는 장이에요.']);
@@ -440,4 +440,114 @@ test('없는 사진, 빈 묶음, 없는 invoice', async () => {
   expect((await t.post('/api/invoices', { photoIds: [] })).statusCode).toBe(400);
   expect((await t.post('/api/invoices', {})).statusCode).toBe(400);
   expect(said(await t.get('/api/invoices/nothing'))).toEqual([404, '없는 invoice예요.']);
+});
+
+test('번호가 다르거나 없어도 거래처, 날짜, 합계가 이미 입고한 것과 같으면 같은 invoice인지 묻는다', async () => {
+  await two();
+  const finish = async (id: string) => t.db.query(`update invoice set state = 'done', done_at = $2 where id = $1`, [id, new Date(t.clock.at)]);
+  const first = await put(page([CHIPS], { number: null }));
+  await finish(first);
+  const id = await put(page([CHIPS], { number: null }));
+  const v = await view(id);
+  expect(v).toMatchObject({ problems: ['duplicate'], duplicate: { id: first, sure: false }, asks: [], canFinish: false });
+  expect(await say(id, v.lines[0]!.id, { ok: true })).toEqual([409, '이미 입고한 invoice인지 먼저 정해 주세요.']);
+  expect(await problem(id, 'duplicate', first)).toEqual(FINE);
+  expect(await view(id)).toMatchObject({ problems: ['number'], duplicate: null });
+  // The answer was about that one invoice.
+  const other = await put(page([CHIPS], { number: 'GT-9' }));
+  await problem(other, 'duplicate', first);
+  await finish(other);
+  expect(await view(id)).toMatchObject({ problems: ['duplicate'], duplicate: { id: other, sure: false } });
+
+  // The same goods for the same money on another day are another delivery.
+  expect(await view(await put(page([CHIPS], { number: 'GT-10', date: '2026-12-23' })))).toMatchObject({ problems: [], duplicate: null });
+  // The same number is always the same invoice.
+  expect(await view(await put(page([STICKS], { number: 'GT-9' })))).toMatchObject({ problems: ['duplicate'], duplicate: { id: other, sure: true } });
+});
+
+test('읽은 것을 적다가 잘못되면 읽는 중에 멈춰 있지 않고 failed가 된다', async () => {
+  await two();
+  const id = await put(page([{ ...CHIPS, unit: 'bag' as never }]));
+  expect(await view(id)).toMatchObject({ state: 'failed', error: '읽다가 잘못됐어요. 다시 읽거나 다시 찍어 주세요.' });
+  t.reader.will(page([CHIPS]));
+  await t.post(`/api/invoices/${id}/read`);
+  await t.app.reading.idle();
+  expect((await view(id)).state).toBe('checking');
+});
+
+test('읽는 동안 데이터베이스가 잠깐 끊겨도 읽는 중에 멈춰 있지 않는다', async () => {
+  await two();
+  const release = t.reader.hold();
+  t.reader.will(page([CHIPS]));
+  const asked = t.reader.asked.length;
+  const { id } = (await t.post('/api/invoices', { photoIds: [await photo()] })).json();
+  await vi.waitFor(() => expect(t.reader.asked.length).toBe(asked + 1));
+  const query = t.db.query.bind(t.db);
+  const broken = vi.spyOn(t.db, 'query').mockImplementation((async () => {
+    throw new Error('connection lost');
+  }) as never);
+  const connect = vi.spyOn(t.db, 'connect').mockImplementation((async () => {
+    throw new Error('connection lost');
+  }) as never);
+  release();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  broken.mockRestore();
+  connect.mockRestore();
+  expect((await query('select state from invoice where id = $1', [id])).rows).toEqual([{ state: 'reading' }]);
+  await t.app.reading.idle();
+  expect((await view(id)).state).toBe('failed');
+});
+
+test('있을 수 없이 큰 숫자는 못 읽은 것이다', async () => {
+  await two();
+  const id = await put(page([{ ...CHIPS, qty: '99999999', amount: '99999999999999999.00' }], { total: '99999999999999999.00' }));
+  expect(await view(id)).toMatchObject({ state: 'checking', total: null, lines: [{ qty: null, amount: null }], asks: [{ kind: 'unsure', parts: ['qty', 'amount'] }] });
+});
+
+test('다시 찍으면 빠진 장은 다시 묻고, 손으로 넣은 줄은 남는다', async () => {
+  await two();
+  const id = await put(page([CHIPS], { pageNo: 1, pageCount: 3, total: null }), page([STICKS], { pageNo: 2, pageCount: 3, total: '900.00' }));
+  await problem(id, 'pages', true);
+  await t.post(`/api/invoices/${id}/lines`, { name: 'TOFU', qty: 1, unit: 'box', unitPrice: 100_000 });
+  expect((await view(id)).problems).toEqual([]);
+
+  t.reader.will(page([{ ...STICKS, qty: '9', amount: '324.00' }], { pageNo: 2, pageCount: 3, total: '900.00' }));
+  await t.put(`/api/invoices/${id}/pages/2`, { photoId: await photo() });
+  await t.app.reading.idle();
+  expect(await view(id)).toMatchObject({ problems: ['pages'], lines: [{ code: 'NS2140' }, { code: 'NS2155', qty: 9 }, { name: 'TOFU' }] });
+
+  // Typed lines are about the paper as a whole, also when the page they came with is taken out.
+  await t.del(`/api/invoices/${id}/pages/2`);
+  await t.app.reading.idle();
+  expect((await view(id)).lines).toMatchObject([{ code: 'NS2140' }, { name: 'TOFU', page: 1 }]);
+});
+
+test('합계를 그냥 두겠다고 한 뒤에 줄이 늘거나 다시 찍으면 합계를 다시 묻는다', async () => {
+  await two();
+  const id = await put(page([CHIPS, STICKS], { total: '900.00' }));
+  const [chips] = (await view(id)).lines.map((l) => l.id);
+  await say(id, chips!, { drop: true });
+  await problem(id, 'total', true);
+  await say(id, chips!, { again: true });
+  expect((await view(id)).problems).toEqual(['total']);
+  await problem(id, 'total', true);
+  await t.post(`/api/invoices/${id}/lines`, { name: 'TOFU', qty: 1, unit: 'box', unitPrice: 100_000 });
+  expect((await view(id)).problems).toEqual(['total']);
+  await problem(id, 'total', true);
+  t.reader.will(page([CHIPS], { total: '900.00' }));
+  await t.put(`/api/invoices/${id}/pages/1`, { photoId: await photo() });
+  await t.app.reading.idle();
+  expect((await view(id)).problems).toEqual(['total']);
+});
+
+test('같은 장을 두 번 찍은 것 같으면 합계보다 먼저 묻는다', async () => {
+  await two();
+  const more = [item('JM0310', 'HOT NOODLE BOWL', 1, '19.20'), item('JM0311', 'MILD NOODLE BOWL', 1, '19.20')];
+  const id = await put(page([CHIPS, STICKS, ...more], { total: '190.40' }), page([CHIPS, STICKS, more[0]!], { total: '190.40' }));
+  expect(await view(id)).toMatchObject({ problems: ['twice'], twice: { n: 2, like: 1 } });
+  expect(await problem(id, 'twice', true)).toEqual(FINE);
+  expect(await view(id)).toMatchObject({ problems: ['total'], twice: null });
+  // One product that is on two pages does not make them the same.
+  expect(await view(await put(page([CHIPS, STICKS, ...more], { number: 'GT-2', total: '234.40' }), page([CHIPS], { number: 'GT-2', total: '234.40' })))).toMatchObject({ problems: [], twice: null });
+  expect(await view(await put(page([CHIPS], { number: 'GT-3', pageNo: 1, pageCount: 2, total: '88.00' }), page([CHIPS], { number: 'GT-3', pageNo: 2, pageCount: 2, total: '88.00' })))).toMatchObject({ problems: [], twice: null });
 });

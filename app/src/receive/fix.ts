@@ -5,12 +5,15 @@ export type Form = { code: string; name: string; qty: string; unit: Unit | null;
 
 const money = (m: number | null) => (m === null ? '' : formatMoney(m).replace('$', ''));
 
+/** What goes back has a negative quantity here, wherever the paper has its minus. */
+const sentBack = ({ qty, unitPrice }: Pick<LineView, 'qty' | 'unitPrice'>) => qty !== null && unitPrice !== null && unitPrice < 0;
+
 export const formOf = (l: Pick<LineView, 'code' | 'name' | 'qty' | 'unit' | 'unitPrice' | 'amount'>): Form => ({
   code: l.code ?? '',
   name: l.name,
-  qty: l.qty === null ? '' : String(l.qty),
+  qty: l.qty === null ? '' : String(sentBack(l) ? -Math.abs(l.qty) : l.qty),
   unit: l.unit,
-  price: money(l.unitPrice),
+  price: money(l.unitPrice && Math.abs(l.unitPrice)),
   amount: money(l.amount),
 });
 

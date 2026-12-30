@@ -8,6 +8,7 @@ import { Icon } from '../ui/Icon';
 import { Empty } from '../ui/Loaded';
 import { Pill, Press, TextButton } from '../ui/Press';
 import { Footer } from '../ui/Screen';
+import { dayText } from '../ui/date';
 import { color } from '../ui/theme';
 import { Title, Txt } from '../ui/Txt';
 import { AskCard } from './AskCard';
@@ -24,6 +25,15 @@ const Tab = ({ name, left, on, alert, onPress }: { name: string; left: number; o
   <Press accessibilityRole="tab" aria-selected={on} accessibilityLabel={left ? `${name} ${left}` : `${name}, 다 함`} onPress={onPress} style={[styles.tab, on && { borderBottomColor: color.ink }]}>
     <Txt size={20} weight={on ? 800 : 600} tint={on ? color.ink : '#4A5F69'} numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1 }}>{name}</Txt>
     {left ? <View style={[styles.count, alert && { backgroundColor: color.yellow }]}><Txt size={17} weight={700} line={1.3}>{left}</Txt></View> : <Icon name="check" size={22} width={2.8} />}
+  </Press>
+);
+
+/** What was read at the head of the paper. A wrong digit there does not show anywhere else. */
+const Fact = ({ name, value, onPress }: { name: string; value: string; onPress: () => void }) => (
+  <Press accessibilityLabel={`invoice ${name} ${value}, 고치기`} onPress={onPress} style={styles.fact}>
+    <Txt size={18} tint={color.muted} style={{ width: 52 }}>{name}</Txt>
+    <Txt size={18} weight={700} numberOfLines={1} style={{ flex: 1 }}>{value}</Txt>
+    <Txt size={17} weight={600} style={{ textDecorationLine: 'underline' }}>고치기</Txt>
   </Press>
 );
 
@@ -81,6 +91,12 @@ export function Check({ invoice: v, readAt, onDelete }: { invoice: InvoiceView; 
           <LineList lines={lines} now={now?.id} onPress={press}>
             {!v.lines.length && <Empty title="상품을 하나도 못 찾았어요">종이를 보고 직접 넣거나, 다시 찍어 주세요.</Empty>}
             {!lines.length && v.lines.length > 0 && <Txt size={18} tint={color.soft} center line={1.5} style={{ paddingTop: 28, paddingHorizontal: 24 }}>{`상품 ${v.lines.length}개는 애매한 것에서 정한 다음에 여기로 와요.`}</Txt>}
+            {!blocked && (
+              <View style={{ marginTop: 20, borderTopWidth: 1, borderTopColor: color.line }}>
+                <Fact name="번호" value={v.number ?? '없음'} onPress={() => act({ open: 'number' })} />
+                <Fact name="날짜" value={v.date ? dayText(v.date) : '못 읽음'} onPress={() => act({ open: 'date' })} />
+              </View>
+            )}
             <View style={styles.links}>
               {!blocked && <TextButton onPress={() => act({ open: 'add' })}>빠진 상품 넣기</TextButton>}
               {!blocked && <TextButton onPress={() => act({ open: 'company' })}>거래처 바꾸기</TextButton>}
@@ -108,7 +124,7 @@ export function Check({ invoice: v, readAt, onDelete }: { invoice: InvoiceView; 
         </>
       )}
       <Panel invoice={v} answering={answering} />
-      {paper && <PageView invoice={v} spot={paper} onClose={() => setPaper(null)} />}
+      {paper && <PageView invoice={v} spot={paper} onRemove={(n) => (setPaper(null), act({ without: n }))} onClose={() => setPaper(null)} />}
       {out && (
         <Ask title={`${nameOf(out)}, 왔어요?`} yes="네, 왔어요" disabled={!online} onYes={() => (act({ line: out.id, say: { fix: { out: false } } }), setOut(null))} onClose={() => setOut(null)}>
           invoice에 품절로 적혀 있어서 재고에 안 넣어요. 물건이 왔으면 알려 주세요.
@@ -122,6 +138,7 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', paddingHorizontal: 8, backgroundColor: color.white },
   tab: { flex: 1, minHeight: 50, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderBottomWidth: 4, borderBottomColor: 'transparent' },
   count: { minWidth: 28, height: 28, paddingHorizontal: 8, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: color.air },
+  fact: { minHeight: 56, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderBottomColor: color.line },
   links: { paddingTop: 16, paddingBottom: 120, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
   none: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, backgroundColor: color.air },
   round: { width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center', backgroundColor: color.ink },

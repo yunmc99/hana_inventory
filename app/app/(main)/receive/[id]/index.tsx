@@ -48,7 +48,7 @@ export default function Invoice() {
       />
       <OfflineBand />
       {fresh || v?.state === 'reading' ? (
-        <Reading pages={v?.pages ?? []} />
+        <Reading pages={v?.pages ?? []} onDelete={() => setDeleting(true)} />
       ) : (
         <Loaded query={invoice}>{(now) => (now.state === 'failed' ? <Failed invoice={now} onDelete={() => setDeleting(true)} /> : <Check key={now.id} invoice={now} readAt={invoice.dataUpdatedAt} onDelete={() => setDeleting(true)} />)}</Loaded>
       )}

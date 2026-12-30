@@ -17,6 +17,7 @@ export function useAnswers(v: InvoiceView, readAt: number) {
 
   const send = useAct((act: Exclude<Act, Open>) => {
     if ('line' in act) return api.write('POST', `${url}/lines/${act.line}`, act.say);
+    if ('without' in act) return api.write('DELETE', `${url}/pages/${act.without}`);
     if ('problem' in act) return api.write('POST', `${url}/problem`, act.problem);
     return api.write('POST', `${url}/missing`, { orderLineIds: [act.missing], wait: act.wait });
   });

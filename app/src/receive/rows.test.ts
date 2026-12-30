@@ -86,7 +86,7 @@ test('재고에 안 넣은 것과 그 이유', () => {
     { key: 'o received', name: '콜라', note: '24개, 먼저 받았을 때 넣었어요' },
   ]);
   // It is known what it is, but not whether it was there when the stock was counted.
-  const open = { ...v, lines: [line({ id: 'a', state: 'ok', got: 3 })], problems: ['counted'], counted: ['초코 막대과자'] } as InvoiceView;
+  const open = { ...v, lines: [line({ id: 'a', state: 'ok', got: 3, product: { ...line().product!, id: 'choco' } })], problems: ['counted'], counted: ['choco'] } as InvoiceView;
   expect(leftOut(open)[0]).toEqual({ key: 'a', name: '초코 막대과자', note: '나중에 정하기', line: 'a' });
 });
 

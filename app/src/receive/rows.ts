@@ -91,7 +91,7 @@ const WHY = { uncounted: '안 센 상품이라 재고는 미확인이에요', co
 
 /** What is on a done invoice, or was ordered, and did not go into the stock. What somebody can still do something about comes first. */
 export function leftOut({ lines, done, problems, counted }: Pick<InvoiceView, 'lines' | 'done' | 'problems' | 'counted'>): LeftOut[] {
-  const uncertain = (l: LineView) => problems.includes('counted') && !!l.product && counted.includes(l.product.name);
+  const uncertain = (l: LineView) => problems.includes('counted') && !!l.product && counted.includes(l.product.id);
   const open = lines.filter((l) => l.state === 'ask' || l.state === 'later' || l.state === 'check' || uncertain(l)).map((l) => ({ key: l.id, name: nameOf(l), note: '나중에 정하기', line: l.id }));
   const short = lines.flatMap((l): LeftOut[] => {
     if (l.state === 'out') return [{ key: l.id, name: nameOf(l), note: '품절' }];

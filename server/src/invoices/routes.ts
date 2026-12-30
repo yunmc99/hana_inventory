@@ -30,8 +30,8 @@ async function addPhotoPage(tx: Tx, id: string, n: number, photoId: string) {
   if (!rowCount) throw NO_PHOTO();
 }
 
-/** Reads what is not read yet, whether the invoice was being checked or could not be read. */
-const readAgain = (tx: Tx, id: string) => tx.query(`update invoice set state = 'reading', error = null where id = $1`, [id]);
+/** Reads what is not read yet, whether the invoice was being checked or could not be read. What a person agreed to about its pages and its total was about other ones. */
+const readAgain = (tx: Tx, id: string) => tx.query(`update invoice set state = 'reading', error = null, answers = answers - '{pages,twice,total}'::text[] where id = $1`, [id]);
 
 async function notDone(tx: Tx, id: string) {
   const state = await lockInvoice(tx, id);
@@ -115,7 +115,8 @@ export function invoiceRoutes(app: FastifyInstance) {
       if (!others.rowCount) throw new AppError('last_page', '한 장뿐이에요. invoice를 지워 주세요.', 409);
       const gone = await tx.query('delete from invoice_page where invoice_id = $1 and n = $2', [id, n]);
       if (!gone.rowCount) throw NO_PAGE();
-      await tx.query('delete from invoice_line where invoice_id = $1 and page = $2', [id, n]);
+      await tx.query('delete from invoice_line where invoice_id = $1 and page = $2 and not by_hand', [id, n]);
+      await tx.query('update invoice_line set page = (select max(n) from invoice_page where invoice_id = $1) where invoice_id = $1 and page = $2', [id, n]);
       await readAgain(tx, id);
     },
     thenRead,

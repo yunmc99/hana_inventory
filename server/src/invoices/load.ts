@@ -8,6 +8,7 @@ import {
   type InvoicePageView,
   type InvoiceProblem,
   type InvoiceState,
+  type InvoiceView,
   type KnownItem,
   type Layout,
   type Money,
@@ -25,22 +26,26 @@ export const NO_INVOICE = '없는 invoice예요.';
 
 /** What a person said about the whole invoice. */
 export interface InvoiceAnswers {
+  /** Finished invoices that looked like this one and are not. */
+  others?: string[];
   pages?: true;
+  twice?: true;
   total?: true;
-  /** Whether the stock of the products that were counted since has these goods already. */
-  counted?: boolean;
+  /** Product: whether the count that was made `at` that time has these goods already. A later count is another question. */
+  counted?: Record<string, { at: string; withThem: boolean }>;
   /** Order line: whether it still comes. */
   missing?: Record<string, boolean>;
 }
 
 export type LineAnswers = Partial<Record<'math' | 'free' | 'negative' | 'price_jump', boolean>> & {
-  /** The product was made from this line, so nobody can have counted it. */
-  created?: true;
+  /** The product that was made from this line, so nobody can have counted it. The line may mean another one by now. */
+  created?: string;
 };
 
 export interface LoadedLine {
   id: string;
   page: number;
+  byHand: boolean;
   area: Area | null;
   kind: 'item' | 'charge';
   code: string | null;
@@ -65,8 +70,13 @@ export interface LoadedLine {
   itemId: string | null;
   productId: string | null;
   countedAt: Date | null;
-  /** Somebody counted the product on the day of the invoice or later, so these goods may be in the stock already. */
-  counted: boolean;
+  /**
+   * These goods may be in the stock already. `since`: somebody counted the product on the day of the invoice or later.
+   * `new`: it was counted when it was registered, maybe with these goods in hand, but then at most that many of them.
+   */
+  counted: 'since' | 'new' | null;
+  /** What a person said about that count. null: nobody has yet. */
+  inCount: boolean | null;
   productName: string | null;
   productPerBox: number | null;
   known: KnownItem | null;
@@ -100,7 +110,8 @@ export interface Loaded {
   answers: InvoiceAnswers;
   doneAt: Date | null;
   pages: InvoicePageView[];
-  duplicate: { id: string; doneAt: string } | null;
+  duplicate: InvoiceView['duplicate'];
+  twice: InvoiceView['twice'];
   /** Without the lines that turned out to be no goods. */
   lines: LoadedLine[];
   missing: MissingLine[];
@@ -119,13 +130,15 @@ export interface Applied {
   /** Order lines the company had none for, and those that will not come any more. */
   out: string[];
   closed: string[];
+  /** What we knew about the paper of the company before. */
+  company?: { id: string; name: string | null; layout: Layout | null };
 }
 
 type App = Pick<FastifyInstance, 'now' | 'timeZone'>;
 
 /** Everything about an invoice, with what a person still has to decide. Nothing of that is stored: it follows from the rest. */
 export async function loadInvoice(db: Db | Tx, app: App, id: string): Promise<Loaded> {
-  type Head = Omit<Loaded, 'pages' | 'duplicate' | 'lines' | 'missing' | 'problems' | 'sum' | 'counted'> & { fixed: string[]; pageCount: number | null };
+  type Head = Omit<Loaded, 'pages' | 'duplicate' | 'twice' | 'lines' | 'missing' | 'problems' | 'sum' | 'counted'> & { fixed: string[]; pageCount: number | null };
   const { rows: heads } = await db.query<Head>(
     `select v.id, v.state, v.error, v.supplier_id as "supplierId", s.name as supplier, v.supplier_name as "supplierName", v.number, v.number_key as "numberKey", v.on_date as date, v.total, v.layout,
        v.page_count as "pageCount", v.missing_pages as "missingPages", v.answers, v.fixed, v.applied, v.done_at as "doneAt"
@@ -133,9 +146,9 @@ export async function loadInvoice(db: Db | Tx, app: App, id: string): Promise<Lo
     [id],
   );
   const { fixed, pageCount, ...head } = heads[0] ?? missingInvoice();
-  const { rows: pages } = await db.query<InvoicePageView>('select n, file_id as "fileId", width, height from invoice_page where invoice_id = $1 order by n', [id]);
+  const { rows: paper } = await db.query<InvoicePageView & { no: number | null }>('select n, file_id as "fileId", width, height, page_no as no from invoice_page where invoice_id = $1 order by n', [id]);
   const checking = head.state === 'checking';
-  const duplicate = checking ? await sameInvoice(db, head) : null;
+  const duplicate = checking ? await sameInvoice(db, head, fixed.includes('number') && !!head.numberKey) : null;
   /** Without knowing the company there is nothing to ask about its goods. */
   const blocked = !head.supplierId || !!duplicate;
 
@@ -146,14 +159,16 @@ export async function loadInvoice(db: Db | Tx, app: App, id: string): Promise<Lo
     const asks = (checking && !blocked) || waiting ? checkLine(line, line.known).filter((kind) => !(line.later && kind === 'unknown' && checking)) : [];
     const later = line.later && !line.known;
     const state = line.out ? 'out' : asks.length ? 'ask' : later ? 'later' : line.got !== null ? 'ok' : 'check';
-    const day = line.countedAt && dayIn(app.timeZone, line.countedAt);
-    return { ...line, later, waiting, asks, state, counted: !line.out && !!day && !!head.date && day >= head.date && !knowsWhy(line, early, rows) };
+    const said = line.productId ? head.answers.counted?.[line.productId] : undefined;
+    const inCount = said && said.at === line.countedAt?.toISOString() ? said.withThem : null;
+    return { ...line, later, waiting, asks, state, counted: maybeCounted(line, head.date, app.timeZone, early, rows), inCount };
   });
 
   // Once the invoice is in the stock, only what was put off can still ask anything.
   const open = head.state === 'done' ? lines.filter((l) => l.waiting) : lines;
-  const counted = open.filter((l) => l.counted);
-  const answered = (['pages', 'total', 'counted'] as const).filter((kind) => head.answers[kind] !== undefined);
+  const counted = open.filter((l) => l.counted && l.inCount === null);
+  const twice = checking && !head.answers.twice ? samePage(paper, rows) : null;
+  const answered = (['pages', 'twice', 'total'] as const).filter((kind) => head.answers[kind] !== undefined);
   const problems = checking
     ? checkInvoice({
         supplierKnown: !!head.supplierId,
@@ -166,20 +181,22 @@ export async function loadInvoice(db: Db | Tx, app: App, id: string): Promise<Lo
         lines,
         countedOn: counted.map(() => head.date),
         duplicate: !!duplicate,
+        twice: !!twice,
         answered,
       })
-    : counted.length && head.answers.counted === undefined
+    : counted.length
       ? (['counted'] as const).slice()
       : [];
   return {
     ...head,
-    pages,
+    pages: paper.map(({ no: _no, ...page }) => page),
     duplicate,
+    twice,
     lines,
     missing: checking && !blocked ? await missingGoods(db, app, head, lines) : [],
     problems: duplicate ? ['duplicate'] : blocked ? problems.filter((p) => p === 'supplier') : problems,
     sum: lines.reduce((sum, l) => sum + (l.out ? 0 : (l.amount ?? 0)), 0),
-    counted: [...new Set(counted.map((l) => l.productName!))],
+    counted: [...new Set(counted.map((l) => l.productId!))],
   };
 }
 
@@ -187,17 +204,36 @@ const missingInvoice = (): never => {
   throw new AppError('not_found', NO_INVOICE, 404);
 };
 
-async function sameInvoice(db: Db | Tx, head: Pick<Loaded, 'supplierId' | 'numberKey'>): Promise<Loaded['duplicate']> {
-  const { rows } = await db.query<{ id: string; doneAt: Date }>(`select id, done_at as "doneAt" from invoice where supplier_id = $1 and number_key = $2 and state = 'done'`, [head.supplierId, head.numberKey]);
-  return rows[0] ? { id: rows[0].id, doneAt: rows[0].doneAt.toISOString() } : null;
+/** The number can be read wrong or not be there at all, so the company, the day and the total count too, unless a person has typed the number. */
+async function sameInvoice(db: Db | Tx, head: Pick<Loaded, 'supplierId' | 'numberKey' | 'date' | 'total' | 'answers'>, typed: boolean): Promise<Loaded['duplicate']> {
+  const { rows } = await db.query<{ id: string; doneAt: Date; sure: boolean }>(
+    `select id, done_at as "doneAt", number_key is not distinct from $2 and $2 is not null as sure from invoice
+     where supplier_id = $1 and state = 'done' and (number_key = $2 or (not $6 and on_date = $3 and total = $4 and id <> all($5))) order by sure desc, done_at desc limit 1`,
+    [head.supplierId, head.numberKey, head.date, head.total, head.answers.others ?? [], typed],
+  );
+  return rows[0] ? { ...rows[0], doneAt: rows[0].doneAt.toISOString() } : null;
 }
 
-type LineRow = Omit<LoadedLine, 'known' | 'answered' | 'asks' | 'state' | 'waiting' | 'counted'>;
+/** The first photo that shows what another one before it shows: the same page number, or without numbers mostly the same goods. */
+function samePage(pages: { n: number; no: number | null }[], lines: LineRow[]): Loaded['twice'] {
+  const goods = new Map(pages.map(({ n }) => [n, new Set(lines.filter((l) => l.page === n && l.kind === 'item' && !l.byHand).map((l) => l.code ?? l.name))]));
+  for (const [i, page] of pages.entries()) {
+    for (const before of pages.slice(0, i)) {
+      const [a, b] = [goods.get(page.n)!, goods.get(before.n)!];
+      const both = [...a].filter((what) => b.has(what)).length;
+      const same = page.no !== null && before.no !== null ? page.no === before.no : both > 0 && both >= 0.6 * Math.max(a.size, b.size);
+      if (same) return { n: page.n, like: before.n };
+    }
+  }
+  return null;
+}
+
+type LineRow = Omit<LoadedLine, 'known' | 'answered' | 'asks' | 'state' | 'waiting' | 'counted' | 'inCount'>;
 type KnownLine = LineRow & Pick<LoadedLine, 'known' | 'answered'>;
 
 async function loadLines(db: Db | Tx, invoiceId: string): Promise<KnownLine[]> {
   const { rows } = await db.query<LineRow & { supply: boolean | null; perBox: number | null; perBoxOk: boolean | null }>(
-    `select l.id, l.page, l.area, l.kind, l.code, l.name, l.size, l.barcode, l.barcode_key as "barcodeKey", l.qty::float8 as qty, l.unit, l.unit_price as "unitPrice", l.amount, l.out, l.unsure, l.answers,
+    `select l.id, l.page, l.by_hand as "byHand", l.area, l.kind, l.code, l.name, l.size, l.barcode, l.barcode_key as "barcodeKey", l.qty::float8 as qty, l.unit, l.unit_price as "unitPrice", l.amount, l.out, l.unsure, l.answers,
        l.got::float8 as got, l.lb_count as "lbCount", l.state = 'later' as later, i.id as "itemId", i.product_id as "productId", i.supply, i.per_box as "perBox", i.per_box_ok as "perBoxOk",
        p.counted_at as "countedAt", p.name as "productName", p.per_box as "productPerBox",
        (select h.unit_price from price_history h where h.supplier_item_id = i.id and h.unit = coalesce(l.unit, h.unit) and h.source_id is distinct from l.invoice_id
@@ -250,13 +286,18 @@ export async function earlyGoods(db: Db | Tx, app: App, invoice: Pick<Loaded, 's
   return rows;
 }
 
-/** Whether we know without asking if the last count has these goods: the count was made with them, or all of them came in before. */
-function knowsWhy(line: KnownLine, early: EarlyGoods[], lines: KnownLine[]): boolean {
+/** Whether only a person can say if the last count has these goods. */
+function maybeCounted(line: KnownLine, date: string | null, timeZone: string, early: EarlyGoods[], lines: KnownLine[]): LoadedLine['counted'] {
+  if (line.out || !line.countedAt || !date) return null;
   const mine = early.filter((r) => r.productId === line.productId);
-  if (mine.some((r) => r.source === 'register' && r.createdAt.getTime() === line.countedAt?.getTime())) return true;
+  // All of them came in before their invoice.
   const counts = lines.filter((l) => l.productId === line.productId && !l.out).map(pieces);
   const received = mine.reduce((sum, r) => sum + (r.source === 'order' ? r.remaining : 0), 0);
-  return counts.every((n) => n !== null) && received >= counts.reduce<number>((sum, n) => sum + n!, 0);
+  if (counts.every((n) => n !== null) && received >= counts.reduce<number>((sum, n) => sum + n!, 0)) return null;
+  const registered = mine.filter((r) => r.source === 'register');
+  if (registered.some((r) => r.createdAt.getTime() === line.countedAt!.getTime())) return 'new';
+  if (dayIn(timeZone, line.countedAt) >= date) return 'since';
+  return registered.length ? 'new' : null;
 }
 
 /** How many pieces of a line came, as far as anybody has said. */

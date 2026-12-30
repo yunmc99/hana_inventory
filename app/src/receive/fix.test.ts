@@ -28,3 +28,10 @@ test('빠지거나 숫자가 아닌 칸을 말한다', () => {
   expect(read({ ...form, price: '' })).toEqual({ problem: '가격은 숫자로 넣어 주세요' });
   expect(read({ ...form, amount: '많이' })).toEqual({ problem: '금액은 숫자로 넣어 주세요' });
 });
+
+test('마이너스 가격으로 읽었으면 돌려보낸 수량으로 바꿔서 보여준다', () => {
+  const form = formOf({ ...line, qty: 1, unitPrice: -360_000, amount: -360_000 });
+  expect(form).toMatchObject({ qty: '-1', price: '36.00', amount: '-36.00' });
+  expect(read(form)).toMatchObject({ fix: { qty: -1, unitPrice: 360_000, amount: -360_000 } });
+  expect(formOf({ ...line, qty: null, unitPrice: -360_000 })).toMatchObject({ qty: '', price: '36.00' });
+});
