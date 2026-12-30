@@ -36,7 +36,7 @@ test('카테고리가 없는 상품이 있으면 맨 끝에 "카테고리 없음
   const { id } = (await add({ name: '어디에도 없는 것' })).json();
   expect((await list()).at(-1)).toEqual({ id: 'none', name: '카테고리 없음', art: 'bag', subs: [], counts: {}, total: 1, low: 0 });
   expect((await t.get('/api/products?category=none')).json().map((p: { id: string }) => p.id)).toEqual([id]);
-  await t.del(`/api/products/${id}`);
+  await t.post('/api/products/erase', { ids: [id], stopRest: false });
   expect(await list()).toHaveLength(14);
 });
 

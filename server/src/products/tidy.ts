@@ -38,9 +38,11 @@ export function tidyRoutes(app: FastifyInstance) {
   });
 
   write(app, 'POST', '/api/products/stop', SomeProducts, async (tx, { ids }): Promise<TidyResult> => {
-    const stopped = await stopThese(tx, ids, app.now());
+    // Taking it back looks for products that were stopped at exactly this moment.
+    const at = app.now();
+    const stopped = await stopThese(tx, ids, at);
     if (!stopped.length) throw gone();
-    return { n: stopped.length, undo: await saveUndo(tx, { stops: { ids: stopped, at: app.now().toISOString() } }, app.now()) };
+    return { n: stopped.length, undo: await saveUndo(tx, { stops: { ids: stopped, at: at.toISOString() } }, at) };
   });
 
   // It only reads, but the ids of a whole category are too long for an address.

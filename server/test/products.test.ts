@@ -168,7 +168,7 @@ test('스캔: 모르는 바코드', async () => {
 test('스캔: 박스와 낱개 바코드가 짝이면 권하기만 한다', async () => {
   const id = await add({ name: '새우깡', barcode: '036000291452' });
   expect(await scan('10036000291459')).toMatchObject({ product: null, suggest: { id } });
-  await t.del(`/api/products/${id}`);
+  await t.post('/api/products/erase', { ids: [id], stopRest: false });
   const box = await add({ name: '새우깡', barcode: '10036000291459' });
   expect(await scan('036000291452')).toMatchObject({ product: null, suggest: { id: box } });
 });
@@ -245,13 +245,12 @@ test('기록이 없는 상품만 지울 수 있고, 지우면 바코드를 다�
   const kept = await add({ name: '신라면' });
   const s = shop(t);
   await s.ordered([[await s.sells(kept, '가나상사', 220_000), 2]]);
-  const res = await t.del(`/api/products/${kept}`);
-  expect(res.statusCode).toBe(409);
-  expect(res.json().message).toBe('입고나 발주 기록이 있어서 지울 수 없어요. 판매 중지를 쓰세요.');
+  const erase = async (gone: string) => (await t.post('/api/products/erase', { ids: [gone], stopRest: false })).statusCode;
+  expect(await erase(kept)).toBe(409);
 
   const id = await add({ name: '잘못 넣음', barcode: '036000291452', count: 3 });
-  expect((await t.del(`/api/products/${id}`)).statusCode).toBe(200);
+  expect(await erase(id)).toBe(200);
   expect((await t.get(`/api/products/${id}`)).statusCode).toBe(404);
-  expect((await t.del(`/api/products/${id}`)).statusCode).toBe(404);
+  expect(await erase(id)).toBe(409);
   await add({ name: '새우깡', barcode: '036000291452' });
 });

@@ -55,27 +55,6 @@ test('매장 정보를 고치다 나가면 버렸다고 알리고, 되돌리면 
   await expect(shop.getByLabel('발주 이메일 첫인사')).toHaveValue('안녕하세요.');
 });
 
-test('카테고리 정리: 이름을 고치고, 상품이 있으면 못 지우고, 빈 것은 지웠다가 되돌린다', async ({ shop }) => {
-  await openSettings(shop, '카테고리 정리, 14개');
-  await button(shop, '과자 5가지').click();
-  await expect(dialog(shop)).toContainText('상품 5가지를 다른 카테고리로 옮기면 지울 수 있어요.');
-  await expect(button(shop, '카테고리 지우기')).toHaveCount(0);
-  await shop.getByLabel('카테고리 이름').fill('음료');
-  await dialog(shop).getByRole('button', { name: '저장' }).click();
-  await expect(dialog(shop).getByRole('alert')).toHaveText('이미 있는 카테고리예요');
-  await shop.getByLabel('카테고리 이름').fill('과자와 간식');
-  await dialog(shop).getByRole('button', { name: '저장' }).click();
-  await expect(shop.getByRole('status')).toContainText('저장함');
-  await expect(button(shop, '과자와 간식 5가지')).toBeVisible();
-
-  await button(shop, '김치와 반찬 비어 있음').click();
-  await button(shop, '카테고리 지우기').click();
-  await expect(shop.getByRole('status')).toContainText('김치와 반찬 지움');
-  await expect(button(shop, /^김치와 반찬/)).toHaveCount(0);
-  await button(shop, '되돌리기').click();
-  await expect(button(shop, '김치와 반찬 비어 있음')).toBeVisible();
-});
-
 test('판매 중지한 상품을 다시 팔기 → 재고 목록에 나온다', async ({ shop }) => {
   await button(shop, /^음료/).click();
   await button(shop, /^배 주스/).click();

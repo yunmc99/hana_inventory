@@ -1,8 +1,9 @@
 import { countText, type ProductRow } from '@hana/core';
-import { type ReactElement, type ReactNode, useMemo } from 'react';
+import { memo, type ReactElement, type ReactNode, useMemo } from 'react';
 import { FlatList, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProductPicture } from '../art/ProductPicture';
+import { Icon } from '../ui/Icon';
 import { Press } from '../ui/Press';
 import { Shade } from '../ui/Shade';
 import { color, MAX_WIDTH } from '../ui/theme';
@@ -42,10 +43,22 @@ export const stockText = (stock: number | null) => (stock === null ? '재고 미
 export const PRODUCT_AIR = 92;
 export const PRODUCT_LABEL = 92;
 
-export const ProductCell = ({ product: p, onPress }: { product: ProductRow; onPress: () => void }) => (
-  <Press testID="goods" accessibilityLabel={[p.name, p.size, stockText(p.stock)].filter(Boolean).join(' ')} onPress={onPress} style={{ alignItems: 'center' }}>
+type CellProps = { product: ProductRow; onPress: (product: ProductRow) => void; /** Whether it is chosen, while several are being chosen. */ picked?: boolean };
+
+/** Hundreds of them can be on the page. Keep `onPress` the same, and a press draws only the one that changed. */
+export const ProductCell = memo(({ product: p, onPress, picked }: CellProps) => (
+  <Press
+    testID="goods"
+    accessibilityRole={picked === undefined ? 'button' : 'checkbox'}
+    aria-checked={picked}
+    accessibilityLabel={[p.name, p.size, stockText(p.stock)].filter(Boolean).join(' ')}
+    onPress={() => onPress(p)}
+    style={{ alignItems: 'center' }}
+  >
     <View style={[styles.stand, { height: PRODUCT_AIR }]}>
       <ProductPicture product={p} width={68} />
+      {picked !== undefined && <View style={[styles.mark, picked && { backgroundColor: color.ink }]}>{picked && <Icon name="check" size={18} width={3} tint={color.white} />}</View>}
+      {picked && <View style={styles.picked} />}
     </View>
     <View style={{ height: PRODUCT_LABEL, paddingTop: 6, paddingHorizontal: 5, alignItems: 'center' }}>
       {p.stock === null ? (
@@ -59,9 +72,11 @@ export const ProductCell = ({ product: p, onPress }: { product: ProductRow; onPr
       </Txt>
     </View>
   </Press>
-);
+));
 
 const styles = StyleSheet.create({
   air: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: color.air },
-  stand: { alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' },
+  stand: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' },
+  mark: { position: 'absolute', top: 8, right: 8, width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: color.ink, backgroundColor: color.white, alignItems: 'center', justifyContent: 'center' },
+  picked: { position: 'absolute', left: 12, right: 12, bottom: 0, height: 3, backgroundColor: color.ink },
 });

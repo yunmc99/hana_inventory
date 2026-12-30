@@ -44,7 +44,7 @@ export default function Bind() {
               air={PRODUCT_AIR}
               label={PRODUCT_LABEL}
               top={rows.length ? <Hint>이름이 비슷한 상품</Hint> : undefined}
-              cell={(p) => <ProductCell product={p} onPress={() => setPicked(p)} />}
+              cell={(p) => <ProductCell product={p} onPress={setPicked} />}
               empty={<Empty title={ask} />}
             />
           )}

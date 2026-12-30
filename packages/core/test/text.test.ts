@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { codeKey, nameKey, ro, similarity, tidyName, yeyo } from '../src';
+import { codeKey, eun, nameKey, ro, similarity, tidyName, yeyo } from '../src';
 
 test('상품코드는 공백과 대소문자를 안 가린다', () => {
   expect(codeKey(' ns 2140 ')).toBe('NS2140');
@@ -42,6 +42,12 @@ test('ro: 받침에 따라 "로"나 "으로"를 붙인다', () => {
   expect(ro('라면 (매운맛)')).toBe('라면 (매운맛)으로');
   expect(ro('비타민 3')).toBe('비타민 3으로');
   expect(ro('콜라 500ml')).toBe('콜라 500ml로');
+});
+
+test('eun: 받침에 따라 "은"이나 "는"을 붙인다', () => {
+  expect(eun('새우깡')).toBe('새우깡은');
+  expect(eun('배 주스')).toBe('배 주스는');
+  expect(eun('생강물')).toBe('생강물은');
 });
 
 test('yeyo: 받침에 따라 "이에요"나 "예요"를 붙인다', () => {

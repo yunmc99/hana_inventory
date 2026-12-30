@@ -87,8 +87,8 @@ test('묶은 상품은 묶인 것까지 지워지고, 묶었다가 되돌린 상
   const e = await r.s.add('마', 5);
   const { mergeId } = await inTx(t.db, (tx) => mergeProducts(tx, d, [e], at));
   await inTx(t.db, (tx) => undoMerge(tx, mergeId, at));
-  expect((await t.del(`/api/products/${d}`)).statusCode).toBe(200);
-  expect((await t.del(`/api/products/${e}`)).statusCode).toBe(200);
+  expect((await t.post('/api/products/erase', { ids: [d], stopRest: false })).statusCode).toBe(200);
+  expect((await t.post('/api/products/erase', { ids: [e], stopRest: false })).statusCode).toBe(200);
   expect(await left('product')).toEqual([0]);
 });
 

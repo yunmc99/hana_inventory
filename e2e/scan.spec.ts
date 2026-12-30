@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectReadable, found, loseAnswers, test } from './fixtures';
+import { expect, expectReadable, found, loseAnswers, orderByPhone, test } from './fixtures';
 
 const textbox = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true });
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true });
@@ -62,7 +62,7 @@ test('새 상품에서 만든 카테고리는 그 상품에 바로 들어간다'
   await button(shop, '새 상품으로 등록').click();
   await textbox(shop, '이름').fill('홍삼 스틱');
   await button(shop, /^카테고리/).click();
-  await button(shop, '새로 만들기').click();
+  await button(shop, '새 카테고리 만들기').click();
   await textbox(shop, '카테고리 이름').fill('건강식품');
   await button(shop, '추가하기').click();
   await expect(button(shop, '카테고리, 건강식품')).toBeVisible();
@@ -134,7 +134,7 @@ test('상품 고치기: 이름, 카테고리, 판매가, 1박스 개수', async 
   await expect(shop.getByRole('alert')).toHaveText('판매가는 숫자로 넣어 주세요');
   await textbox(shop, '판매가').fill('5.9');
   await button(shop, /^카테고리/).click();
-  await button(shop, '음료').click();
+  await button(shop, /^음료/).click();
   await button(shop, '커피와 차').click();
   await button(shop, '저장').click();
   await expect(shop.getByRole('heading', { name: '진한 초코 파이' })).toBeVisible();
@@ -176,22 +176,34 @@ test('판매 중지하면 목록에서 빠지고 다시 팔 수 있다', async (
   await expect(shop.getByText('판매 중지한 상품이에요')).toHaveCount(0);
 });
 
-test('잘못 등록한 상품은 완전히 지우고, 산 기록이 있으면 지울 수 없다', async ({ shop }) => {
-  const erase = async () => {
-    await button(shop, '고치기').click();
-    await button(shop, '완전 삭제').click();
-    await shop.getByRole('dialog').getByRole('button', { name: '완전 삭제' }).click();
-  };
-  await openScan(shop, '8800000000213');
-  await erase();
-  await expect(shop.getByRole('status')).toContainText('입고나 발주 기록이 있어서 지울 수 없어요. 판매 중지를 쓰세요.');
-  await button(shop, '뒤로').click();
-  await button(shop, '다음 스캔').click();
-  await scan(shop, '8800000000121');
-  await erase();
+test('잘못 등록한 상품은 완전히 지운다', async ({ shop }) => {
+  await openScan(shop, '8800000000121');
+  await button(shop, '고치기').click();
+  await button(shop, '완전 삭제').click();
+  const ask = shop.getByRole('dialog', { name: '바삭 감자칩 완전히 지울까요?' });
+  await expect(ask).toContainText('64개 남아 있음');
+  await expect(ask).toContainText('되돌릴 수 없어요.');
+  await ask.getByRole('button', { name: '완전 삭제' }).click();
   await expect(shop.getByRole('status')).toContainText('바삭 감자칩 지움');
   await scan(shop, '8800000000121');
   await expect(shop.getByRole('heading', { name: '처음 보는 바코드예요' })).toBeVisible();
+});
+
+test('발주한 상품은 완전히 못 지우고, 왜 그런지와 함께 판매 중지를 권한다', async ({ shop }) => {
+  await orderByPhone(shop, '얼큰 라면');
+  await openScan(shop, '8800000000213');
+  await button(shop, '고치기').click();
+  await button(shop, '완전 삭제').click();
+  const ask = shop.getByRole('dialog', { name: '얼큰 라면은 완전히 지울 수 없어요' });
+  await expect(ask).toContainText('발주 1번');
+  await expect(ask).toContainText('지우면 지난 발주와 가격 기록이 안 맞게 돼요. 판매 중지하면 목록에서는 똑같이 사라져요.');
+  await ask.getByRole('button', { name: '판매 중지하기' }).click();
+  await expect(shop.getByRole('status')).toContainText('얼큰 라면 판매 중지함');
+  await expect(shop.getByText('판매 중지한 상품이에요')).toBeVisible();
+  await button(shop, '고치기').click();
+  await button(shop, '완전 삭제').click();
+  await expect(ask).toContainText('이미 판매를 중지해서 목록에는 안 나와요.');
+  await expect(ask.getByRole('button', { name: '판매 중지하기' })).toHaveCount(0);
 });
 
 test('바코드가 없는 상품도 등록한다', async ({ shop }) => {

@@ -63,5 +63,8 @@ function ending(word: string): 'open' | 'ㄹ' | 'closed' {
 /** The word with the particle that means "to": 라면으로, 주스로. */
 export const ro = (word: string): string => `${word}${ending(word) === 'closed' ? '으로' : '로'}`;
 
+/** The word as what is spoken of: 라면은, 주스는. */
+export const eun = (word: string): string => `${word}${ending(word) === 'open' ? '는' : '은'}`;
+
 /** "It is …": 라면이에요, 주스예요. */
 export const yeyo = (word: string): string => `${word}${ending(word) === 'open' ? '예요' : '이에요'}`;

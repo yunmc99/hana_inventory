@@ -1,3 +1,4 @@
+import type { ProductDetail } from '@hana/core';
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
 import { STORE, TOKEN } from './store';
 
@@ -79,6 +80,13 @@ export async function call<T = unknown>(page: Page, method: string, url: string,
 export async function setStock(page: Page, name: string, n: number) {
   const [product] = await found(page, name);
   await call(page, 'POST', `/api/products/${product!.id}/stock`, { set: n });
+}
+
+/** One box of it was ordered on the phone, so there is a record that speaks of it. */
+export async function orderByPhone(page: Page, name: string) {
+  const [product] = await found(page, name);
+  const { items } = await call<ProductDetail>(page, 'GET', `/api/products/${product!.id}`);
+  await call(page, 'POST', '/api/orders', { via: 'phone', supplierId: items[0]!.supplierId, lines: [{ productId: product!.id, qty: 1, unit: 'box' }] });
 }
 
 /** What the server itself has under a name, whatever the screen says. */

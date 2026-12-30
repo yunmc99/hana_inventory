@@ -5,6 +5,7 @@ import { useFocusEffect, usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOnline } from '../api/session';
 import { OFFLINE } from '../api/client';
+import type { IconName } from './Icon';
 import { MENU, Menu } from './Menu';
 import { IconButton } from './Press';
 import { color, MAX_WIDTH } from './theme';
@@ -35,14 +36,14 @@ export function MenuButton({ tint, style }: { tint?: string; style?: StyleProp<V
   );
 }
 
-type HeaderProps = { title: string; size?: number; /** A smaller line under the title. */ note?: string; back?: { label: string; go: () => void }; right?: ReactNode; children?: ReactNode };
+type HeaderProps = { title: string; size?: number; /** A smaller line under the title. */ note?: string; back?: { label: string; go: () => void; icon?: IconName }; right?: ReactNode; children?: ReactNode };
 
 export function Header({ title, size = 30, note, back, right = <MenuButton />, children }: HeaderProps) {
   const { top } = useSafeAreaInsets();
   return (
     <View role="banner" style={{ paddingTop: top + 10, paddingBottom: 12, backgroundColor: color.white }}>
       <View style={[styles.bar, { paddingLeft: back ? 4 : 20 }]}>
-        {back && <IconButton icon="back" label={back.label} onPress={back.go} />}
+        {back && <IconButton icon={back.icon ?? 'back'} label={back.label} onPress={back.go} />}
         <View style={{ flex: 1 }}>
           <Title size={size} numberOfLines={1} adjustsFontSizeToFit>{title}</Title>
           {note !== undefined && <Txt size={16} tint={color.soft} numberOfLines={1}>{note}</Txt>}

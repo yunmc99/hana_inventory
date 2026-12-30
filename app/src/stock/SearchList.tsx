@@ -19,7 +19,9 @@ export function useFound(text: string) {
   return { query, title: !query.data ? '찾는 중' : n < MOST ? `${n}가지 찾음` : `${MOST}가지 넘게 찾음` };
 }
 
-export const SearchList = ({ found, onPick, top }: { found: ReturnType<typeof useFound>; onPick: (product: ProductRow) => void; top?: ReactElement }) => (
+type Props = { found: ReturnType<typeof useFound>; onPick: (product: ProductRow) => void; /** While several are being chosen: whether this one is. */ picked?: (id: string) => boolean; top?: ReactElement };
+
+export const SearchList = ({ found, onPick, picked, top }: Props) => (
   <Loaded query={found.query}>
     {(rows) => (
       <Shelves
@@ -28,7 +30,7 @@ export const SearchList = ({ found, onPick, top }: { found: ReturnType<typeof us
         air={PRODUCT_AIR}
         label={PRODUCT_LABEL}
         top={top}
-        cell={(p) => <ProductCell product={p} onPress={() => onPick(p)} />}
+        cell={(p) => <ProductCell product={p} picked={picked?.(p.id)} onPress={onPick} />}
         empty={<Empty title="찾는 상품이 없어요.">바코드를 스캔해서 등록할 수 있어요.</Empty>}
       />
     )}

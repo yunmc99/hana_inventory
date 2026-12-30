@@ -102,6 +102,13 @@ export function useAct<In, Out>(act: (input: In) => Promise<Out>, { done, failed
   });
 }
 
+/** Takes back what was done to many products or to a category. The server knows how it was. */
+export function useUndo(): (id: string) => void {
+  const toast = useToast();
+  const { mutate } = useAct((id: string) => api.write('POST', `/api/undo/${id}`), { done: () => toast.show('되돌림') });
+  return mutate;
+}
+
 const left = (n: number | null) => (n === null ? '재고 미확인으로' : `${countText(n)}개로`);
 
 /** Saves a count and offers to take it back. */

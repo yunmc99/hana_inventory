@@ -5,14 +5,14 @@ import { View } from 'react-native';
 import { useAct, useCategories } from '../../../src/api/hooks';
 import { api } from '../../../src/api/session';
 import { ProductArt } from '../../../src/art/ProductArt';
-import { NewCategorySheet } from '../../../src/stock/CategorySheet';
+import { NewCategorySheet } from '../../../src/category/NewCategorySheet';
 import { CountSheet } from '../../../src/stock/CountSheet';
 import { ScanButton, SearchBar } from '../../../src/stock/SearchBar';
 import { SearchList, useFound } from '../../../src/stock/SearchList';
 import { Shelves } from '../../../src/stock/Shelf';
 import { Loaded } from '../../../src/ui/Loaded';
-import { Press } from '../../../src/ui/Press';
-import { Header, OfflineBand } from '../../../src/ui/Screen';
+import { Press, TextButton } from '../../../src/ui/Press';
+import { Header, MenuButton, OfflineBand } from '../../../src/ui/Screen';
 import { color } from '../../../src/ui/theme';
 import { useToast } from '../../../src/ui/Toast';
 import { Txt } from '../../../src/ui/Txt';
@@ -51,7 +51,15 @@ export default function Stock() {
   const remove = useAct((id: string) => api.write('DELETE', `/api/categories/${id}`));
   return (
     <>
-      <Header title={searching ? found.title : total === undefined ? '재고' : `재고 ${countText(total)}가지`}>
+      <Header
+        title={searching ? found.title : total === undefined ? '재고' : `재고 ${countText(total)}가지`}
+        right={
+          <>
+            {!searching && <TextButton label="카테고리 고치기" weight={700} onPress={() => router.push('/stock/categories')}>고치기</TextButton>}
+            <MenuButton />
+          </>
+        }
+      >
         <SearchBar value={text} onChange={setText} right={<ScanButton />} />
       </Header>
       <OfflineBand />

@@ -12,6 +12,8 @@ export const color = {
   warnGround: '#FBE6E1',
   blue: '#1F5E8C',
   yellow: '#FFD37A',
+  /** Something the person changed and has not saved yet. */
+  changed: '#FFF3D6',
   off: '#6F7F85',
   carton: '#DDAE70',
   flap: '#EBC48D',

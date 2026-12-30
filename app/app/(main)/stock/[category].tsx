@@ -4,14 +4,16 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { type Sort, useCategories, useProducts } from '../../../src/api/hooks';
 import { CountSheet } from '../../../src/stock/CountSheet';
+import { PickBar } from '../../../src/stock/PickBar';
 import { ScanButton, SearchBar } from '../../../src/stock/SearchBar';
 import { SearchList, useFound } from '../../../src/stock/SearchList';
 import { PRODUCT_AIR, PRODUCT_LABEL, ProductCell, Shelves } from '../../../src/stock/Shelf';
-import { goBack } from '../../../src/ui/back';
+import { usePicks } from '../../../src/stock/usePicks';
+import { goBack, useBackKey } from '../../../src/ui/back';
 import { Icon } from '../../../src/ui/Icon';
 import { Empty, Loaded } from '../../../src/ui/Loaded';
-import { Press } from '../../../src/ui/Press';
-import { Header, OfflineBand } from '../../../src/ui/Screen';
+import { Pill, Press, TextButton } from '../../../src/ui/Press';
+import { Footer, Header, OfflineBand } from '../../../src/ui/Screen';
 import { color } from '../../../src/ui/theme';
 import { Txt } from '../../../src/ui/Txt';
 
@@ -33,10 +35,25 @@ export default function CategoryStock() {
   const products = useProducts({ category: id, sub, sort });
   const found = useFound(text);
   const searching = !!text.trim();
+  const picks = usePicks();
+  useBackKey(picks.on ? picks.stop : undefined);
+  const shown = (searching ? found.query.data : products.data) ?? [];
+  const all = shown.length > 0 && shown.every((p) => picks.has(p.id));
+  const title = searching ? found.title : category ? `${category.name} ${countText(category.total)}가지` : '재고';
+  const press = picks.on ? picks.toggle : setPicked;
+  const back = { label: '전체 카테고리로', go: () => goBack(router, '/stock') };
   return (
     <>
-      <Header title={searching ? found.title : category ? `${category.name} ${countText(category.total)}가지` : '재고'} back={{ label: '전체 카테고리로', go: () => goBack(router, '/stock') }}>
-        <SearchBar value={text} onChange={setText} right={<ScanButton />} />
+      <Header
+        {...(picks.on
+          ? {
+              title: picks.products.length ? `${countText(picks.products.length)}가지 고름` : '상품을 누르세요',
+              back: { label: '그만 고르기', icon: 'close', go: picks.stop },
+              right: shown.length > 0 && <TextButton weight={700} onPress={() => (all ? picks.drop(shown) : picks.add(shown))}>{all ? '전부 빼기' : '전부 고르기'}</TextButton>,
+            }
+          : { title, back })}
+      >
+        <SearchBar value={text} onChange={setText} right={!picks.on && <ScanButton />} />
         {!searching && (
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6, marginBottom: -10 }}>
             <ScrollView horizontal role="tablist" showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ gap: 20, paddingHorizontal: 20 }}>
@@ -55,7 +72,7 @@ export default function CategoryStock() {
       </Header>
       <OfflineBand />
       {searching ? (
-        <SearchList found={found} onPick={setPicked} />
+        <SearchList found={found} onPick={press} picked={picks.on ? picks.has : undefined} />
       ) : (
         <Loaded query={products}>
           {(rows) => (
@@ -64,11 +81,18 @@ export default function CategoryStock() {
               id={(p) => p.id}
               air={PRODUCT_AIR}
               label={PRODUCT_LABEL}
-              cell={(p) => <ProductCell product={p} onPress={() => setPicked(p)} />}
+              cell={(p) => <ProductCell product={p} picked={picks.on ? picks.has(p.id) : undefined} onPress={press} />}
               empty={<Empty title="아직 상품이 없어요">{sub ? '상품을 고칠 때 이 종류를 고르세요.' : '새 상품을 넣을 때 이 카테고리를 고르세요.'}</Empty>}
             />
           )}
         </Loaded>
+      )}
+      {picks.on ? (
+        <PickBar products={picks.products} here={id} onDone={picks.stop} />
+      ) : (
+        <Footer>
+          <Pill tone="light" style={{ flex: 1 }} onPress={picks.start}>여러 개 고르기</Pill>
+        </Footer>
       )}
       {picked && <CountSheet key={picked.id} product={picked} onClose={() => setPicked(null)} />}
     </>

@@ -279,7 +279,7 @@ test('count 5로 새 상품을 등록하면 pre_receipt에 5. 0개나 미확인�
   await s.add('감자칩', 0);
   await s.add('배추', null);
   expect(await receipts('register')).toEqual([{ product_id: a, count: 5, remaining: 5, added: 5 }]);
-  expect((await t.del(`/api/products/${a}`)).statusCode).toBe(200);
+  expect((await t.post('/api/products/erase', { ids: [a], stopRest: false })).statusCode).toBe(200);
   expect(await receipts('register')).toEqual([]);
 });
 
