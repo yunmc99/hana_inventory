@@ -210,6 +210,7 @@ test('"전화로 시킴": 거래처와 수량을 넣으면 오는 중에 나온�
 test('오는 중 → 받음 → invoice 없이 받음 → 재고가 늘고 사라진다', async ({ home }) => {
   await toMail(home);
   await button(home, '이메일 보내기').click();
+  await title(home, '가나상사에 보냈어요');
   await goHome(home);
   await tab(home, '오는 중 1').click();
   await button(home, '가나상사 받음').click();

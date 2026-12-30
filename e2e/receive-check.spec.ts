@@ -23,7 +23,7 @@ const view = (page: Page) => call<InvoiceView>(page, 'GET', `/api/invoices/${/re
 async function put(page: Page, ...pages: Made[]) {
   await openMenu(page, '입고');
   await choose(page, 'PDF 올리기', [pdf(...pages)]);
-  await expect(tab(page, /하나씩 확인/)).toBeVisible();
+  await expect(tab(page, /하나씩 확인/)).toBeVisible({ timeout: 10_000 });
 }
 
 /** How far down the page the mark is, and whether it is in sight. The page moves under the strip, so the mark itself hardly does. */

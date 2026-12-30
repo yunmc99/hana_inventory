@@ -139,6 +139,7 @@ test.describe('발주한 물건이 오면', () => {
     await button(home, '발주서 만들기').click();
     await button(home, '가나상사 이메일 확인하기').click();
     await button(home, '이메일 보내기').click();
+    await expect(heading(home, /에 보냈어요$/)).toBeVisible();
     await openMenu(home, '대시보드');
     await home.getByRole('tab', { name: /^오는 중/ }).click();
     await button(home, 'invoice 넣기').click();

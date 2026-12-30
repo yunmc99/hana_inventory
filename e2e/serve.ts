@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import pg from 'pg';
 import { buildApp } from '../server/src/app';
-import { localReader } from '../server/src/invoices/reader';
+import { type InvoiceReader, localReader } from '../server/src/invoices/reader';
 import { createStore } from '../server/src/auth/account';
 import { tokenHash } from '../server/src/auth/session';
 import { connect, type Db } from '../server/src/db';
@@ -31,6 +31,22 @@ await first.query(`insert into session (token_hash, created_at, expires_at) valu
 await seed(first);
 await first.end();
 
+/**
+ * Starting a reader takes longer than reading a PDF, so all servers share two of them: photos keep every processor busy for
+ * seconds, and nobody with a PDF should have to wait in line behind one.
+ */
+const readers = { photos: localReader(), pdfs: localReader() };
+function sharedReader(): InvoiceReader {
+  let leave = (_: Error) => {};
+  const left = new Promise<never>((_, reject) => (leave = reject));
+  left.catch(() => {});
+  return {
+    photo: (...page) => Promise.race([readers.photos.photo(...page), left]),
+    pdfPage: (...page) => Promise.race([readers.pdfs.pdfPage(...page), left]),
+    close: async () => leave(new Error('This server is closing.')),
+  };
+}
+
 const running = new Map<string, { app: FastifyInstance; mailer: MemoryMailer; close: () => Promise<void> }>();
 const MORE: Record<string, (db: Db) => Promise<void>> = { alike: seedAlike, order: seedOrder, receive: seedReceive };
 let made = 0;
@@ -41,7 +57,7 @@ async function open(more: string | null) {
   const db = connect(urlOf(name));
   await MORE[more ?? '']?.(db);
   const mailer = new MemoryMailer();
-  const app = buildApp({ db, mailer, reader: localReader(), now: () => new Date(), timeZone: 'America/Denver', publicUrl: 'https://hana.example', webDir });
+  const app = buildApp({ db, mailer, reader: sharedReader(), now: () => new Date(), timeZone: 'America/Denver', publicUrl: 'https://hana.example', webDir });
   const url = await app.listen({ port: 0, host: '127.0.0.1' });
   running.set(url, {
     app,
@@ -74,6 +90,7 @@ control.listen(Number(process.env.E2E_PORT ?? 4600), '127.0.0.1');
 async function stop() {
   control.close();
   for (const { close } of running.values()) await close().catch(() => {});
+  await Promise.all([readers.photos.close(), readers.pdfs.close()]);
   await admin.query(`drop database ${template} with (force)`);
   process.exit(0);
 }
