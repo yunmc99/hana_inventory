@@ -1,0 +1,338 @@
+# 이력서와 면접 준비
+
+이 프로젝트를 이력서에 쓰고 면접에서 설명하기 위한 문서다. 답은 모두 이 저장소의 코드와 시험 결과에서 가져왔다. 숫자는 2026-12-30 기준이다.
+
+기능을 더하거나 구조를 바꾸면 이 문서도 같이 고친다. 맨 아래 [다음에 채울 것](#8-다음에-채울-것)에 빈칸을 모아 두었다.
+
+1. [이력서에 쓸 문장](#1-이력서에-쓸-문장)
+2. [30초 소개](#2-30초-소개)
+3. [구조와 기술을 고른 이유](#3-구조와-기술을-고른-이유)
+4. [자신 있게 말할 이야기 다섯 개](#4-자신-있게-말할-이야기-다섯-개)
+5. [기술 질문](#5-기술-질문)
+6. [어려운 질문](#6-어려운-질문)
+7. [면접 전에 해 볼 것](#7-면접-전에-해-볼-것)
+8. [다음에 채울 것](#8-다음에-채울-것)
+
+## 1. 이력서에 쓸 문장
+
+**English**
+
+> **Grocery Inventory & Purchasing App** (beta in development)
+> React Native (Expo), TypeScript, Fastify, PostgreSQL, ONNX Runtime, Docker, GitHub Actions
+>
+> - Turned the needs of a Korean grocery store with seven suppliers into a working app for stock, purchase orders and invoice receiving, directing an AI coding agent through written specs, plans and test-first builds.
+> - Chose free on-server OCR over a paid AI API. On the 17 real invoices used to tune it (317 lines), 94% of lines were read fully right and every wrong or unread line was flagged for a person to check.
+> - Kept stock counts correct when several phones write at once, using PostgreSQL row locks, a movement ledger, a database trigger and idempotent requests.
+> - Covered the app with 630 automated tests, including integration tests on real PostgreSQL and Playwright browser tests, run on every push.
+
+**한국어**
+
+> **한인 마트 재고·발주 앱** (베타 개발 중)
+>
+> - 거래처 7곳에서 물건을 받는 마트의 요구를 정리해 재고, 발주, 입고 앱으로 만들었다. 설계서와 계획을 먼저 쓰고 AI 코딩 도구에 테스트부터 만들게 했다.
+> - 돈 드는 AI 대신 서버에서 무료로 도는 글자 인식(OCR)을 골랐다. 조정에 쓴 진짜 invoice 17장(317줄)에서 94%를 정확히 읽었고, 틀리거나 못 읽은 줄은 모두 사람에게 물었다.
+> - 여러 휴대폰이 동시에 고쳐도 재고가 틀리지 않게 했다. PostgreSQL 행 잠금, 재고 기록, 데이터베이스 트리거, 한 번만 처리하는 요청을 썼다.
+> - 자동 테스트 630개를 코드를 올릴 때마다 돌린다.
+
+설명할 수 있는 줄만 남긴다. 면접관은 이력서의 모든 줄을 물어볼 수 있다.
+
+**아직 쓰면 안 되는 말**
+
+| 쓰면 안 되는 말 | 까닭 |
+|---|---|
+| "매장에서 쓰고 있다", "시간을 몇 % 줄였다" | 아직 매장에서 쓰지 않았고 잰 적이 없다 |
+| "정확도 94%"만 따로 | 읽는 방법을 조정한 invoice로 잰 값이다. 처음 보는 invoice에서는 낮을 수 있다 |
+| "앱 스토어에 출시했다", "클라우드에서 운영한다" | 아직 올리지 않았다 |
+| "Clover POS와 연동했다" | 계획만 있다 |
+| "OCR 모델을 만들었다" | 이미 있는 모델(PP-OCRv4)을 썼다. 만든 것은 글자를 invoice 줄로 바꾸고 검사하는 부분이다 |
+
+## 2. 30초 소개
+
+**English**
+
+> It's an inventory and purchasing app for a Korean grocery store. The store buys the same product from several suppliers under different names, codes and barcodes, so nobody could easily see how many were left or who was cheaper. The app groups those into one product, compares each supplier's last price, emails purchase orders, and reads paper invoices with free OCR to update stock and prices. The part I like most is the safety: if a number on an invoice doesn't add up, the app asks a person instead of guessing.
+
+**한국어**
+
+> 한인 마트를 위한 재고와 발주 앱이에요. 같은 상품을 여러 거래처에서 다른 이름, 코드, 바코드로 사다 보니 몇 개 남았는지, 어디가 더 쌌는지 알기 어려웠어요. 앱이 이걸 상품 하나로 묶고, 거래처별 마지막 가격을 비교하고, 발주 이메일을 보내고, 종이 invoice를 무료 글자 인식으로 읽어 재고와 가격을 바꿔요. 제일 신경 쓴 건 안전이에요. invoice의 숫자가 안 맞으면 앱이 짐작하지 않고 사람에게 물어요.
+
+## 3. 구조와 기술을 고른 이유
+
+```mermaid
+flowchart LR
+    A["휴대폰 앱<br>React Native (Expo)"] -- "REST API" --> B["서버<br>Node.js + Fastify"]
+    B --> C[("PostgreSQL 16")]
+    B -- "사진, PDF" --> D["읽기 프로세스<br>OCR (ONNX Runtime)"]
+    D -- "글자와 자리" --> B
+    B -- "발주서" --> E["이메일 (SMTP)"]
+    C --> F["매일 백업"]
+    G["공통 계산<br>packages/core"] -.- A
+    G -.- B
+```
+
+| 기술 | 왜 골랐나 | 다른 선택지 |
+|---|---|---|
+| React Native (Expo) | 코드 하나로 안드로이드와 아이폰 앱이 된다. 카메라와 바코드 스캔을 휴대폰 기능으로 쓴다 | Swift와 Kotlin은 같은 앱을 두 번 만든다. 웹앱은 원하던 휴대폰 앱이 아니었다 |
+| TypeScript, monorepo | 앱과 서버가 가격과 박스 계산 코드를 같이 쓴다. 양쪽 숫자가 어긋나지 않는다 | 저장소를 나누면 계산을 두 번 만든다 |
+| Fastify | 작고, 네트워크 없이 요청을 시험할 수 있다(`app.inject`) | Express도 된다. NestJS는 이 크기에 무겁다 |
+| PostgreSQL | 재고, 가격, 발주가 한 번에 같이 바뀌어야 해서 트랜잭션(transaction)과 제약(constraint)이 필요하다 | MongoDB는 관계가 많은 이 자료에 덜 맞는다 |
+| ORM 없이 SQL | 잠금과 "거래처별 마지막 가격" 같은 질의를 그대로 적고 읽을 수 있다 | Prisma는 편하지만 이런 질의는 결국 SQL로 쓴다 |
+| PP-OCRv4 + ONNX Runtime | 무료이고, invoice가 밖으로 나가지 않는다 | 유료 AI나 Google Vision. 양이 늘면 돈이 들고 사진을 밖으로 보낸다 |
+
+표(table)는 21개다. 중심은 `product`(상품)이고, 상품 하나에 `barcode`(바코드)와 `supplier_item`(거래처마다의 코드와 이름)이 여러 개 붙는다. 이 모양 하나로 묶기, 가격 비교, 스캔이 모두 풀린다.
+
+## 4. 자신 있게 말할 이야기 다섯 개
+
+문제, 고른 것, 결과 순서로 1~2분 안에 말한다. 다섯 개 중 두세 개만 완전히 자기 것으로 만들어도 충분하다.
+
+코드는 AI 도구가 썼다([6번](#6-어려운-질문)). 그래서 "내가 짰다"가 아니라 "이렇게 만들었고, 까닭은 이렇다"고 말한다. 코드를 읽고 직접 돌려 본 이야기만 쓴다.
+
+### 이야기 1. 종이 invoice를 돈 안 들이고 읽기
+
+- **문제:** 거래처마다 invoice 모양이 다르고, 종이가 휘거나 접혀 있다. 유료 AI는 매장이 매달 돈을 내야 한다.
+- **고른 것:** 글자 인식은 무료 모델로 하고, 글자를 상품 줄로 바꾸는 일은 이 프로젝트의 코드로 한다.
+  1. 모델이 글자와 자리를 찾는다.
+  2. 긴 글자들의 기울기에 곡면을 맞춰(weighted least squares) 휜 종이를 편다.
+  3. 상품코드가 있는 곳을 줄의 시작으로 보고, 칸 제목과 자리로 수량, 단가, 금액을 나눈다.
+  4. 수량 × 단가 = 금액인지, 줄의 합이 총액인지 검사한다. 안 맞으면 묻는다.
+- **결과:** 진짜 invoice 17장, 317줄에서 298줄(94.0%)이 다 맞았고 말없이 틀린 줄은 0개였다. 한 장에 10~25초 걸린다.
+- **꼭 같이 말할 것:** 이 17장으로 읽는 방법을 조정했다. 9장을 처음 읽혔을 때는 말없이 틀린 줄이 1개 있었고, 5장은 거의 모든 줄을 물어봤다. 그걸 고친 뒤에 다시 잰 값이다.
+- **코드:** [`invoice-lines.ts`](../packages/core/src/invoice-lines.ts), [`invoice-read.ts`](../packages/core/src/invoice-read.ts), [`invoice-check.ts`](../packages/core/src/invoice-check.ts), [시험 결과](read-test.md)
+- **In English:** "The goal was never to be silently wrong, not to get the highest accuracy. Asking a person costs a few seconds. A wrong stock count costs trust."
+
+### 이야기 2. 두 사람이 동시에 고쳐도 안 틀리는 재고
+
+- **문제:** 휴대폰 두 대가 재고 10개를 동시에 읽고 각각 1개를 더하면, 둘 다 11을 저장해서 하나가 사라진다(lost update).
+- **고른 것:**
+  - 재고를 바꾸는 코드는 `changeStock()` 하나뿐이다. 상품 행을 `select … for update`로 잠그고 바꾼다.
+  - 바뀔 때마다 `stock_movement`에 전, 후, 이유를 한 줄 남긴다(ledger).
+  - 재고 숫자가 마지막 기록과 다르면 데이터베이스 트리거(trigger)가 저장을 막는다. 누가 실수로 SQL을 직접 써도 막힌다.
+  - 화면은 "1개 더하기"와 "10개로 맞추기"를 다른 요청으로 보낸다.
+- **결과:** 두 휴대폰이 동시에 1씩 20번 더하면 정확히 20이 늘어나는 테스트가 있다.
+- **코드:** [`stock/change.ts`](../server/src/stock/change.ts), [`001_base.sql`](../server/migrations/001_base.sql)의 `check_stock`
+- **In English:** "There is one code path that changes stock, it locks the row, and the database itself rejects a count that has no matching ledger entry."
+
+### 이야기 3. 발주 이메일을 두 번 보내지 않기
+
+- **문제:** 매장 와이파이가 끊기면 버튼을 다시 누른다. 발주 이메일이 두 번 가면 물건이 두 배로 온다. 이메일은 되돌릴 수 없다.
+- **고른 것:**
+  - 요청마다 앱이 고유 번호(UUID)를 붙인다. 서버는 처리한 번호와 답을 저장하고, 같은 번호가 또 오면 일하지 않고 그 답을 돌려준다(idempotency key).
+  - 이메일은 트랜잭션 밖에서 보낸다. 먼저 발주를 "보내는 중"으로 저장하고, 보낸 뒤에 "보냄"으로 바꾼다.
+  - 메일 서버가 편지를 받고 답만 안 했으면 실패가 아니라 "갔는지 모름"이다. 자동으로 다시 보내지 않고 사람이 고른다.
+- **결과:** 같은 요청 두 번, 두 휴대폰의 동시 발주, 보내는 중에 꺼진 서버를 테스트로 확인한다. 이메일은 한 통만 간다.
+- **코드:** [`once.ts`](../server/src/once.ts), [`orders/send.ts`](../server/src/orders/send.ts), [`mail.ts`](../server/src/mail.ts)
+- **In English:** "Exactly-once delivery isn't possible over email, so the app admits the uncertainty: an order is sent, failed, or unsure. Only a person can resolve unsure."
+
+### 이야기 4. 이름과 코드가 다른 같은 상품 찾기
+
+- **문제:** 거래처마다 이름, 코드, 바코드가 다르고, 사진에서는 `O`와 `0`이 똑같아 보인다.
+- **고른 것:** 확실한 것부터 차례로 본다.
+  1. 상품코드가 같으면 그 상품이다. `O/0`, `I/1`, `S/5`, `B/8`, `Z/2`는 같은 글자로 보고 비교하되, 맞는 것이 하나뿐일 때만 정한다.
+  2. 바코드는 모두 14자리(GTIN-14)로 바꿔 비교한다. 박스와 낱개 바코드는 첫 자리와 끝 자리만 다르다는 규칙도 쓴다.
+  3. 그래도 모르면 점수를 매긴다. 이름은 두 글자씩 잘라 겹치는 정도(bigram Dice coefficient)를 보고, 규격, 박스 개수, 가격, 발주 여부를 더하거나 뺀다.
+  4. 비슷한 상품을 많아야 5개 보여 주고 사람이 고른다. 짐작으로 묶지 않는다.
+- **결과:** 거래처 품목 1,573개로 맞춰 봤다. 모르는 코드로 적힌 줄 166개 중 159개(95.8%)에서 맞는 상품이 첫 번째로 나왔다. 가중치도 이 자료로 정했다.
+- **코드:** [`alike.ts`](../packages/core/src/alike.ts), [`text.ts`](../packages/core/src/text.ts), [`barcode.ts`](../packages/core/src/barcode.ts), [`match.ts`](../server/src/invoices/match.ts)
+- **In English:** "A wrong automatic merge corrupts two products' stock and prices, so the algorithm only ranks candidates and a person confirms."
+
+### 이야기 5. GitHub에서만 실패하던 테스트
+
+- **문제:** 개발 환경에서는 다 통과하는데 GitHub Actions에서만 가끔 브라우저 테스트가 실패했다.
+- **찾은 방법:** GitHub의 컴퓨터는 CPU가 적다. CPU를 2개로 묶어(`taskset`) 똑같이 만드니 33개 중 3개가 실패했다. 테스트마다 글자 인식 프로세스를 따로 켜서, 하나가 사진을 읽는 동안 나머지가 CPU를 못 받고 있었다.
+- **고친 것:** 모든 테스트가 읽기 프로세스 두 개(사진용, PDF용)를 같이 쓰게 했다. 테스트를 끄거나 빼지 않았다.
+- **결과:** CPU 2개에서도 123개가 모두 통과한다.
+- **코드:** [`e2e/serve.ts`](../e2e/serve.ts), 고친 커밋은 `baa5318`
+- **In English:** "The CI failure was reproduced locally by limiting the CPUs before anything was changed, so we knew the fix addressed the cause."
+
+## 5. 기술 질문
+
+### 데이터베이스
+
+**왜 `for update`(비관적 잠금)를 썼나? 낙관적 잠금(optimistic locking)은?**
+트랜잭션이 짧고 휴대폰이 몇 대뿐이라 기다리는 시간이 거의 없다. 낙관적 잠금은 부딪힐 때마다 다시 시도하는 코드가 필요하다. 같은 행에 몰리는 사용자가 아주 많아지면 다시 생각한다.
+
+**교착 상태(deadlock)는 어떻게 막나?**
+여러 행을 잠글 때 언제나 같은 순서로 잠근다. 입고를 끝낼 때는 invoice, 거래처, 열린 발주, 상품 순서이고, 같은 종류 안에서는 id 순서다. [`finish.ts`](../server/src/invoices/finish.ts)의 `lockShop`에 있다.
+
+**잠글 행이 아직 없으면?**
+PostgreSQL의 advisory lock을 쓴다. 요청 번호는 처음 올 때 표에 행이 없고, 발주서 담기는 행 하나가 아니라 묶음 전체라서 이름으로 잠근다.
+
+**재고를 기록에서 매번 더하지 않고 왜 따로 저장하나?**
+목록에서 수백 개의 재고를 바로 보여야 한다. 대신 둘이 어긋날 위험이 생기므로 트리거로 막는다. 트리거는 커밋(commit)할 때 검사한다(`deferrable initially deferred`). 재고와 기록을 두 문장으로 쓰기 때문이다.
+
+**재고 `null`과 0은 어떻게 다른가?**
+`null`은 "아무도 안 셌다"이고 0은 "세었더니 없다"이다. 안 센 상품은 부족 알림에 넣지 않고, 물건이 들어와도 더하지 않는다. 몇 개에서 시작했는지 모르기 때문이다.
+
+**돈은 왜 정수로 저장하나?**
+소수(float)는 0.1 + 0.2가 0.3이 아니다. 낱개 가격이 $1.3125처럼 나와서 1센트로도 모자란다. 그래서 1달러를 10,000으로 적는다. `bigint`를 자바스크립트 숫자로 읽어도 약 9천억 달러까지 정확하다. [`money.ts`](../packages/core/src/money.ts)
+
+**인덱스(index)는 어떻게 정했나?**
+실제로 찾는 방법에 맞췄다. 마지막 가격은 `(supplier_item_id, on_date desc, created_at desc)`, 판매 중인 상품만 보는 목록은 부분 인덱스(partial index), 박스와 낱개 바코드는 가운데 12자리에 건 식 인덱스(expression index)다.
+
+**검색은 빠른가?**
+이름 검색은 `like '%…%'`라서 인덱스를 못 쓴다. 상품이 천 몇백 개라 지금은 괜찮다. 수만 개가 되면 `pg_trgm` 인덱스를 붙인다.
+
+**사진을 왜 데이터베이스에 넣었나?**
+서버 하나와 백업 하나로 끝나고, invoice와 사진이 같은 트랜잭션으로 저장된다. 대신 데이터베이스가 커진다. 그래서 입고가 끝나면 읽기용 큰 사진은 지운다. 많아지면 S3 같은 파일 저장소로 옮긴다.
+
+**표 구조는 어떻게 바꾸나?**
+번호가 붙은 SQL 파일을 서버가 켜질 때 순서대로 한 번씩 실행한다. advisory lock으로 잠가서 서버 두 대가 같이 켜져도 한 번만 돈다. [`migrate.ts`](../server/src/migrate.ts)
+
+### 백엔드
+
+**글자 인식을 왜 다른 프로세스에서 돌리나?**
+Node.js는 자바스크립트를 한 번에 하나씩 처리해서(single thread), 무거운 계산이 끼면 모든 휴대폰이 기다린다. 메모리도 1~1.5GB를 더 쓴다. 따로 띄우면 읽다가 죽어도 서버는 산다. 90초가 넘으면 끄고, 1분 동안 할 일이 없으면 스스로 꺼져 메모리를 돌려준다. 데이터베이스 비밀번호도 넘기지 않는다. [`pool.ts`](../server/src/invoices/ocr/pool.ts)
+
+**읽는 중에 서버가 꺼지면?**
+"읽는 중"이라는 상태와 사진이 데이터베이스에 있다. 서버가 다시 켜지면 안 읽은 장부터 이어서 읽는다.
+
+**REST인 까닭은?**
+앱 하나가 정해진 화면에서만 부른다. GraphQL의 자유로운 질의가 필요 없다.
+
+**입력은 어떻게 검사하나?**
+서버가 모든 입력을 Zod로 검사한다. 앱의 검사는 편하려고 있는 것이고, 믿는 것은 서버의 검사다. 이상한 값은 데이터베이스 제약에서 한 번 더 막힌다.
+
+### 앱
+
+**서버의 자료를 앱에서 어떻게 관리하나?**
+React Query가 받아 두고 15초마다 다시 묻는다. WebSocket은 연결 관리가 필요한데, 휴대폰 몇 대에는 15초면 충분하다.
+
+**인터넷이 끊기면?**
+마지막 숫자는 보여 주고, 바꾸는 버튼은 막는다. 연결되면 화면의 숫자를 모두 새로 읽은 뒤에 푼다. 오프라인에서 고친 것을 나중에 합치면 남이 바꾼 재고를 덮을 수 있어서 일부러 안 넣었다. [`session.ts`](../app/src/api/session.ts)
+
+**답을 못 받은 요청은?**
+같은 요청 번호로 많아야 세 번 보낸다. 서버가 이미 처리했으면 처음 답이 돌아오므로 안전하다. [`client.ts`](../app/src/api/client.ts)
+
+### 보안
+
+**비밀번호와 로그인은?**
+비밀번호는 소금(salt)을 넣은 scrypt로 저장한다. 로그인 토큰은 무작위 32바이트이고, 데이터베이스에는 해시(SHA-256)만 있어서 표가 새어 나가도 로그인할 수 없다. 휴대폰에서는 키체인에 둔다. 5번 틀리면 10분 잠긴다.
+
+**JWT를 안 쓴 까닭은?**
+휴대폰을 잃어버리면 바로 끊을 수 있어야 한다. 토큰을 데이터베이스에서 확인하면 지우는 순간 끊긴다. JWT는 끝나는 시간까지 살아 있다. 요청마다 한 번 더 찾는 값은 이 크기에서 문제가 안 된다.
+
+**SQL injection은?**
+사람이 적은 값은 모두 `$1` 같은 자리로 넘긴다. SQL 글에 바로 붙이는 것은 코드에 적힌 조각뿐이다.
+
+**공개 저장소인데 매장 정보는?**
+진짜 invoice, 가격, 거래처 이름은 저장소에 없다. 테스트는 만든 자료로 하고, 진짜 자료로 잰 결과는 숫자만 적었다.
+
+### 테스트와 배포
+
+**테스트는 어떻게 나눴나?**
+
+| 종류 | 개수 | 무엇을 |
+|---|---:|---|
+| 계산 (`packages/core`) | 108 | 바코드, 돈, invoice 읽기. 데이터베이스 없이 몇 초 |
+| 서버 (`server`) | 307 | 진짜 PostgreSQL로 저장, 잠금, 동시 요청 |
+| 앱 (`app`) | 92 | 화면과 요청 |
+| 브라우저 (`e2e`) | 123 | 웹으로 뽑은 앱, 진짜 서버, 진짜 데이터베이스를 처음부터 끝까지 |
+
+**왜 데이터베이스를 가짜(mock)로 안 했나?**
+이 앱의 위험은 잠금, 트리거, 트랜잭션에 있다. 가짜로는 그것을 시험할 수 없다. 테스트 파일마다 새 데이터베이스를 만들어 서로 섞이지 않는다.
+
+**시계와 이메일은?**
+서버를 만들 때 밖에서 넣어 준다(dependency injection). 테스트에서는 가짜 시계와 메모리 우편함을 넣어서 "10분 뒤"를 바로 시험한다. [`app.ts`](../server/src/app.ts)
+
+**CI는 무엇을 하나?**
+코드를 올릴 때마다 GitHub Actions가 세 가지를 동시에 한다. 타입 검사와 테스트, 브라우저 테스트, Docker 이미지를 만들어 그 안에서 글자 인식까지 켜 보기다.
+
+**백업은?**
+매일 `pg_dump`로 뜨고 14일 동안 둔다. 되살리기는 언제나 새 데이터베이스에 해서 쓰던 것을 덮지 않는다. 비어 있는 데이터베이스는 백업하지 않는다. 되살린 뒤 숫자가 같은지 테스트가 확인한다.
+
+### 더 커지면
+
+**매장이 100곳이 되면 무엇을 바꾸나?**
+1. 모든 표에 매장 번호를 넣고 로그인과 묶는다. 지금은 매장 하나만 된다.
+2. 글자 인식을 따로 떼어 작업 줄(queue)로 만든다. 지금은 서버 한 대가 자기 메모리에 할 일을 적어 두어서, 서버가 두 대면 같은 invoice를 둘 다 읽을 수 있다. `for update skip locked`로 하나씩 가져가게 한다.
+3. 사진을 파일 저장소로 옮긴다.
+4. 직원별 계정과 권한을 만든다.
+
+**마이크로서비스(microservices)로 안 나눈 까닭은?**
+입고 한 번에 재고, 가격, 발주가 같이 바뀐다. 나누면 이걸 한 트랜잭션으로 못 묶는다. 무거운 글자 인식만 프로세스를 나눴다.
+
+## 6. 어려운 질문
+
+약한 곳을 먼저 알고 있으면 오히려 좋은 인상을 준다.
+
+**AI가 코드를 다 쓴 것 아닌가?**
+코드는 AI 코딩 도구(Claude Code)로 썼고, 커밋 기록에도 그렇게 나온다. 숨기지 않는다. 내가 한 일은 무엇을 만들지, 어디까지 믿을지 정한 것이다.
+
+- 매장의 요구를 모아 첫 버전의 범위를 정했다. Clover 연동은 뒤로 미뤘다.
+- invoice 한 번으로 재고와 가격을 같이 바꾸는 방식을 골랐다.
+- 유료 AI를 쓰지 않고 무료 글자 인식으로 가기로 했다.
+- invoice를 한 줄씩 실물과 비교하고, 애매한 것은 따로 빼기로 했다.
+- 화면마다 시안을 보고 골랐고, 마음에 안 드는 디자인은 돌려보내 다시 만들게 했다.
+
+설계서에서 **[결정]** 이라고 적힌 것이 내가 정한 것이다([설계서](superpowers/specs/2026-12-29-mart-inventory-app-design.md)).
+
+> "I used an AI coding agent for the implementation. My job was the requirements, the trade-offs and deciding what had to be proven. I can walk you through any part of the code you pick."
+
+마지막 문장은 7번을 다 한 뒤에만 말한다.
+
+**이 많은 걸 이틀 만에 했나?**
+그렇다. 커밋 기록도 이틀이다. AI 도구로 빨리 만들었고, 그래서 설계서, 계획, 테스트를 먼저 두어 빠른 만큼 틀리지 않게 했다. 매장에서 써 보는 일은 아직 남았다.
+
+**94%는 처음 보는 자료로 잰 것인가?**
+아니다. 조정에 쓴 자료다(training set에 가깝다). 9장은 처음에 따로 두었지만, 거기서 나온 문제를 고친 뒤에는 더는 처음 보는 자료가 아니다. 제대로 재려면 새 invoice가 필요하고, 매장에서 처음 넣는 몇 장이 그 시험이다.
+
+**왜 아직 아무도 안 쓰나?**
+첫 버전을 막 끝냈다. 진짜 휴대폰의 카메라 시험, 서버 올리기, 첫 재고 세기가 남았다.
+
+**지금 가장 큰 약점은?**
+- 계산대에서 팔린 것이 재고에서 저절로 안 빠진다. Clover를 잇기 전에는 사람이 고친다.
+- 매장 계정이 하나라 누가 고쳤는지 모른다.
+- 로그인 잠금은 이메일 주소를 몰라도 서버에 닿는 사람이면 걸 수 있다. 인터넷에 올릴 때는 주소(IP)별 제한이 필요하다.
+- 웹에서는 토큰을 브라우저 저장소(localStorage)에 둔다. 웹 화면은 시험용이다.
+
+알고도 미룬 것은 [decisions.md](decisions.md)에 모두 적어 두었다.
+
+**다시 만든다면 무엇을 바꾸겠나?**
+처음 보는 invoice를 더 많이 모아 몇 장은 끝까지 안 보고 남겨 두겠다. 메모리도 처음부터 쟀을 것이다. 글자 인식이 0.5GB쯤 쓴다고 짐작했다가, 재 보니 1.2~1.5GB라서 문서를 고쳤다.
+
+## 7. 면접 전에 해 볼 것
+
+읽기만 하면 꼬리 질문에서 막힌다. 직접 돌리고, 고쳐 보고, 소리 내어 말해 본다.
+
+**읽을 파일** (이 순서로)
+
+- [ ] [`001_base.sql`](../server/migrations/001_base.sql): 표를 종이에 그려 보기
+- [ ] [`stock/change.ts`](../server/src/stock/change.ts): `for update`가 없으면 어떤 순서로 틀리는지 그려 보기
+- [ ] [`once.ts`](../server/src/once.ts): 같은 요청이 동시에 두 개 오면 한 줄씩 따라가기
+- [ ] [`orders/send.ts`](../server/src/orders/send.ts): 서버가 각 줄에서 꺼지면 어떤 상태로 남는지 말해 보기
+- [ ] [`alike.ts`](../packages/core/src/alike.ts): 상품 두 개로 점수를 손으로 계산해 보기
+- [ ] [`invoice-check.ts`](../packages/core/src/invoice-check.ts): 무엇을 왜 묻는지 말해 보기
+- [ ] [`ocr/pool.ts`](../server/src/invoices/ocr/pool.ts): 프로세스를 나눈 까닭 세 가지 말하기
+
+**직접 해 볼 것**
+
+- [ ] 앱을 켜고([run.md](run.md)) invoice 하나를 넣어 입고까지 끝내기
+- [ ] 잠금을 지우면 재고가 진짜 틀리는지 보기. `stock/change.ts`와 `stock/routes.ts` 두 곳에서 `for update`를 지우고 아래를 돌린다. 23개여야 할 재고가 5개쯤으로 나오며 실패한다. 한 곳만 지우면 다른 잠금이 막아 줘서 통과한다. 본 뒤에 되돌린다
+
+  ```bash
+  npx vitest run --root server test/stock.test.ts
+  ```
+
+- [ ] 작은 기능 하나를 AI 없이 직접 고치고 테스트 쓰기. 면접에서 말할 수 있는 가장 확실한 내 코드가 된다
+- [ ] 30초 소개와 이야기 두 개를 영어로 녹음해서 들어 보기
+
+**다시 볼 개념:** transaction과 isolation level, row lock과 deadlock, idempotency, index, process와 thread, Node.js event loop, REST, 비밀번호 해시와 암호화의 차이, OCR의 detection과 recognition, precision과 recall
+
+## 8. 다음에 채울 것
+
+이력서에서 가장 힘 있는 것은 진짜 사용 결과다. 매장에서 쓰기 전과 쓴 뒤를 같은 방법으로 잰다.
+
+| 무엇 | 쓰기 전 | 쓴 뒤 |
+|---|---|---|
+| invoice 한 장을 처리하는 시간 | | |
+| 발주 한 번에 걸리는 시간 | | |
+| 처음 보는 invoice에서 맞게 읽은 줄 | 해당 없음 | |
+| 처리한 invoice 장수 | 해당 없음 | |
+| 매장에서 쓴 기간과 휴대폰 수 | 해당 없음 | |
+
+| 단계 | 끝나면 더할 이야기 |
+|---|---|
+| 서버를 인터넷에 올리기 | 어디에 왜 올렸나, 한 달 비용, https, 서버 밖 백업 |
+| 매장에서 써 보기 | 예상과 달랐던 것, 사장님 의견으로 바꾼 것 |
+| 스토어 시험 배포 | TestFlight와 Google Play 내부 테스트 |
+| Clover 연동 | 더하기가 없는 외부 API와 재고 맞추기, 호출 제한(rate limit) 다루기 |
