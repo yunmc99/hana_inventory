@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { orderMail } from '../src';
+import { orderMail, orderWords } from '../src';
 
 const lines = [
   { code: 'NS2140', name: '새우깡', size: '20/75G', qty: 2, unit: 'box' as const },
@@ -13,7 +13,7 @@ const ko = {
   date: '2026-12-29',
   lines,
 };
-const en = { ...ko, shop: 'Hana Mart', lang: 'en' as const, lines: [{ ...lines[0]!, name: 'SHRIMP CRACKER' }, { ...lines[1]!, name: 'PERILLA LEAF', qty: 1, size: '' }] };
+const en = { ...ko, ...orderWords({ ...ko, shop: 'Hana Mart', lang: 'en' }), shop: 'Hana Mart', lang: 'en' as const, lines: [{ ...lines[0]!, name: 'SHRIMP CRACKER' }, { ...lines[1]!, name: 'PERILLA LEAF', qty: 1, size: '' }] };
 
 test('한국어 발주 이메일', () => {
   expect(orderMail(ko).subject).toBe('하나마트 발주서 12월 29일');
@@ -37,6 +37,11 @@ Please process the order below.
 
 Please reply with the delivery date.
 Thank you.`);
+});
+
+test('이번 이메일에만 고친 인사말은 어느 언어든 그대로 들어간다', () => {
+  expect(orderWords(ko)).toEqual({ greeting: ko.greeting, closing: ko.closing });
+  expect(orderMail({ ...en, greeting: 'Hi!', closing: 'Rush, please.' }).text).toMatch(/^Hi!\n\n1\. NS2140[^]*\n\nRush, please\.$/);
 });
 
 test('인사말을 비우면 빈 줄로 시작하지 않는다', () => {

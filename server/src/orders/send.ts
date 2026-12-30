@@ -1,4 +1,4 @@
-import { MAX_COUNT, orderMail, type OrderPreview, type OrderResult, type OrderUnit, rankOffers, unitCost } from '@hana/core';
+import { MAX_COUNT, orderMail, type OrderMailInput, type OrderPreview, type OrderResult, type OrderUnit, orderWords, rankOffers, unitCost } from '@hana/core';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { TODAY } from '../dashboard/queries';
@@ -18,9 +18,8 @@ const Order = z.discriminatedUnion('via', [
   z.strictObject({
     via: z.enum(['email', 'copy']),
     supplierId: z.uuid(),
-    // One line only: a mail header must not grow by what someone types.
-    subject: z.string().transform((s) => s.replace(/\s+/g, ' ').trim()).pipe(z.string().min(1, '제목을 넣어 주세요').max(200)).optional(),
-    text: z.string().max(20_000).refine((s) => s.trim(), '내용을 넣어 주세요').optional(),
+    greeting: z.string().max(1000).optional(),
+    closing: z.string().max(1000).optional(),
     /** What the person saw before pressing the button. */
     lines: z.array(z.strictObject({ supplierItemId: z.uuid(), ...Qty })).optional(),
   }),
@@ -70,11 +69,12 @@ async function findSupplier(db: Db | Tx, id: string, lock = ''): Promise<Supplie
   return rows[0];
 }
 
-async function draftMail(db: Db | Tx, supplier: Supplier, lines: Line[], date: string) {
+async function mailFor(db: Db | Tx, supplier: Supplier, lines: Line[], date: string) {
   const { rows } = await db.query<{ name: string; greeting: string; closing: string }>('select name, greeting, closing from store');
   const { name: shop, greeting, closing } = rows[0]!;
   const lang = supplier.email_lang;
-  return orderMail({ shop, greeting, closing, lang, date, lines: lines.map((l) => ({ ...l, name: (lang === 'en' && l.nameEn) || l.name })) });
+  const printed = lines.map(({ supplierItemId, code, name, nameEn, size, qty, unit }) => ({ supplierItemId, code, name: (lang === 'en' && nameEn) || name, size, qty, unit }));
+  return { shop, lang, date, ...orderWords({ shop, greeting, closing, lang }), lines: printed } satisfies OrderMailInput;
 }
 
 /** The company's own item for a product. One it never sold here before gets a new one, without a code or a price. */
@@ -119,8 +119,8 @@ async function createOrder(tx: Tx, order: z.output<typeof Order>, now: Date, tim
     lines = await draftOf(tx, supplier.id);
     if (order.lines && !sameLines(order.lines, lines)) throw new AppError('changed', '그 사이 담은 상품이 바뀌었어요. 다시 확인해 주세요.', 409);
     if (!lines.length) throw new AppError('empty', NOTHING, 409);
-    mail = await draftMail(tx, supplier, lines, dayIn(timeZone, now));
-    mail = { subject: order.subject ?? mail.subject, text: order.text ?? mail.text };
+    const { greeting, closing, ...rest } = await mailFor(tx, supplier, lines, dayIn(timeZone, now));
+    mail = orderMail({ ...rest, greeting: order.greeting ?? greeting, closing: order.closing ?? closing });
     // This order takes the place of one that did not go out.
     await tx.query(`delete from purchase_order where supplier_id = $1 and state = 'failed'`, [supplier.id]);
   }
@@ -208,12 +208,7 @@ export function sendRoutes(app: FastifyInstance) {
     const supplier = await findSupplier(app.db, idParam(req, '없는 거래처예요.'));
     const lines = await draftOf(app.db, supplier.id);
     if (!lines.length) throw new AppError('empty', NOTHING, 404);
-    return {
-      supplier: supplier.name,
-      to: supplier.email,
-      ...(await draftMail(app.db, supplier, lines, dayIn(app.timeZone, app.now()))),
-      lines: lines.map(({ supplierItemId, qty, unit }) => ({ supplierItemId, qty, unit })),
-    };
+    return { supplier: supplier.name, to: supplier.email, ...(await mailFor(app.db, supplier, lines, dayIn(app.timeZone, app.now()))) };
   });
 
   app.post('/api/orders', async (req) => {

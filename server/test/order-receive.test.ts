@@ -17,7 +17,10 @@ beforeEach(() => t.db.query('truncate product, supplier cascade'));
 afterAll(() => t.close());
 
 const act = async (line: string, what: string, body: object = {}) => {
-  const res = await t.post(`/api/orders/lines/${line}/${what}`, body);
+  const res =
+    what === 'receive' ? await t.post('/api/orders/receive', { lines: [{ lineId: line, ...body }] })
+    : what === 'reopen' ? await t.post('/api/orders/reopen', { lineIds: [line] })
+    : await t.post(`/api/orders/lines/${line}/${what}`, {});
   return [res.statusCode, res.json()?.message ?? null] as const;
 };
 const ok = async (line: string, what: string, body: object = {}) => expect(await act(line, what, body)).toEqual([200, null]);
@@ -247,10 +250,36 @@ test('상품의 산 기록에 발주가 새것부터 나온다. 안 온 것은 �
   await receive(open!, 1);
   const { history } = await product(a);
   expect(history).toEqual<HistoryRow[]>([
-    { date: '2026-12-28', supplier: '가나상사', qtyText: '2박스', eachPrice: null, kind: 'order', order: { lineId: open!, state: 'open', left: 1, unit: 'box' }, refId: null },
+    { date: '2026-12-28', supplier: '가나상사', qtyText: '2박스', eachPrice: null, kind: 'order', order: { lineId: open!, state: 'open', left: 1, unit: 'box', perBox: 20 }, refId: null },
     { date: '2026-12-20', supplier: '가나상사', qtyText: '', eachPrice: 11_000, kind: 'import', order: null, refId: null },
-    { date: '2026-12-10', supplier: '가나상사', qtyText: '5개', eachPrice: null, kind: 'order', order: { lineId: out!, state: 'out', left: 5, unit: 'each' }, refId: null },
+    { date: '2026-12-10', supplier: '가나상사', qtyText: '5개', eachPrice: null, kind: 'order', order: { lineId: out!, state: 'out', left: 5, unit: 'each', perBox: 20 }, refId: null },
   ]);
   await t.db.query(`update purchase_order set state = 'failed', sent_at = null`);
   expect((await product(a)).history).toHaveLength(1);
+});
+
+test('여러 줄을 한꺼번에 받고 한꺼번에 되돌린다. 하나라도 안 되면 아무것도 안 바뀐다', async () => {
+  const [a, b] = [await s.add('새우칩', 3), await s.add('감자칩', 0)];
+  const lines = await s.ordered([[await s.sells(a, '가나상사', 220_000, { perBox: 20 }), 2], [await s.sells(b, '가나상사', 180_000, { perBox: 10 }), 1]]);
+  const stocks = async () => [await stock(a), await stock(b)];
+  const post = (qty: number[]) => t.post('/api/orders/receive', { lines: lines.map((lineId, i) => ({ lineId, qty: qty[i] })) });
+  expect((await post([1, 1])).statusCode).toBe(200);
+  expect(await stocks()).toEqual([23, 10]);
+  // The second one is done already.
+  expect((await post([1, 1])).statusCode).toBe(409);
+  expect(await stocks()).toEqual([23, 10]);
+  expect((await t.post('/api/orders/reopen', { lineIds: lines })).statusCode).toBe(200);
+  expect(await stocks()).toEqual([3, 0]);
+  expect((await s.coming()).sort()).toEqual(['감자칩 1/1', '새우칩 2/2']);
+  expect((await t.post('/api/orders/receive', { lines: [] })).statusCode).toBe(400);
+  expect((await t.post('/api/orders/receive', { lines: [{ lineId: lines[0], qty: 1 }, { lineId: lines[0], qty: 1 }] })).statusCode).toBe(400);
+});
+
+test('1박스에 몇 개인지 오는 중 목록과 산 기록에 나온다', async () => {
+  const a = await s.add('새우칩', 3, { perBox: null });
+  const [l] = await s.ordered([[await s.sells(a, '가나상사', 220_000, { perBox: null }), 2]]);
+  const seen = async () => [(await s.dashboard()).coming[0]!.lines[0]!.perBox, (await product(a)).history[0]!.order!.perBox];
+  expect(await seen()).toEqual([null, null]);
+  await receive(l!, 1, { perBox: 12 });
+  expect(await seen()).toEqual([12, 12]);
 });

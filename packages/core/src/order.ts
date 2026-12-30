@@ -1,5 +1,6 @@
 import type { ProductRow, SupplierItemRow } from './api';
 import type { Money } from './money';
+import type { OrderMailInput } from './order-mail';
 
 export type OrderUnit = 'box' | 'each';
 
@@ -29,6 +30,7 @@ export interface LowRow extends ProductRow {
 export interface ComingLine extends Pick<ProductRow, 'name' | 'size' | 'art' | 'photoId'> {
   lineId: string;
   productId: string;
+  perBox: number | null;
   qty: number;
   /** Not here yet. */
   left: number;
@@ -100,12 +102,11 @@ export interface OrderNote {
   message: string | null;
 }
 
-export interface OrderPreview {
+/** Everything `orderMail` needs. The greeting and the closing can still be changed for this one email. */
+export interface OrderPreview extends OrderMailInput {
   supplier: string;
   to: string | null;
-  subject: string;
-  text: string;
-  lines: Choice[];
+  lines: (OrderMailInput['lines'][number] & Choice)[];
 }
 
 export interface OrderResult {

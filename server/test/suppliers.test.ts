@@ -46,7 +46,7 @@ test('invoice 없이 받은 날도 마지막 입고 날짜이고, 거래 중지�
   const a = await s.add('새우칩');
   const id = await s.supplier('가나상사', { email: 'a@gana.example' });
   const [line] = await s.ordered([[await s.sells(a, '가나상사', 220_000, { date: '2026-12-01' }), 1]]);
-  await t.post(`/api/orders/lines/${line}/receive`, { qty: 1 });
+  await t.post('/api/orders/receive', { lines: [{ lineId: line, qty: 1 }] });
   expect((await list())[0]!.note).toEqual({ kind: 'last', date: '2026-12-29' });
   await t.post(`/api/suppliers/${id}/stop`);
   expect(await list()).toMatchObject([{ name: '가나상사', stopped: true }]);
@@ -119,7 +119,7 @@ test('지난 거래에 발주와 산 날이 새것부터 나오고, 오는 중�
     { date: '2025-12-10', kind: 'order', coming: false, lines: [{ name: '새우칩', qtyText: '1박스', state: 'out' }] },
   ]);
   await t.post(`/api/orders/lines/${l1}/close`);
-  await t.post(`/api/orders/lines/${l2}/receive`, { qty: 3 });
+  await t.post('/api/orders/receive', { lines: [{ lineId: l2, qty: 3 }] });
   expect((await one(id)).past[0]).toMatchObject({ coming: false, lines: [{ state: 'closed' }, { state: 'done' }] });
 });
 

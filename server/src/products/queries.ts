@@ -45,23 +45,23 @@ export async function supplierItems(db: Db | Tx, productIds: string[]): Promise<
 
 /** What was bought and what was ordered, newest first. */
 async function history(db: Db | Tx, productId: string, timeZone: string): Promise<HistoryRow[]> {
-  type Row = Omit<HistoryRow, 'qtyText' | 'order'> & { lineId: string | null; state: LineState; qty: number; left: number; unit: OrderUnit };
+  type Row = Omit<HistoryRow, 'qtyText' | 'order'> & { lineId: string | null; state: LineState; qty: number; left: number; unit: OrderUnit; perBox: number | null };
   const { rows } = await db.query<Row>(
-    `select date, supplier, "eachPrice", kind, "refId", "lineId", state, qty, "left", unit from (
+    `select date, supplier, "eachPrice", kind, "refId", "lineId", state, qty, "left", unit, "perBox" from (
        select h.on_date as date, s.name as supplier, h.each_price as "eachPrice", h.source as kind, h.source_id as "refId", h.created_at as at,
-         null::uuid as "lineId", null as state, null::int as qty, null::int as "left", null as unit
+         null::uuid as "lineId", null as state, null::int as qty, null::int as "left", null as unit, null::int as "perBox"
        from price_history h join supplier_item i on i.id = h.supplier_item_id join supplier s on s.id = i.supplier_id
        where i.product_id = $1 and h.source in ('import', 'invoice')
        union all
-       select (o.sent_at at time zone $2)::date, s.name, null, 'order', null, o.sent_at, l.id, l.state, l.qty, greatest(l.qty - l.received, 0), l.unit
-       from order_line l join purchase_order o on o.id = l.order_id join supplier s on s.id = o.supplier_id join supplier_item i on i.id = l.supplier_item_id
-       where i.product_id = $1 and o.state = 'sent'
+       select (o.sent_at at time zone $2)::date, s.name, null, 'order', null, o.sent_at, l.id, l.state, l.qty, greatest(l.qty - l.received, 0), l.unit, coalesce(l.per_box, i.per_box, p.per_box)
+       from order_line l join purchase_order o on o.id = l.order_id join supplier s on s.id = o.supplier_id join supplier_item i on i.id = l.supplier_item_id join product p on p.id = i.product_id
+       where p.id = $1 and o.state = 'sent'
      ) events order by date desc nulls last, at desc, "lineId"`,
     [productId, timeZone],
   );
-  return rows.map(({ lineId, state, qty, left, unit, ...row }) => ({
+  return rows.map(({ lineId, state, qty, left, unit, perBox, ...row }) => ({
     ...row,
     qtyText: lineId ? qtyText(qty, unit) : '',
-    order: lineId ? { lineId, state, left, unit } : null,
+    order: lineId ? { lineId, state, left, unit, perBox } : null,
   }));
 }

@@ -82,7 +82,7 @@ export interface HistoryRow {
   eachPrice: Money | null;
   kind: 'order' | 'invoice' | 'import';
   /** Only for an order: how far it got. */
-  order: { lineId: string; state: LineState; left: number; unit: OrderUnit } | null;
+  order: { lineId: string; state: LineState; left: number; unit: OrderUnit; perBox: number | null } | null;
   refId: string | null;
 }
 

@@ -55,7 +55,7 @@ export async function comingOrders(db: Db | Tx, now: Date, timeZone: string): Pr
   const { rows } = await db.query<Row>(
     `select o.id as "orderId", o.supplier_id as "supplierId", s.name as supplier, o.sent_at as "sentAt",
        ($1::timestamptz at time zone $2)::date - (o.sent_at at time zone $2)::date as days,
-       l.id as "lineId", p.id as "productId", p.name, p.size, c.art, p.sub, p.photo_id as "photoId", l.qty, l.qty - l.received as "left", l.unit
+       l.id as "lineId", p.id as "productId", p.name, p.size, c.art, p.sub, p.photo_id as "photoId", l.qty, l.qty - l.received as "left", l.unit, coalesce(l.per_box, i.per_box, p.per_box) as "perBox"
      from purchase_order o join supplier s on s.id = o.supplier_id join order_line l on l.order_id = o.id
        join supplier_item i on i.id = l.supplier_item_id join product p on p.id = i.product_id left join category c on c.id = p.category_id
      where o.state = 'sent' and l.state = 'open' order by o.sent_at desc, o.id, l.sort`,

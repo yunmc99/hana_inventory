@@ -8,11 +8,16 @@ import { idParam } from '../params';
 import { changeStock } from '../stock/change';
 
 const Received = z.strictObject({
+  lineId: z.uuid(),
   /** In the unit of the order. */
   qty: z.int().min(1).max(MAX_COUNT),
   /** Only when nobody knew it before. */
   perBox: z.int().min(1).max(MAX_COUNT).optional(),
 });
+
+const once = (ids: string[]) => new Set(ids).size === ids.length;
+const Many = z.strictObject({ lines: z.array(Received).min(1).max(500).refine((lines) => once(lines.map((l) => l.lineId))) });
+const Reopen = z.strictObject({ lineIds: z.array(z.uuid()).min(1).max(500).refine(once) });
 
 interface Line {
   id: string;
@@ -42,6 +47,14 @@ async function openLine(tx: Tx, id: string): Promise<Line> {
   const line = await lockLine(tx, id);
   if (line.state !== 'open') throw new AppError('finished', '이미 끝난 발주예요.', 409);
   return line;
+}
+
+/** Locks first the lines and then their products, always in the same order, so that two phones never wait for each other. */
+async function lockAll<T extends { lineId: string }>(tx: Tx, wanted: T[], lock: (tx: Tx, id: string) => Promise<Line>): Promise<(T & { line: Line })[]> {
+  const locked: (T & { line: Line })[] = [];
+  for (const one of [...wanted].sort((a, b) => a.lineId.localeCompare(b.lineId))) locked.push({ ...one, line: await lock(tx, one.lineId) });
+  await tx.query('select 1 from product where id = any($1) order by id for update', [locked.map((l) => l.line.product_id)]);
+  return locked;
 }
 
 /** Goods that came without an invoice. Prices stay as they are; the invoice brings them later. */
@@ -119,13 +132,14 @@ export async function settleOrders(tx: Tx, x: { supplierId: string; productId: s
 export function receiveRoutes(app: FastifyInstance) {
   const lineId = (req: Parameters<typeof idParam>[0]) => idParam(req, '없는 발주예요.');
 
-  write(app, 'POST', '/api/orders/lines/:id/receive', Received, async (tx, { qty, perBox }, req) => {
-    const line = await openLine(tx, lineId(req));
-    if (perBox && !line.per_box) {
-      await tx.query('update supplier_item set per_box = $2 where id = $1', [line.supplier_item_id, perBox]);
-      line.per_box = perBox;
+  write(app, 'POST', '/api/orders/receive', Many, async (tx, input) => {
+    for (const { qty, perBox, line } of await lockAll(tx, input.lines, openLine)) {
+      if (perBox && !line.per_box) {
+        await tx.query('update supplier_item set per_box = $2 where id = $1', [line.supplier_item_id, perBox]);
+        line.per_box = perBox;
+      }
+      await receive(tx, line, qty, app.now());
     }
-    await receive(tx, line, qty, app.now());
   });
 
   write(app, 'POST', '/api/orders/lines/:id/out', z.unknown(), async (tx, _input, req) => {
@@ -138,5 +152,7 @@ export function receiveRoutes(app: FastifyInstance) {
     await tx.query(`update order_line set state = 'closed' where id = $1`, [id]);
   });
 
-  write(app, 'POST', '/api/orders/lines/:id/reopen', z.unknown(), async (tx, _input, req) => reopen(tx, await lockLine(tx, lineId(req)), app.now()));
+  write(app, 'POST', '/api/orders/reopen', Reopen, async (tx, { lineIds }) => {
+    for (const { line } of await lockAll(tx, lineIds.map((lineId) => ({ lineId })), lockLine)) await reopen(tx, line, app.now());
+  });
 }
