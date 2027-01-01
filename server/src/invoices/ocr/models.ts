@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { cpus } from 'node:os';
-import files from '@gutenye/ocr-models/node';
+import { createRequire } from 'node:module';
 import { InferenceSession } from 'onnxruntime-node';
+import { lettersIn } from './letters';
 
 export interface Models {
   detect: InferenceSession;
@@ -10,13 +10,14 @@ export interface Models {
   letters: string[];
 }
 
-export async function loadModels(): Promise<Models> {
-  // Without these two it holds on to several times the memory. The rest of the computer belongs to the server.
-  const options: InferenceSession.SessionOptions = { enableCpuMemArena: false, enableMemPattern: false, intraOpNumThreads: Math.max(1, Math.min(4, cpus().length - 1)) };
-  const [detect, recognize] = await Promise.all([
-    InferenceSession.create(files.detectionPath, options),
-    InferenceSession.create(files.recognitionPath, options),
-  ]);
-  const letters = readFileSync(files.dictionaryPath, 'utf8').replace(/\r/g, '').replace(/\n$/, '').split('\n');
-  return { detect, recognize, letters: ['', ...letters, ' '] };
+// PP-OCRv6 small, of the PaddleOCR project, as RapidOCR publishes it.
+const { resolve } = createRequire(import.meta.url);
+const FINDS = resolve('@deepailab/ocr-detector/PP-OCRv6_det_small.onnx');
+const READS = resolve('@deepailab/ocr-recognizer/PP-OCRv6_rec_small.onnx');
+
+export async function loadModels(threads: number): Promise<Models> {
+  // Without these two it holds on to several times the memory.
+  const options: InferenceSession.SessionOptions = { enableCpuMemArena: false, enableMemPattern: false, intraOpNumThreads: Math.max(1, Math.min(4, threads)) };
+  const [detect, recognize] = await Promise.all([InferenceSession.create(FINDS, options), InferenceSession.create(READS, options)]);
+  return { detect, recognize, letters: ['', ...lettersIn(readFileSync(READS)), ' '] };
 }

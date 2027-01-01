@@ -1,4 +1,4 @@
-import { setPriority } from 'node:os';
+import { cpus, setPriority } from 'node:os';
 import type { Models } from './models';
 import { readPdfPage, readPhoto } from './read';
 
@@ -8,8 +8,8 @@ setPriority(10);
 export type Job = { photo: Uint8Array } | { pdf: Uint8Array; page: number };
 
 let models: Promise<Models> | undefined;
-// Loaded only when there is a picture to read.
-const load = () => (models ??= import('./models').then((m) => m.loadModels()));
+// Loaded only when there is a picture to read. One processor is left to the server.
+const load = () => (models ??= import('./models').then((m) => m.loadModels(cpus().length - 1)));
 
 process.on('message', async (job: Job) => {
   try {

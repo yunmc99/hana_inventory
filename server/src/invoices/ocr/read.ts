@@ -53,7 +53,7 @@ async function whichWay(models: Models, picture: Picture, boxes: Box[]): Promise
   const lying = boxes.filter((b) => long(b) && b.h > b.w);
   const standing = boxes.filter((b) => long(b) && b.w > b.h);
   const sideways = lying.length > standing.length;
-  const some = (sideways ? lying : standing).sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 24);
+  const some = (sideways ? lying : standing).sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 12);
   const facing = async (quarter: number) => {
     const turned = some.map((b) => (sideways ? { ...b, w: b.h, h: b.w, tilt: b.tilt + quarter } : { ...b, tilt: b.tilt + quarter }));
     return (await readBoxes(models, picture, turned)).reduce((sum, r) => sum + r.sure, 0);

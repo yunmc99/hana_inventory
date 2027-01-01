@@ -66,7 +66,7 @@ export function readHead(words: Straight[], pieces: Piece[], lastRow: number | n
   const page = first([/\bP[AE]GE(?:\s*NO)?(?![A-Z])\s*[.:]*/i], pageOf);
   return {
     number: first([/INVOICE\s*(?:NO|NUMBER|NUM|#)\s*[.:#]*/i, /INVOICE\s*:/i], invoiceNumber),
-    date: first([/(?:INVOICE|DOCUMENT|DOC)\s*DATE\s*:?/i, /(?<!(?:DUE|SHIP|ORDER|PRINT|DELIVERY|SHIPPING)\s*)DATE(?!\s*\w)\s*:?/i], printedDate),
+    date: first([/(?:INVOICE|DOCUMENT|DOC)\s*DATE\s*:?/i, /(?<!(?:DUE|SHIP|ORDER|PRINT|DELIVERY|SHIPPING)\s*)DATE(?!\s*\w)\s*:?/i, /(?:DELIVERY|SHIP|SHIPPING)\s*DATE\s*:?/i], printedDate),
     pageNo: page?.[0] ?? null,
     pageCount: page?.[1] ?? null,
     totals: readTotals(pieces, lastRow),

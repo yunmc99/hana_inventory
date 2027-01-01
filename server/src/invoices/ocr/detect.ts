@@ -4,11 +4,8 @@ import { type Box, boxOf } from './box';
 import type { Models } from './models';
 
 /** The shorter side while looking for words. */
-const SIDE = 1600;
+const SIDE = 1280;
 const [ON, KEEP, GROW] = [0.3, 0.5, 1.6];
-// The order the model learned its colours in: blue, green, red.
-const MEAN = [0.485, 0.456, 0.406];
-const SPREAD = [0.229, 0.224, 0.225];
 
 export interface Picture {
   data: Buffer;
@@ -26,7 +23,8 @@ export async function findWords({ detect }: Models, picture: Picture): Promise<B
     .toBuffer();
   const size = width * height;
   const input = new Float32Array(size * 3);
-  for (let i = 0; i < size; i++) for (let c = 0; c < 3; c++) input[c * size + i] = (small[i * 3 + 2 - c]! / 255 - MEAN[c]!) / SPREAD[c]!;
+  // The order the model learned its colours in: blue, green, red.
+  for (let i = 0; i < size; i++) for (let c = 0; c < 3; c++) input[c * size + i] = small[i * 3 + 2 - c]! / 127.5 - 1;
   const answer = await detect.run({ [detect.inputNames[0]!]: new Tensor('float32', input, [1, 3, height, width]) });
   const chance = answer[detect.outputNames[0]!]!.data as Float32Array;
   const [across, down] = [picture.width / width, picture.height / height];

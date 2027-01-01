@@ -5,7 +5,6 @@ import type { Models } from './models';
 
 const HEIGHT = 48;
 const LONGEST = 2400;
-const TOGETHER = 4;
 
 export interface Read {
   box: Box;
@@ -41,23 +40,14 @@ function cut({ data, width, height }: Picture, box: Box) {
 
 /** What each box says. Boxes that say nothing are left out. */
 export async function readBoxes({ recognize, letters }: Models, picture: Picture, boxes: Box[]): Promise<Read[]> {
-  // Boxes of about the same length go together, so that little of the input is empty.
-  const order = [...boxes].sort((a, b) => a.w / a.h - b.w / b.h);
   const reads: Read[] = [];
-  for (let from = 0; from < order.length; from += TOGETHER) {
-    const group = order.slice(from, from + TOGETHER).map((box) => ({ box, ...cut(picture, box) }));
-    const long = Math.max(320, Math.ceil(Math.max(...group.map((g) => g.long)) / 8) * 8);
-    const input = new Float32Array(group.length * 3 * HEIGHT * long);
-    group.forEach(({ out, long: own }, n) => {
-      for (let line = 0; line < 3 * HEIGHT; line++) input.set(out.subarray(line * own, (line + 1) * own), (n * 3 * HEIGHT + line) * long);
-    });
-    const answer = await recognize.run({ [recognize.inputNames[0]!]: new Tensor('float32', input, [group.length, 3, HEIGHT, long]) });
+  // One by one: together they would all have to be as long as the longest, and emptiness takes as long to read as words.
+  for (const box of boxes) {
+    const { out, long } = cut(picture, box);
+    const answer = await recognize.run({ [recognize.inputNames[0]!]: new Tensor('float32', out, [1, 3, HEIGHT, long]) });
     const { data, dims } = answer[recognize.outputNames[0]!]!;
-    const [, steps, choices] = dims as [number, number, number];
-    group.forEach(({ box }, n) => {
-      const said = spell((data as Float32Array).subarray(n * steps * choices, (n + 1) * steps * choices), choices, letters);
-      if (said.t.trim()) reads.push({ box, ...said });
-    });
+    const said = spell(data as Float32Array, dims[2]!, letters);
+    if (said.t.trim()) reads.push({ box, ...said });
   }
   return reads;
 }

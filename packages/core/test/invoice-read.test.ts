@@ -314,6 +314,13 @@ test('번호, 날짜, 총액, 쪽을 읽는다. 이름표의 오른쪽에 있어
   expect(read(sheet(GOODS, { head: [], foot: [] }))).toMatchObject({ number: null, date: null, total: null, pageNo: null, pageCount: null });
 });
 
+test('배달 날짜만 적힌 종이는 그 날짜를 쓴다. 다른 날짜가 있으면 그것이 먼저이고, 낼 날짜는 안 쓴다', () => {
+  const dated = (...dates: [string, string][]) => read(sheet(GOODS, { head: [...HEAD.slice(0, 1), ...dates.map(([title, day]) => ['', '', '', '', '', '', title, day, '']), []] })).date;
+  expect(dated(['DELIVERY DATE:', '12/22/26'])).toBe('2026-12-22');
+  expect(dated(['DELIVERY DATE:', '12/22/26'], ['INVOICE DATE:', '12/21/26'])).toBe('2026-12-21');
+  expect(dated(['DUE DATE:', '01/21/27'])).toBeNull();
+});
+
 test('area는 그 줄을 덮는 0~1 비율이다', () => {
   const page = read(sheet(GOODS, { sink: 0, curve: 0 }));
   const { area } = items(page)[0]!;

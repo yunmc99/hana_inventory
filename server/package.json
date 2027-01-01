@@ -15,9 +15,10 @@
     "read-test": "tsx --env-file-if-exists=../.env scripts/read-test.ts"
   },
   "dependencies": {
+    "@deepailab/ocr-detector": "3.10.0",
+    "@deepailab/ocr-recognizer": "3.10.0",
     "@fastify/multipart": "^10.1.10",
     "@fastify/static": "^11.0.0",
-    "@gutenye/ocr-models": "^1.4.2",
     "@hana/core": "*",
     "@napi-rs/canvas": "^1.2.1",
     "exceljs": "^4.4.0",
