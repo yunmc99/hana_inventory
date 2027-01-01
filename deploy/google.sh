@@ -26,7 +26,12 @@ export PGSSLMODE=verify-full PGSSLROOTCERT=$PWD/server/certs/supabase-root-2021.
 command -v psql >/dev/null || psql() { docker run --rm -e PGSSLMODE -e PGSSLROOTCERT=/root.crt -v "$PGSSLROOTCERT:/root.crt:ro" postgres:17-alpine psql "$@"; }
 
 PROJECT=$(gcloud config get-value project 2>/dev/null) || true
-[[ -n $PROJECT && $PROJECT != '(unset)' ]] || stop '프로젝트를 먼저 골라야 합니다: gcloud config set project 프로젝트ID'
+# A new Cloud Shell window often does not know it. Most shops have only one.
+if [[ -z $PROJECT || $PROJECT == '(unset)' ]]; then
+  PROJECT=$(gcloud projects list --format='value(projectId)') || true
+  [[ -n $PROJECT && $PROJECT != *$'\n'* ]] || stop "프로젝트를 먼저 골라야 합니다. 아래에서 쓸 것의 이름을 넣어 돌리세요: gcloud config set project 프로젝트ID"$'\n'"$PROJECT"
+fi
+export CLOUDSDK_CORE_PROJECT=$PROJECT
 
 DB_SECRET=hana-database-url
 SMTP_SECRET=hana-smtp-url

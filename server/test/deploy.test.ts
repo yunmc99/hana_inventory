@@ -17,10 +17,12 @@ const KEPT = `postgresql://postgres.abcdef:p%40ss%2F%ED%95%9C%26%231%25@${POOLER
 const GCLOUD = `#!/usr/bin/env bash
 cd "$(dirname "$0")/.."
 echo "$*" >> asked
+[[ -z \$CLOUDSDK_CORE_PROJECT ]] || echo "\$CLOUDSDK_CORE_PROJECT" > used
 all="$*"
 made() { grep -qxF "$1" made 2>/dev/null; }
 case "$*" in
-  'config get-value project') echo mart ;;
+  'config get-value project') echo "\${PROJECT_SET-mart}" ;;
+  'projects list'*) printf '%b' "\$PROJECTS" ;;
   'projects describe mart --format=value(projectNumber)') echo 1234567 ;;
   'secrets versions access'*) s=\${all##*--secret=}; [[ -f secret-$s ]] && cat "secret-$s" ;;
   'secrets describe'*) [[ -f secret-$3 ]] ;;
@@ -118,6 +120,18 @@ test('새 계정이라 컴퓨터를 적게만 빌려주면 그만큼만 쓴다',
   expect(none.code).toBe(1);
   expect(none.said).toContain('Quota exceeded');
   expect(await asked('run deploy hana ')).toHaveLength(1);
+});
+
+test('명령 창이 프로젝트를 모르면 하나뿐일 때는 그것을 쓰고, 여럿이면 무엇이 있는지 보여준다', async () => {
+  const one = await run([...DATABASE, '1'], [], { PROJECT_SET: '', PROJECTS: 'mart\\n' });
+  expect(one.code, one.said).toBe(0);
+  expect(await file('used')).toBe('mart\n');
+  for (const PROJECTS of ['mart\\nother\\n', '']) {
+    const { code, said } = await run([], [], { PROJECT_SET: '(unset)', PROJECTS });
+    expect(code).toBe(1);
+    expect(said).toContain('gcloud config set project');
+    if (PROJECTS) expect(said).toMatch(/mart\nother/);
+  }
 });
 
 test('무료 한도를 넘기 전에 Google이 서버를 멈추게 하고, 1센트만 나가도 이메일이 오게 한다', async () => {
