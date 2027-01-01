@@ -25,7 +25,8 @@
      | 중부 | East US (Ohio), `us-east-2` |
      | 서부 | West US (Oregon), `us-west-2` |
 
-   - **Data access: 두 칸 모두 비워 둔다.** Enable Data API는 데이터베이스를 인터넷으로 바로 내주는 기능인데, 우리는 서버만 거치므로 쓰지 않는다. "Client libraries like supabase-js need the Data API"라는 노란 글이 나와도 괜찮다.
+   - **Enable Data API: 끈다.** 데이터베이스를 인터넷으로 바로 내주는 기능인데, 우리는 서버만 거치므로 쓰지 않는다. "Client libraries like supabase-js need the Data API"라는 노란 글이 나와도 괜찮다.
+   - **Enable RLS on new tables automatically: 켠다.** 나중에 누가 실수로 Data API를 켜도 표가 안 보이게 하는 자물쇠다. 우리 서버는 표의 주인이라 막히지 않는다. 안 켜고 만들었어도 앱은 똑같이 되고, 다시 만들 필요는 없다.
    - 맨 위의 GitHub 연결과 맨 아래의 Advanced configuration은 건드리지 않는다.
 
 3. **Create new project**를 누르고 1~2분 기다린다. Data API를 켠 채로 만들었으면 [여기](https://supabase.com/dashboard/project/_/integrations/data_api/overview)에서 끈다.
