@@ -89,6 +89,9 @@ test('처음에는 데이터베이스 주소와 비밀번호, 시간대만 묻�
   // Without these two a mistake could cost money.
   expect(server).toContain('--max-instances=1');
   expect(server).toContain('--cpu-throttling');
+  // Phones have to reach it. Google may forbid the other way, giving everybody a role, in the organization it makes for a new customer.
+  expect(server).toContain('--no-invoker-iam-check');
+  expect(server).not.toContain('allow-unauthenticated');
   expect(server).toContain('PUBLIC_URL=https://hana-1234567.us-east5.run.app,FILES_DIR=/files');
   expect(server).toContain(',TZ=America/New_York');
   expect((await asked('scheduler jobs create'))[0]).toContain('--time-zone=America/New_York');

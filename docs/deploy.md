@@ -30,7 +30,7 @@
    - 맨 위의 GitHub 연결과 맨 아래의 Advanced configuration은 건드리지 않는다.
 
 3. **Create new project**를 누르고 1~2분 기다린다. Data API를 켠 채로 만들었으면 [여기](https://supabase.com/dashboard/project/_/integrations/data_api/overview)에서 끈다.
-4. 화면 위의 **Connect**를 누르고 **Session pooler**를 고른다. `postgresql://`로 시작하고 가운데에 `pooler.supabase.com`이 들어 있는 주소가 나온다. 처음에 보이는 **Direct connection**은 Google에서 연결되지 않는다.
+4. 화면 위의 **Connect**를 누른다. 오른쪽에 열린 창에서 **Direct**(Connection string) 칸을 누르고, 연결 방법을 **Session pooler**로 바꾼다([바로 가기](https://supabase.com/dashboard/project/_?showConnect=true&connectTab=direct&method=session)). 처음에 열리는 **Framework** 칸과 노란 **Enable Data API** 버튼은 누르지 않는다. `postgresql://`로 시작하고 가운데에 `pooler.supabase.com`이 들어 있는 주소가 나온다. 처음에 보이는 **Direct connection**은 Google에서 연결되지 않는다.
 5. 이 창을 열어 둔 채로 다음으로 간다. 주소 안의 `[YOUR-PASSWORD]`는 고치지 않아도 된다. 비밀번호는 스크립트가 따로 묻는다.
 
 **비밀번호는 채팅, 이메일, GitHub에 붙이지 않는다.** 3번의 스크립트에만 넣는다. 잊었으면 Supabase의 Database Settings에서 **Reset database password**로 새로 만든다. 서버를 올린 뒤에는 바꾸지 않는다. 서버가 옛 비밀번호로 연결하고 있다.
@@ -39,13 +39,14 @@
 
 1. [console.cloud.google.com](https://console.cloud.google.com)에 구글 계정으로 들어간다. 매장 계정이 있으면 그것으로 한다.
 2. 무료 체험(**Start free**, **Try for free**)을 누르고 주소와 카드를 넣는다. 카드는 본인 확인용이고, 직접 **Activate**(정식 계정으로 바꾸기)를 누르기 전에는 돈이 나가지 않는다.
-3. 화면 맨 위에 프로젝트 이름이 보이는지 본다. `My First Project`가 이미 있으면 그대로 쓴다. 없으면 이름을 눌러 **New project**로 만든다.
+3. 화면 맨 위에 프로젝트 이름이 보이는지 본다. `My First Project`가 이미 있으면 그대로 쓴다. 없으면 이름을 눌러 **New project**로 만든다. 가입할 때 `이름-org`라는 조직이 저절로 생기는데, 그대로 두면 된다.
+4. [결제](https://console.cloud.google.com/billing) 화면에 결제 계정이 하나 보이는지 본다. 없으면 가입이 덜 끝난 것이라 2번을 다시 한다.
 
 > **90일 안에 할 일 하나.** 체험은 90일이다. 그 전에 콘솔의 **Activate**를 누르지 않으면 서버가 멈추고, 30일 더 지나면 지워진다. 누른 뒤에도 매달 무료 한도는 그대로 있다. 누르기 전에 아래의 [돈이 안 나가게 하는 장치](#돈이-안-나가게-하는-장치)가 있는지 본다. 달력에 가입한 날부터 80일 뒤를 적어 둔다.
 
 ## 3. 올리기
 
-1. Google Cloud 화면 오른쪽 위의 **`>_`**(Activate Cloud Shell)를 누른다. 아래에 검은 창이 열린다. 허락을 물으면 **Authorize**를 누른다.
+1. Google Cloud 화면 오른쪽 위의 **`>_`**(Activate Cloud Shell, Cloud Shell 활성화)를 누른다. 아래에 검은 창이 열린다. 허락을 물으면 **Authorize**를 누른다.
 2. 코드를 받는다.
 
    ```bash

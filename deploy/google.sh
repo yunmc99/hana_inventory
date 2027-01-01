@@ -178,8 +178,9 @@ reader() {
 server() {
   local settings="PUBLIC_URL=$ADDRESS,FILES_DIR=/files,READER_URL=$READER_ADDRESS,READERS=$READERS"
   [[ -n $ZONE ]] && settings+=",TZ=$ZONE"
+  # Phones call it, and it checks who they are by itself. Giving everybody a role instead is forbidden in some organizations, and Google makes one for every new customer.
   # One server at most, and a small one, so that the free hours last long. stop_at_free() counts with the size of both servers.
-  gcloud run deploy hana --image="$IMAGE" --region="$REGION" --service-account="$SERVER" --allow-unauthenticated \
+  gcloud run deploy hana --image="$IMAGE" --region="$REGION" --service-account="$SERVER" --no-invoker-iam-check \
     --cpu=1 --memory=1Gi --min-instances=0 --max-instances=1 --concurrency=80 --timeout=300 --cpu-throttling --cpu-boost \
     --execution-environment=gen2 --add-volume="$(folder files "$FILES")" --add-volume-mount=volume=files,mount-path=/files \
     --update-env-vars="$settings" --update-secrets=DATABASE_URL=$DB_SECRET:latest --quiet
