@@ -40,6 +40,11 @@ secret() { gcloud secrets versions access latest --secret="$1" 2>/dev/null; }
 keep_secret() {
   quiet gcloud secrets describe "$1" || gcloud secrets create "$1" --replication-policy=automatic --quiet >/dev/null
   printf %s "$2" | gcloud secrets versions add "$1" --data-file=- --quiet >/dev/null
+  # Six values are free, and old ones count until they are destroyed.
+  local old
+  for old in $(gcloud secrets versions list "$1" --filter='state!=DESTROYED' --sort-by=~createTime --format='value(name.basename())' 2>/dev/null | tail -n +2); do
+    quiet gcloud secrets versions destroy "$old" --secret="$1" --quiet || true
+  done
 }
 
 # A password may hold signs that mean something else inside an address.
@@ -147,7 +152,8 @@ build() {
     gcloud artifacts repositories create hana --repository-format=docker --location="$REGION" --quiet
   # Two versions fit into the free half gigabyte.
   gcloud artifacts repositories set-cleanup-policies hana --location="$REGION" --policy=deploy/keep-two.json --no-dry-run --quiet >/dev/null
-  quiet gcloud artifacts docker images describe "$IMAGE" || gcloud builds submit --tag="$IMAGE" --timeout=30m --quiet
+  # The place Google would choose for the code by itself is not one of the free ones.
+  quiet gcloud artifacts docker images describe "$IMAGE" || gcloud builds submit --tag="$IMAGE" --gcs-source-staging-dir="gs://$BACKUPS/source" --timeout=30m --quiet
 }
 
 # The container's own user (1000) has to be allowed to write there.
@@ -156,9 +162,9 @@ folder() { echo "name=$1,type=cloud-storage,bucket=$2,mount-options=uid=1000;gid
 server() {
   local settings="PUBLIC_URL=$ADDRESS,FILES_DIR=/files"
   [[ -n $ZONE ]] && settings+=",TZ=$ZONE"
-  # One server at most: it reads one page at a time, and a wrong bill cannot grow.
+  # One server at most, and a small one: it reads one page at a time, and the free hours last longer. stop_at_free() counts with this size.
   gcloud run deploy hana --image="$IMAGE" --region="$REGION" --service-account="$SERVER" --allow-unauthenticated \
-    --cpu=2 --memory=4Gi --min-instances=0 --max-instances=1 --concurrency=80 --timeout=300 --cpu-throttling --cpu-boost \
+    --cpu=1 --memory=3Gi --min-instances=0 --max-instances=1 --concurrency=80 --timeout=300 --cpu-throttling --cpu-boost \
     --execution-environment=gen2 --add-volume="$(folder files "$FILES")" --add-volume-mount=volume=files,mount-path=/files \
     --update-env-vars="$settings" --update-secrets=DATABASE_URL=$DB_SECRET:latest --quiet
 }
@@ -176,15 +182,40 @@ backups() {
       --uri="https://run.googleapis.com/v2/projects/$PROJECT/locations/$REGION/jobs/hana-backup:run" --oauth-service-account-email="$KEEPER" --quiet
 }
 
-# Google does not stop at an amount. It sends an email.
-budget() {
+# The shop must never have to pay. Google stops the server before the free part of a month is used up, and sends an email when anything costs a cent.
+budgets() {
   local bill
   bill=$(gcloud billing projects describe "$PROJECT" --format='value(billingAccountName)' 2>/dev/null) || true
   bill=${bill#billingAccounts/}
-  [[ -n $bill && -z $(gcloud billing budgets list --billing-account="$bill" --filter=displayName=hana --format='value(name)' 2>/dev/null) ]] || return 0
-  quiet gcloud billing budgets create --billing-account="$bill" --display-name=hana --budget-amount=1 --filter-projects="projects/$PROJECT" \
-    --threshold-rule=percent=0.5 --threshold-rule=percent=1.0 --quiet ||
-    echo '요금 알림은 만들지 못했습니다. docs/deploy.md의 "요금 알림"을 보고 직접 만드세요.'
+  has() { [[ -n $(gcloud billing budgets list --billing-account="$bill" --filter="displayName=$1" --format='value(name)' 2>/dev/null) ]]; }
+  has hana || quiet gcloud billing budgets create --billing-account="$bill" --display-name=hana --budget-amount=1 --filter-projects="projects/$PROJECT" \
+    --threshold-rule=percent=0.01 --threshold-rule=percent=1.0 --quiet ||
+    echo '요금 알림을 만들지 못했습니다. docs/deploy.md의 "돈이 안 나가게 하는 장치"를 보고 직접 만드세요.'
+  has hana-stop || stop_at_free "$bill" ||
+    echo '멈춤 장치를 만들지 못했습니다. docs/deploy.md의 "돈이 안 나가게 하는 장치"를 보고 직접 만드세요. Activate는 그다음에 누르세요.'
+}
+
+# Google counts list prices here, as if nothing were free. The free part of a month is worth 3.78 dollars of this server.
+# 152E-C115-5142 is Cloud Run. gcloud cannot make one of these yet, so this asks Google directly. The key goes in where a list of running programs does not show it.
+stop_at_free() {
+  local said
+  said=$(curl -sS --fail-with-body -X POST "https://billingbudgets.googleapis.com/v1/billingAccounts/$1/budgets" \
+    -K <(printf 'header = "Authorization: Bearer %s"\n' "$(gcloud auth print-access-token)") \
+    -H "x-goog-user-project: $PROJECT" -H 'content-type: application/json' --data @- 2>&1 <<JSON
+{
+  "displayName": "hana-stop",
+  "amount": { "specifiedAmount": { "currencyCode": "USD", "units": "3" } },
+  "budgetFilter": { "projects": ["projects/$NUMBER"], "services": ["services/152E-C115-5142"], "calendarPeriod": "MONTH", "creditTypesTreatment": "EXCLUDE_ALL_CREDITS" },
+  "thresholdRules": [
+    { "thresholdPercent": 0.5, "spendBasis": "CURRENT_SPEND" },
+    { "thresholdPercent": 0.8, "spendBasis": "CURRENT_SPEND" },
+    { "thresholdPercent": 1.0, "spendBasis": "CURRENT_SPEND" }
+  ],
+  "notificationsRule": { "enableProjectLevelRecipients": true },
+  "spendCap": { "inputState": "CONFIGURED" }
+}
+JSON
+  ) || { echo "$said"; return 1; }
 }
 
 mail() {
@@ -220,7 +251,7 @@ restore() {
   if [[ $1 == before_* ]]; then
     tool npm run restore -- "$1"
   else
-    [[ -n $1 ]] && quiet gcloud storage ls "gs://$BACKUPS/$1" || { gcloud storage ls "gs://$BACKUPS"; stop '위의 백업 가운데 하나를 적으세요: bash deploy/google.sh restore hana-2026-12-30-0340.dump'; }
+    [[ -n $1 ]] && quiet gcloud storage ls "gs://$BACKUPS/$1" || { gcloud storage ls "gs://$BACKUPS/*.dump"; stop '위의 백업 가운데 하나를 적으세요: bash deploy/google.sh restore hana-2026-12-30-0340.dump'; }
     mkdir -p private
     gcloud storage cp "gs://$BACKUPS/$1" private/ --quiet
     tool npm run restore -- "/private/$1"
@@ -255,7 +286,7 @@ everything() {
   say '4/5 서버와 매일 백업'
   server
   backups
-  budget
+  budgets
   curl -fsS --retry 5 --retry-delay 3 "$ADDRESS/health" >/dev/null || stop "서버가 답하지 않습니다. 기록 보기: gcloud run services logs read hana --region=$REGION --limit=50"
 
   say '5/5 매장 계정'
@@ -270,7 +301,7 @@ case ${1:-} in
   account) known_database; account ;;
   import) import "${2:-}" ;;
   mail) mail ;;
-  backup) known_database; gcloud run jobs execute hana-backup --region="$REGION" --wait --quiet && gcloud storage ls -l "gs://$BACKUPS" ;;
+  backup) known_database; gcloud run jobs execute hana-backup --region="$REGION" --wait --quiet && gcloud storage ls -l "gs://$BACKUPS/*.dump" ;;
   restore) restore "${2:-}" ;;
   *) stop "모르는 명령입니다: $1" ;;
 esac

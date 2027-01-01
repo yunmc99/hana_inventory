@@ -23,7 +23,7 @@
 > - Turned the needs of a Korean grocery store with seven suppliers into a working app for stock, purchase orders and invoice receiving, directing an AI coding agent through written specs, plans and test-first builds.
 > - Chose free on-server OCR over a paid AI API. On the 17 real invoices used to tune it (317 lines), 94% of lines were read fully right and every wrong or unread line was flagged for a person to check.
 > - Kept stock counts correct when several phones write at once, using PostgreSQL row locks, a movement ledger, a database trigger and idempotent requests.
-> - Covered the app with 713 automated tests, including integration tests on real PostgreSQL and Playwright browser tests, run on every push.
+> - Covered the app with 715 automated tests, including integration tests on real PostgreSQL and Playwright browser tests, run on every push.
 
 **한국어**
 
@@ -32,7 +32,7 @@
 > - 거래처 7곳에서 물건을 받는 마트의 요구를 정리해 재고, 발주, 입고 앱으로 만들었다. 설계서와 계획을 먼저 쓰고 AI 코딩 도구에 테스트부터 만들게 했다.
 > - 돈 드는 AI 대신 서버에서 무료로 도는 글자 인식(OCR)을 골랐다. 조정에 쓴 진짜 invoice 17장(317줄)에서 94%를 정확히 읽었고, 틀리거나 못 읽은 줄은 모두 사람에게 물었다.
 > - 여러 휴대폰이 동시에 고쳐도 재고가 틀리지 않게 했다. PostgreSQL 행 잠금, 재고 기록, 데이터베이스 트리거, 한 번만 처리하는 요청을 썼다.
-> - 자동 테스트 713개를 코드를 올릴 때마다 돌린다.
+> - 자동 테스트 715개를 코드를 올릴 때마다 돌린다.
 
 설명할 수 있는 줄만 남긴다. 면접관은 이력서의 모든 줄을 물어볼 수 있다.
 
@@ -78,7 +78,7 @@ flowchart LR
 | PostgreSQL | 재고, 가격, 발주가 한 번에 같이 바뀌어야 해서 트랜잭션(transaction)과 제약(constraint)이 필요하다 | MongoDB는 관계가 많은 이 자료에 덜 맞는다 |
 | ORM 없이 SQL | 잠금과 "거래처별 마지막 가격" 같은 질의를 그대로 적고 읽을 수 있다 | Prisma는 편하지만 이런 질의는 결국 SQL로 쓴다 |
 | PP-OCRv4 + ONNX Runtime | 무료이고, invoice가 밖으로 나가지 않는다 | 유료 AI나 Google Vision. 양이 늘면 돈이 들고 사진을 밖으로 보낸다 |
-| Google Cloud Run + Supabase (올릴 곳) | 서버는 부를 때만 켜져서 매장 하나는 무료 한도 안이다. 글자 인식에 필요한 메모리(4GB)도 준다. 데이터베이스는 늘 켜져 있고 500MB까지 무료다 | 늘 켜 두는 서버(VPS)는 매달 돈이 든다. Cloudflare Workers는 메모리가 작아 이 글자 인식을 못 돌린다 |
+| Google Cloud Run + Supabase (올릴 곳) | 서버는 부를 때만 켜져서 매장 하나는 무료 한도 안이다. 글자 인식에 필요한 메모리(3GB)도 준다. 데이터베이스는 늘 켜져 있고 500MB까지 무료다 | 늘 켜 두는 서버(VPS)는 매달 돈이 든다. Cloudflare Workers는 메모리가 작아 이 글자 인식을 못 돌린다 |
 
 표(table)는 21개다. 중심은 `product`(상품)이고, 상품 하나에 `barcode`(바코드)와 `supplier_item`(거래처마다의 코드와 이름)이 여러 개 붙는다. 이 모양 하나로 묶기, 가격 비교, 스캔이 모두 풀린다.
 
@@ -204,7 +204,15 @@ PostgreSQL의 advisory lock을 쓴다. 요청 번호는 처음 올 때 표에 �
 PostgreSQL로만 쓴다. 로그인과 규칙이 이미 서버에 있고, 재고와 기록이 한 트랜잭션으로 바뀌어야 해서 앱이 표를 바로 고치면 안 된다. 그래서 표를 인터넷으로 내주는 기능(Data API)은 끄고, 그 역할(`anon` 등)이 우리 표를 못 읽게 데이터베이스에서도 막았다. 덕분에 다른 PostgreSQL로 옮길 때 서버 코드는 거의 그대로다. [`007_only_our_server.sql`](../server/migrations/007_only_our_server.sql)
 
 **Supabase만으로는 안 되나? Google Cloud가 왜 따로 필요한가?**
-Supabase는 데이터베이스이고, 우리 서버 프로그램을 돌릴 컴퓨터는 아니다. 코드를 돌리는 기능(Edge Functions)이 있지만 메모리 256MB, CPU 2초가 한도다. invoice 한 장을 읽는 데는 메모리 1~1.5GB와 10~25초가 든다. 그래서 서버는 4GB를 주는 Cloud Run에 둔다. 글자 인식만 따로 떼고 나머지를 Supabase로 옮길 수도 있지만, 그래도 컴퓨터는 하나 필요하고 서버를 다시 짜야 한다.
+Supabase는 데이터베이스이고, 우리 서버 프로그램을 돌릴 컴퓨터는 아니다. 코드를 돌리는 기능(Edge Functions)이 있지만 메모리 256MB, CPU 2초가 한도다. invoice 한 장을 읽는 데는 메모리 1~1.5GB와 10~25초가 든다. 그래서 서버는 3GB를 주는 Cloud Run에 둔다. 글자 인식만 따로 떼고 나머지를 Supabase로 옮길 수도 있지만, 그래도 컴퓨터는 하나 필요하고 서버를 다시 짜야 한다.
+
+**정말 0원으로 운영되나? 어떻게 보장하나?**
+매장 하나를 위한 앱이라 비용 0원이 조건이었다. 세 가지를 했다.
+1. **어디에 쓰는지 쟀다.** 무거운 invoice 읽기가 아니라, 켜 둔 앱이 15초마다 묻는 일이 서버 시간을 더 쓴다. invoice 10장은 10분, 휴대폰 두 대를 하루 4시간씩 켜 두면 3시간쯤이다(계산한 값).
+2. **서버를 줄였다.** CPU 2개를 1개로 줄여 보니 한 장이 37초에서 42초가 될 뿐이었다. 읽기가 CPU 하나만 쓰고 있었다. 무료 시간은 25시간에서 33시간으로 늘었다.
+3. **멈추게 했다.** 예산 알림은 이메일만 보낸다. Google Cloud의 spend cap은 정한 금액에서 서비스를 멈춘다. 이때 무료분도 정가로 세기 때문에, 무료 한도의 정가(3.78달러)를 계산해서 그 아래인 3달러로 정했다.
+
+대가는 한도에 닿으면 그달에 앱이 멈춘다는 것이다. 매장 주인에게는 예상 못 한 청구서보다 낫다고 보았다. 공격을 받으면 멈추기 전에 몇 달러가 나갈 수 있다는 것도 안다.
 
 **RLS(Row Level Security)는 썼나?**
 RLS는 "이 사용자는 이 행만 볼 수 있다"는 규칙을 데이터베이스에 두는 것이다. 앱이 데이터베이스에 바로 붙는 구조에서는 꼭 있어야 한다. 이 앱은 서버만 데이터베이스에 붙고 권한도 서버가 확인하므로, RLS에 기대지 않는다. 표의 주인으로 붙는 서버에는 RLS가 걸리지도 않는다. 그래도 켜 둔다. 규칙 없이 켜면 주인이 아닌 역할은 한 줄도 못 보므로, 누가 실수로 Data API를 열어도 막힌다(defense in depth). 켠 채로 저장, 백업, 되살리기가 되는 것을 확인했다.
@@ -261,7 +269,7 @@ React Query가 받아 두고 15초마다 다시 묻는다. 바뀐 것이 없으�
 | 종류 | 개수 | 무엇을 |
 |---|---:|---|
 | 계산 (`packages/core`) | 109 | 바코드, 돈, invoice 읽기. 데이터베이스 없이 몇 초 |
-| 서버 (`server`) | 355 | 진짜 PostgreSQL로 저장, 잠금, 동시 요청 |
+| 서버 (`server`) | 357 | 진짜 PostgreSQL로 저장, 잠금, 동시 요청 |
 | 앱 (`app`) | 98 | 화면과 요청 |
 | 브라우저 (`e2e`) | 151 | 웹으로 뽑은 앱, 진짜 서버, 진짜 데이터베이스를 처음부터 끝까지 |
 

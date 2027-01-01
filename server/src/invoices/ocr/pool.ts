@@ -14,10 +14,10 @@ export interface PageReader {
 }
 
 /**
- * Reading takes seconds and more than a gigabyte, so another process does it, one page at a time.
+ * Reading takes up to a minute on a small server and more than a gigabyte, so another process does it, one page at a time.
  * It goes away when it has had nothing to do for a while, and a page that breaks it does not break the server.
  */
-export function pageReader({ idle = 60_000, timeout = 90_000 } = {}): PageReader & { pid(): number | null } {
+export function pageReader({ idle = 60_000, timeout = 180_000 } = {}): PageReader & { pid(): number | null } {
   let child: ChildProcess | null = null;
   let last: Promise<unknown> = Promise.resolve();
   let resting: NodeJS.Timeout | undefined;

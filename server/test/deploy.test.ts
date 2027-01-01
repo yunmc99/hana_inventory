@@ -30,6 +30,11 @@ case "$*" in
   'scheduler jobs describe'*) made scheduler ;;
   'run deploy'*) echo 'run deploy' >> made ;;
   'scheduler jobs create'*) echo scheduler >> made ;;
+  'billing projects describe'*) echo billingAccounts/0A-1B-2C ;;
+  'billing budgets list'*) n=\${all##*displayName=}; made "budget \${n%% *}" && echo there || true ;;
+  'billing budgets create'*) echo 'budget hana' >> made ;;
+  'auth print-access-token') echo t0ken ;;
+  'secrets versions list'*) printf '3\\n2\\n1\\n' ;;
   *describe*) exit 1 ;;
 esac`;
 
@@ -40,7 +45,14 @@ beforeEach(async () => {
   await put('gcloud', GCLOUD);
   // Also makes sure that the connection is checked, and against a certificate that is there.
   await put('psql', '#!/usr/bin/env bash\n[[ $PGSSLMODE == verify-full && -s $PGSSLROOTCERT ]] || exit 2\n[[ $* == *server_version_num* ]] && echo "${PG:-170006}" || echo 1');
-  await put('curl', '#!/usr/bin/env bash');
+  // Notes what Google's budgets are asked, and answers the way the test wants.
+  await put('curl', `#!/usr/bin/env bash
+cd "$(dirname "$0")/.."
+[[ $* == *billingbudgets* ]] || exit 0
+echo "curl $*" >> asked
+cat > cap
+[[ -n $NO_CAP ]] && echo 'Google says why' && exit 22
+echo 'budget hana-stop' >> made`);
   await put('docker', '#!/usr/bin/env bash\necho "docker $*" >> "$(dirname "$0")/../asked"');
 });
 afterEach(() => rm(dir, { recursive: true }));
@@ -79,6 +91,42 @@ test('처음에는 데이터베이스 주소와 비밀번호, 시간대만 묻�
   expect((await asked('scheduler jobs create'))[0]).toContain('--time-zone=America/New_York');
 });
 
+test('무료 한도를 넘기 전에 Google이 서버를 멈추게 하고, 1센트만 나가도 이메일이 오게 한다', async () => {
+  const { code, said } = await run([...DATABASE, '1']);
+  expect(code, said).toBe(0);
+  const cap = JSON.parse(await file('cap'));
+  // Google counts list prices here, with the free part in them. The free part of a month is so many seconds of processor and of memory.
+  const [cpu, memory] = [0.000024, 0.0000025];
+  const [server] = await asked('run deploy hana');
+  const size = { cpu: Number(/--cpu=(\d+)/.exec(server!)![1]), memory: Number(/--memory=(\d+)Gi/.exec(server!)![1]) };
+  const seconds = Number(cap.amount.specifiedAmount.units) / (size.cpu * cpu + size.memory * memory);
+  expect(seconds * size.cpu).toBeLessThan(180_000);
+  expect(seconds * size.memory).toBeLessThan(360_000);
+  // Google refuses a cap that is not exactly like this.
+  expect(cap).toMatchObject({
+    budgetFilter: { projects: ['projects/1234567'], services: ['services/152E-C115-5142'], calendarPeriod: 'MONTH', creditTypesTreatment: 'EXCLUDE_ALL_CREDITS' },
+    thresholdRules: [0.5, 0.8, 1].map((thresholdPercent) => ({ thresholdPercent, spendBasis: 'CURRENT_SPEND' })),
+    notificationsRule: { enableProjectLevelRecipients: true },
+    spendCap: { inputState: 'CONFIGURED' },
+  });
+  expect((await asked('billing budgets create'))[0]).toContain('--threshold-rule=percent=0.01');
+  // A list of running programs would show it.
+  expect(await file('asked')).not.toContain('t0ken');
+
+  await run([]);
+  expect(await asked('curl')).toHaveLength(1);
+  expect(await asked('billing budgets create')).toHaveLength(1);
+});
+
+test('멈춤 장치를 못 만들면 그렇다고 말하고, 다시 돌리면 또 해 본다', async () => {
+  const { code, said } = await run([...DATABASE, '1'], [], { NO_CAP: '1' });
+  expect(code, said).toBe(0);
+  expect(said).toContain('Google says why');
+  expect(said).toContain('멈춤 장치를 만들지 못했습니다');
+  expect((await run([])).said).not.toContain('만들지 못했습니다');
+  expect(await asked('curl')).toHaveLength(2);
+});
+
 test('다시 돌리면 아무것도 묻지 않고, 시간대는 그대로 둔다', async () => {
   await run([...DATABASE, 'America/Phoenix']);
   await rm(join(dir, 'asked'));
@@ -112,6 +160,8 @@ test('이메일은 앱 비밀번호만 받고, 비밀번호는 명령에 안 나
   expect(code, said).toBe(0);
   expect(await file('secret-hana-smtp-url')).toBe('smtps://shop%40gmail.example:abcdefghijklmnop@smtp.gmail.com');
   expect(await file('asked')).not.toContain('abcdefghijklmnop');
+  // Google keeps six values for free. Changing the password over and over must not cost anything.
+  expect((await asked('secrets versions destroy')).filter((line) => line.includes('smtp')).map((line) => line.split(' ')[3])).toEqual(['2', '1']);
 });
 
 test('백업을 되살리면 서버를 다시 켜고, 되돌리는 명령을 알려 준다', async () => {
