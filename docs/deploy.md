@@ -17,7 +17,7 @@
 2. **New project**를 누르고 채운다. 무료로는 프로젝트를 동시에 두 개까지 켤 수 있다.
    - 이름: `hana`
    - **Database password: Generate a password**를 누르고 **복사해서 비밀번호 관리 앱에 적어 둔다.** 만든 뒤에는 다시 보여 주지 않는다.
-   - **Region: 매장에서 가까운 곳.** `Americas`처럼 넓은 이름 말고 아래에서 고른다. 나중에 못 바꾼다.
+   - **Region: 매장에서 가까운 곳.** 처음에는 `Americas`로 되어 있다. 아래의 **Need a specific region?**을 누르고 고른다. 나중에 못 바꾼다.
 
      | 매장 | 고를 곳 |
      |---|---|
@@ -25,7 +25,10 @@
      | 중부 | East US (Ohio), `us-east-2` |
      | 서부 | West US (Oregon), `us-west-2` |
 
-3. 다 만들어지면(1~2분) [Data API](https://supabase.com/dashboard/project/_/integrations/data_api/overview)를 열고 **Enable Data API를 끈다.** 데이터베이스를 인터넷으로 바로 내주는 기능인데, 우리는 서버만 거치므로 쓰지 않는다. 잊어도 우리 표는 안 보이게 서버가 막아 두지만, 안 쓰는 문은 닫아 두는 게 맞다.
+   - **Data access: 두 칸 모두 비워 둔다.** Enable Data API는 데이터베이스를 인터넷으로 바로 내주는 기능인데, 우리는 서버만 거치므로 쓰지 않는다. "Client libraries like supabase-js need the Data API"라는 노란 글이 나와도 괜찮다.
+   - 맨 위의 GitHub 연결과 맨 아래의 Advanced configuration은 건드리지 않는다.
+
+3. **Create new project**를 누르고 1~2분 기다린다. Data API를 켠 채로 만들었으면 [여기](https://supabase.com/dashboard/project/_/integrations/data_api/overview)에서 끈다.
 4. 화면 위의 **Connect**를 누르고 **Session pooler**를 고른다. `postgresql://`로 시작하고 가운데에 `pooler.supabase.com`이 들어 있는 주소가 나온다. 처음에 보이는 **Direct connection**은 Google에서 연결되지 않는다.
 5. 이 창을 열어 둔 채로 다음으로 간다. 주소 안의 `[YOUR-PASSWORD]`는 고치지 않아도 된다. 비밀번호는 스크립트가 따로 묻는다.
 
