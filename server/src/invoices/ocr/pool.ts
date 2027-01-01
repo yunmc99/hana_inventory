@@ -7,6 +7,8 @@ import type { Job } from './worker';
 export class ReadError extends Error {}
 
 export interface PageReader {
+  /** How many pages it reads at the same time. More than that wait in line. */
+  atOnce: number;
   photo(photo: Buffer): Promise<PageRead>;
   /** Pages count from 1. */
   pdfPage(pdf: Buffer, page: number): Promise<PageRead>;
@@ -68,6 +70,7 @@ export function pageReader({ idle = 60_000, timeout = 180_000 } = {}): PageReade
   };
 
   return {
+    atOnce: 1,
     photo: (photo) => queue({ photo }),
     pdfPage: (pdf, page) => queue({ pdf, page }),
     pid: () => child?.pid ?? null,

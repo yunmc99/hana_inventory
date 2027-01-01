@@ -1,4 +1,4 @@
-import type { InvoiceRow, InvoiceView, ReadPage, ScanResult } from '@hana/core';
+import type { InvoiceRow, InvoiceView, KnownSupplier, ReadPage, ScanResult } from '@hana/core';
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { clearOldFiles } from '../src/files/clean';
 import { ReadError } from '../src/invoices/ocr/pool';
@@ -82,6 +82,65 @@ test('PDF는 장마다 읽는다', async () => {
   await t.app.reading.idle();
   expect(t.reader.asked.slice(-2).map((a) => [a.bytes.slice(0, 4), a.page])).toEqual([['%PDF', 1], ['%PDF', 2]]);
   expect(await view(id)).toMatchObject({ state: 'checking', problems: [], lines: [{ page: 1 }, { page: 2 }] });
+});
+
+test('여러 장을 한꺼번에 읽어도 장마다 제 줄을 갖는다. 한 장을 못 읽으면 그 장만 다시 읽는다', async () => {
+  await two();
+  const SEAWEED = item('NS3000', 'DRIED SEAWEED', 1, '9.00');
+  const on: Record<string, ReadPage | Error> = {};
+  const photoIds: string[] = [];
+  for (const read of [page([CHIPS], { pageNo: 1 }), new ReadError('Too dark.'), page([SEAWEED], { pageNo: 3 })]) {
+    photoIds.push(await photo());
+    on[`photo ${photos}`] = read;
+  }
+  const dark = `photo ${photos - 1}`;
+  const release = t.reader.hold();
+  const asked: string[] = [];
+  const reading = vi.spyOn(t.reader, 'photo').mockImplementation(async (bytes, suppliers) => {
+    const name = bytes.toString();
+    asked.push(name);
+    t.reader.will(on[name]!);
+    return read(bytes, suppliers);
+  });
+  const read = (bytes: Buffer, suppliers: KnownSupplier[]) => t.reader.pdfPage(bytes, 1, suppliers);
+  t.reader.atOnce = 3;
+  try {
+    const { id } = (await t.post('/api/invoices', { photoIds })).json();
+    await vi.waitFor(() => expect(asked).toHaveLength(3));
+    release();
+    await t.app.reading.idle();
+    expect(await view(id)).toMatchObject({ state: 'failed', error: expect.stringContaining('2번째 장') });
+
+    on[dark] = page([STICKS], { pageNo: 2 });
+    expect(said(await t.post(`/api/invoices/${id}/read`))).toEqual(FINE);
+    await t.app.reading.idle();
+    expect(asked.slice(3)).toEqual([dark]);
+    const v = await view(id);
+    expect(v.state).toBe('checking');
+    expect(Object.fromEntries(v.lines.map((l) => [l.code, l.page]))).toEqual({ NS2140: 1, NS2155: 2, NS3000: 3 });
+  } finally {
+    release();
+    reading.mockRestore();
+    t.reader.atOnce = 1;
+  }
+});
+
+test('읽는 중에 지우면 남은 장은 읽지 않고, 다시 찍은 장은 새 사진만 읽는다', async () => {
+  const asked = t.reader.asked.length;
+  const names = () => t.reader.asked.slice(asked).map((a) => a.bytes);
+  const release = t.reader.hold();
+  t.reader.will(page([CHIPS]), page([CHIPS]), page([STICKS]));
+  const gone = (await t.post('/api/invoices', { photoIds: [await photo(), await photo()] })).json().id;
+  const kept = (await t.post('/api/invoices', { photoIds: [await photo(), await photo()] })).json().id;
+  const [first, , third, old] = [3, 2, 1, 0].map((back) => `photo ${photos - back}`);
+  await vi.waitFor(() => expect(names().sort()).toEqual([first, third].sort()));
+  expect(said(await t.del(`/api/invoices/${gone}`))).toEqual(FINE);
+  expect(said(await t.put(`/api/invoices/${kept}/pages/2`, { photoId: await photo() }))).toEqual(FINE);
+  release();
+  await t.app.reading.idle();
+  expect(names().sort()).toEqual([first, third, `photo ${photos}`].sort());
+  expect(names()).not.toContain(old);
+  expect((await view(kept)).state).toBe('checking');
 });
 
 test('읽기에 실패하면 failed이고, 다시 하면 읽는다. 상품 줄이 하나도 없어도 failed다', async () => {

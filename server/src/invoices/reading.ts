@@ -65,49 +65,70 @@ async function giveUp(app: App, id: string, error: unknown, stopping: AbortSigna
   }
 }
 
+interface Unread {
+  n: number;
+  original_id: string;
+  pdf_page: number | null;
+}
+
 async function readInvoice(app: App, id: string, stopping: AbortSignal) {
   for (;;) {
-    const { rows } = await app.db.query<{ n: number; original_id: string; pdf_page: number | null }>(
+    const { rows: unread } = await app.db.query<Unread>(
       `select g.n, g.original_id, g.pdf_page from invoice_page g join invoice v on v.id = g.invoice_id
-       where g.invoice_id = $1 and v.state = 'reading' and g.read is null order by g.n limit 1`,
+       where g.invoice_id = $1 and v.state = 'reading' and g.read is null order by g.n`,
       [id],
     );
-    const next = rows[0];
     if (stopping.aborted) return;
-    if (!next) {
+    if (!unread.length) {
       if (await inTx(app.db, (tx) => compose(tx, app, id))) return;
       continue;
     }
     const suppliers = await knownSuppliers(app.db);
-    try {
-      const file = await app.files.read(app.db, next.original_id);
-      if (!file) throw new Error('The photo is gone.');
-      const { page, image, width, height } = next.pdf_page ? await app.reader.pdfPage(file.bytes, next.pdf_page, suppliers) : await app.reader.photo(file.bytes, suppliers);
-      await inTx(app.db, async (tx) => {
-        // The page may have been photographed again, or the whole invoice deleted, while we read.
-        const still = await tx.query('select 1 from invoice_page where invoice_id = $1 and n = $2 and original_id = $3 for update', [id, next.n, next.original_id]);
-        if (!still.rowCount) return;
-        const fileId = await app.files.save(tx, 'image/jpeg', image, app.now());
-        await tx.query('update invoice_page set read = $3, file_id = $4, width = $5, height = $6, page_no = $7, fresh = true where invoice_id = $1 and n = $2', [
-          id,
-          next.n,
-          JSON.stringify(page),
-          fileId,
-          width,
-          height,
-          page.pageNo,
-        ]);
-      });
-    } catch (error) {
-      // The server is going down. It reads this page when it is back.
-      if (stopping.aborted) return;
-      app.log.error(error);
-      const failed = await app.db.query(
-        `update invoice v set state = 'failed', error = $4 from invoice_page g where v.id = $1 and v.state = 'reading' and g.invoice_id = v.id and g.n = $2 and g.original_id = $3`,
-        [id, next.n, next.original_id, NOT_READ(next.n)],
-      );
-      if (failed.rowCount) return;
-    }
+    let well = true;
+    const next = async () => {
+      for (let page; well && (page = unread.shift()); ) if (!(await readOne(app, id, page, suppliers, stopping))) well = false;
+    };
+    // Every page that was begun is waited for, so that two readings of one invoice never run into each other.
+    const ends = await Promise.allSettled(Array.from({ length: app.reader.atOnce }, next));
+    for (const end of ends) if (end.status === 'rejected') throw end.reason;
+    if (!well) return;
+  }
+}
+
+/** False when the invoice is not to be read on. */
+async function readOne(app: App, id: string, { n, original_id, pdf_page }: Unread, suppliers: KnownSupplier[], stopping: AbortSignal): Promise<boolean> {
+  try {
+    // The pages before this one took a while. It may have been deleted or photographed again.
+    const wanted = await app.db.query(`select 1 from invoice_page g join invoice v on v.id = g.invoice_id where v.id = $1 and v.state = 'reading' and g.n = $2 and g.original_id = $3`, [id, n, original_id]);
+    if (!wanted.rowCount) return true;
+    const file = await app.files.read(app.db, original_id);
+    if (!file) throw new Error('The photo is gone.');
+    const { page, image, width, height } = pdf_page ? await app.reader.pdfPage(file.bytes, pdf_page, suppliers) : await app.reader.photo(file.bytes, suppliers);
+    await inTx(app.db, async (tx) => {
+      // The page may have been photographed again, or the whole invoice deleted, while we read.
+      const still = await tx.query('select 1 from invoice_page where invoice_id = $1 and n = $2 and original_id = $3 for update', [id, n, original_id]);
+      if (!still.rowCount) return;
+      const fileId = await app.files.save(tx, 'image/jpeg', image, app.now());
+      await tx.query('update invoice_page set read = $3, file_id = $4, width = $5, height = $6, page_no = $7, fresh = true where invoice_id = $1 and n = $2', [
+        id,
+        n,
+        JSON.stringify(page),
+        fileId,
+        width,
+        height,
+        page.pageNo,
+      ]);
+    });
+    return true;
+  } catch (error) {
+    // The server is going down. It reads this page when it is back.
+    if (stopping.aborted) return false;
+    app.log.error(error);
+    const failed = await app.db.query(
+      `update invoice v set state = 'failed', error = $4 from invoice_page g where v.id = $1 and v.state = 'reading' and g.invoice_id = v.id and g.n = $2 and g.original_id = $3`,
+      [id, n, original_id, NOT_READ(n)],
+    );
+    return !failed.rowCount;
   }
 }
 

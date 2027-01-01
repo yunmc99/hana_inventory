@@ -1,9 +1,9 @@
 import type { KnownSupplier } from '@hana/core';
 import { afterAll, expect, test } from 'vitest';
-import { localReader } from '../src/invoices/reader';
+import { invoiceReader } from '../src/invoices/reader';
 import { GANA, invoicePdf, invoicePhoto } from './fixtures/invoice';
 
-const reader = localReader();
+const reader = invoiceReader();
 afterAll(() => reader.close());
 
 const KNOWN: KnownSupplier[] = [

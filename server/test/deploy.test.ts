@@ -26,8 +26,10 @@ case "$*" in
   'secrets describe'*) [[ -f secret-$3 ]] ;;
   'secrets versions add'*) cat > "secret-$4" ;;
   'run services describe hana'*containers*) made 'run deploy' && echo registry/server:abc ;;
+  'run services describe hana-reader'*status.url*) echo https://hana-reader-x1y2z3-ul.a.run.app ;;
   'run services describe'*) made 'run deploy' ;;
   'scheduler jobs describe'*) made scheduler ;;
+  'run deploy hana-reader'*) m=\${all##*--max-instances=}; ((\${m%% *} <= \${MOST:-100})) || { echo 'Quota exceeded for total allowable CPU per project per region.' >&2; exit 1; } ;;
   'run deploy'*) echo 'run deploy' >> made ;;
   'scheduler jobs create'*) echo scheduler >> made ;;
   'billing projects describe'*) echo billingAccounts/0A-1B-2C ;;
@@ -83,12 +85,36 @@ test('처음에는 데이터베이스 주소와 비밀번호, 시간대만 묻�
     expect(said).not.toContain(secret);
   }
 
-  const [server] = await asked('run deploy hana');
+  const [server] = await asked('run deploy hana ');
   // Without these two a mistake could cost money.
   expect(server).toContain('--max-instances=1');
   expect(server).toContain('--cpu-throttling');
-  expect(server).toContain('PUBLIC_URL=https://hana-1234567.us-east5.run.app,FILES_DIR=/files,TZ=America/New_York');
+  expect(server).toContain('PUBLIC_URL=https://hana-1234567.us-east5.run.app,FILES_DIR=/files');
+  expect(server).toContain(',TZ=America/New_York');
   expect((await asked('scheduler jobs create'))[0]).toContain('--time-zone=America/New_York');
+});
+
+test('invoice를 읽는 서버를 따로 두고, 우리 서버만 부를 수 있게 한다', async () => {
+  const { code, said } = await run([...DATABASE, '1']);
+  expect(code, said).toBe(0);
+  const [reader] = await asked('run deploy hana-reader');
+  // Each computer reads one page. Nobody else may call it, and it may see nothing of the shop.
+  for (const part of ['--concurrency=1 ', '--max-instances=4 ', '--min-instances=0 ', '--cpu-throttling', '--no-allow-unauthenticated', 'hana-reader@mart.iam.gserviceaccount.com']) expect(reader).toContain(part);
+  expect(reader).not.toMatch(/secret|DATABASE|volume/);
+  const invokers = (await asked('run services add-iam-policy-binding')).map((line) => line.replace(/ --region=\S+/, ''));
+  expect(invokers).toEqual(['run services add-iam-policy-binding hana-reader --member=serviceAccount:hana-server@mart.iam.gserviceaccount.com --role=roles/run.invoker --quiet']);
+  expect((await asked('run deploy hana '))[0]).toContain('READER_URL=https://hana-reader-x1y2z3-ul.a.run.app,READERS=4');
+  expect((await asked('')).filter((line) => line.includes('hana-reader@') && line.includes('add-iam'))).toEqual([]);
+});
+
+test('새 계정이라 컴퓨터를 적게만 빌려주면 그만큼만 쓴다', async () => {
+  const { code, said } = await run([...DATABASE, '1'], [], { MOST: '2' });
+  expect(code, said).toBe(0);
+  expect((await asked('run deploy hana '))[0]).toContain('READERS=2');
+  const none = await run([], [], { MOST: '0' });
+  expect(none.code).toBe(1);
+  expect(none.said).toContain('Quota exceeded');
+  expect(await asked('run deploy hana ')).toHaveLength(1);
 });
 
 test('무료 한도를 넘기 전에 Google이 서버를 멈추게 하고, 1센트만 나가도 이메일이 오게 한다', async () => {
@@ -97,11 +123,13 @@ test('무료 한도를 넘기 전에 Google이 서버를 멈추게 하고, 1센�
   const cap = JSON.parse(await file('cap'));
   // Google counts list prices here, with the free part in them. The free part of a month is so many seconds of processor and of memory.
   const [cpu, memory] = [0.000024, 0.0000025];
-  const [server] = await asked('run deploy hana');
-  const size = { cpu: Number(/--cpu=(\d+)/.exec(server!)![1]), memory: Number(/--memory=(\d+)Gi/.exec(server!)![1]) };
-  const seconds = Number(cap.amount.specifiedAmount.units) / (size.cpu * cpu + size.memory * memory);
-  expect(seconds * size.cpu).toBeLessThan(180_000);
-  expect(seconds * size.memory).toBeLessThan(360_000);
+  // Whichever of the two servers uses it up.
+  for (const server of [(await asked('run deploy hana '))[0]!, (await asked('run deploy hana-reader'))[0]!]) {
+    const size = { cpu: Number(/--cpu=(\d+)/.exec(server)![1]), memory: Number(/--memory=(\d+)Gi/.exec(server)![1]) };
+    const seconds = Number(cap.amount.specifiedAmount.units) / (size.cpu * cpu + size.memory * memory);
+    expect(seconds * size.cpu).toBeLessThan(180_000);
+    expect(seconds * size.memory).toBeLessThan(360_000);
+  }
   // Google refuses a cap that is not exactly like this.
   expect(cap).toMatchObject({
     budgetFilter: { projects: ['projects/1234567'], services: ['services/152E-C115-5142'], calendarPeriod: 'MONTH', creditTypesTreatment: 'EXCLUDE_ALL_CREDITS' },
@@ -132,7 +160,7 @@ test('다시 돌리면 아무것도 묻지 않고, 시간대는 그대로 둔다
   await rm(join(dir, 'asked'));
   const { code, said } = await run([]);
   expect(code, said).toBe(0);
-  expect((await asked('run deploy hana'))[0]).not.toContain('TZ=');
+  expect((await asked('run deploy hana '))[0]).not.toContain('TZ=');
   expect(await asked('scheduler jobs create')).toEqual([]);
   expect(await asked('secrets versions add')).toEqual([]);
 });

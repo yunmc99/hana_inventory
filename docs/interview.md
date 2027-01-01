@@ -1,13 +1,13 @@
 # 이력서와 면접 준비
 
-이 프로젝트를 이력서에 쓰고 면접에서 설명하기 위한 문서다. 답은 모두 이 저장소의 코드와 시험 결과에서 가져왔다. 숫자는 2026-12-30 기준이다.
+이 프로젝트를 이력서에 쓰고 면접에서 설명하기 위한 문서다. 답은 모두 이 저장소의 코드와 시험 결과에서 가져왔다. 숫자는 2027-01-01 기준이다.
 
 기능을 더하거나 구조를 바꾸면 이 문서도 같이 고친다. 맨 아래 [다음에 채울 것](#8-다음에-채울-것)에 빈칸을 모아 두었다.
 
 1. [이력서에 쓸 문장](#1-이력서에-쓸-문장)
 2. [30초 소개](#2-30초-소개)
 3. [구조와 기술을 고른 이유](#3-구조와-기술을-고른-이유)
-4. [자신 있게 말할 이야기 여섯 개](#4-자신-있게-말할-이야기-여섯-개)
+4. [자신 있게 말할 이야기 일곱 개](#4-자신-있게-말할-이야기-일곱-개)
 5. [기술 질문](#5-기술-질문)
 6. [어려운 질문](#6-어려운-질문)
 7. [면접 전에 해 볼 것](#7-면접-전에-해-볼-것)
@@ -21,18 +21,20 @@
 > React Native (Expo), TypeScript, Fastify, PostgreSQL, ONNX Runtime, Docker, GitHub Actions
 >
 > - Turned the needs of a Korean grocery store with seven suppliers into a working app for stock, purchase orders and invoice receiving, directing an AI coding agent through written specs, plans and test-first builds.
-> - Chose free on-server OCR over a paid AI API. On the 17 real invoices used to tune it (317 lines), 94% of lines were read fully right and every wrong or unread line was flagged for a person to check.
+> - Chose free on-server OCR over a paid AI API. On the 17 real invoices used to tune it (317 lines), 96% of lines were read fully right and every wrong or unread line was flagged for a person to check.
+> - Cut the time to read ten invoice pages from about six minutes to one (measured locally) without leaving the free hosting tier, by profiling, moving to a newer model and giving OCR a service of its own that scales to zero.
 > - Kept stock counts correct when several phones write at once, using PostgreSQL row locks, a movement ledger, a database trigger and idempotent requests.
-> - Covered the app with 715 automated tests, including integration tests on real PostgreSQL and Playwright browser tests, run on every push.
+> - Covered the app with 727 automated tests, including integration tests on real PostgreSQL and Playwright browser tests, run on every push.
 
 **한국어**
 
 > **한인 마트 재고·발주 앱** (베타 개발 중)
 >
 > - 거래처 7곳에서 물건을 받는 마트의 요구를 정리해 재고, 발주, 입고 앱으로 만들었다. 설계서와 계획을 먼저 쓰고 AI 코딩 도구에 테스트부터 만들게 했다.
-> - 돈 드는 AI 대신 서버에서 무료로 도는 글자 인식(OCR)을 골랐다. 조정에 쓴 진짜 invoice 17장(317줄)에서 94%를 정확히 읽었고, 틀리거나 못 읽은 줄은 모두 사람에게 물었다.
+> - 돈 드는 AI 대신 서버에서 무료로 도는 글자 인식(OCR)을 골랐다. 조정에 쓴 진짜 invoice 17장(317줄)에서 96%를 정확히 읽었고, 틀리거나 못 읽은 줄은 모두 사람에게 물었다.
+> - invoice 10장 읽는 시간을 6분쯤에서 1분으로 줄였다(내 컴퓨터에서 잰 값). 어디가 느린지 재고, 새 모델로 바꾸고, 글자 인식만 부를 때 켜지는 서버로 떼어 냈다. 비용은 그대로 0원이다.
 > - 여러 휴대폰이 동시에 고쳐도 재고가 틀리지 않게 했다. PostgreSQL 행 잠금, 재고 기록, 데이터베이스 트리거, 한 번만 처리하는 요청을 썼다.
-> - 자동 테스트 715개를 코드를 올릴 때마다 돌린다.
+> - 자동 테스트 727개를 코드를 올릴 때마다 돌린다.
 
 설명할 수 있는 줄만 남긴다. 면접관은 이력서의 모든 줄을 물어볼 수 있다.
 
@@ -40,11 +42,12 @@
 
 | 쓰면 안 되는 말 | 까닭 |
 |---|---|
+| "invoice 10장을 20초에 읽는다" | 읽는 서버 네 대를 한꺼번에 켠 것은 아직 재지 못했다. 잰 것은 한 대로 59초다 |
 | "매장에서 쓰고 있다", "시간을 몇 % 줄였다" | 아직 매장에서 쓰지 않았고 잰 적이 없다 |
-| "정확도 94%"만 따로 | 읽는 방법을 조정한 invoice로 잰 값이다. 처음 보는 invoice에서는 낮을 수 있다 |
+| "정확도 96%"만 따로 | 읽는 방법을 조정한 invoice로 잰 값이다. 처음 보는 invoice에서는 낮을 수 있다 |
 | "앱 스토어에 출시했다", "클라우드에서 운영한다" | 아직 올리지 않았다. 올리는 스크립트와 [안내서](deploy.md)까지 있다 |
 | "Clover POS와 연동했다" | 계획만 있다 |
-| "OCR 모델을 만들었다" | 이미 있는 모델(PP-OCRv4)을 썼다. 만든 것은 글자를 invoice 줄로 바꾸고 검사하는 부분이다 |
+| "OCR 모델을 만들었다" | 이미 있는 모델(PP-OCRv6)을 썼다. 만든 것은 글자를 invoice 줄로 바꾸고 검사하는 부분이다 |
 
 ## 2. 30초 소개
 
@@ -62,7 +65,7 @@
 flowchart LR
     A["휴대폰 앱<br>React Native (Expo)"] -- "REST API" --> B["서버<br>Node.js + Fastify"]
     B --> C[("PostgreSQL 17")]
-    B -- "사진, PDF" --> D["읽기 프로세스<br>OCR (ONNX Runtime)"]
+    B -- "사진, PDF" --> D["읽는 서버, 많아야 4대<br>OCR (ONNX Runtime)"]
     D -- "글자와 자리" --> B
     B -- "발주서" --> E["이메일 (SMTP)"]
     C --> F["매일 백업"]
@@ -77,14 +80,14 @@ flowchart LR
 | Fastify | 작고, 네트워크 없이 요청을 시험할 수 있다(`app.inject`) | Express도 된다. NestJS는 이 크기에 무겁다 |
 | PostgreSQL | 재고, 가격, 발주가 한 번에 같이 바뀌어야 해서 트랜잭션(transaction)과 제약(constraint)이 필요하다 | MongoDB는 관계가 많은 이 자료에 덜 맞는다 |
 | ORM 없이 SQL | 잠금과 "거래처별 마지막 가격" 같은 질의를 그대로 적고 읽을 수 있다 | Prisma는 편하지만 이런 질의는 결국 SQL로 쓴다 |
-| PP-OCRv4 + ONNX Runtime | 무료이고, invoice가 밖으로 나가지 않는다 | 유료 AI나 Google Vision. 양이 늘면 돈이 들고 사진을 밖으로 보낸다 |
-| Google Cloud Run + Supabase (올릴 곳) | 서버는 부를 때만 켜져서 매장 하나는 무료 한도 안이다. 글자 인식에 필요한 메모리(3GB)도 준다. 데이터베이스는 늘 켜져 있고 500MB까지 무료다 | 늘 켜 두는 서버(VPS)는 매달 돈이 든다. Cloudflare Workers는 메모리가 작아 이 글자 인식을 못 돌린다 |
+| PP-OCRv6 + ONNX Runtime | 무료이고, invoice가 다른 회사로 나가지 않는다 | 유료 AI나 Google Vision. 양이 늘면 돈이 들고 사진을 밖으로 보낸다 |
+| Google Cloud Run + Supabase (올릴 곳) | 서버는 부를 때만 켜져서 매장 하나는 무료 한도 안이다. 글자 인식에 필요한 메모리와 CPU도 준다. 데이터베이스는 늘 켜져 있고 500MB까지 무료다 | 늘 켜 두는 서버(VPS)는 매달 돈이 든다. Cloudflare Workers는 메모리가 작아 이 글자 인식을 못 돌린다 |
 
 표(table)는 21개다. 중심은 `product`(상품)이고, 상품 하나에 `barcode`(바코드)와 `supplier_item`(거래처마다의 코드와 이름)이 여러 개 붙는다. 이 모양 하나로 묶기, 가격 비교, 스캔이 모두 풀린다.
 
-## 4. 자신 있게 말할 이야기 여섯 개
+## 4. 자신 있게 말할 이야기 일곱 개
 
-문제, 고른 것, 결과 순서로 1~2분 안에 말한다. 여섯 개 중 두세 개만 완전히 자기 것으로 만들어도 충분하다.
+문제, 고른 것, 결과 순서로 1~2분 안에 말한다. 일곱 개 중 두세 개만 완전히 자기 것으로 만들어도 충분하다.
 
 코드는 AI 도구가 썼다([6번](#6-어려운-질문)). 그래서 "내가 짰다"가 아니라 "이렇게 만들었고, 까닭은 이렇다"고 말한다. 코드를 읽고 직접 돌려 본 이야기만 쓴다.
 
@@ -96,7 +99,7 @@ flowchart LR
   2. 긴 글자들의 기울기에 곡면을 맞춰(weighted least squares) 휜 종이를 편다.
   3. 상품코드가 있는 곳을 줄의 시작으로 보고, 칸 제목과 자리로 수량, 단가, 금액을 나눈다.
   4. 수량 × 단가 = 금액인지, 줄의 합이 총액인지 검사한다. 안 맞으면 묻는다.
-- **결과:** 진짜 invoice 17장, 317줄에서 298줄(94.0%)이 다 맞았고 말없이 틀린 줄은 0개였다. 한 장에 10~25초 걸린다.
+- **결과:** 진짜 invoice 17장, 317줄에서 304줄(95.9%)이 다 맞았고 말없이 틀린 줄은 0개였다. CPU 4개에서 한 장에 4~7초 걸린다.
 - **꼭 같이 말할 것:** 이 17장으로 읽는 방법을 조정했다. 9장을 처음 읽혔을 때는 말없이 틀린 줄이 1개 있었고, 5장은 거의 모든 줄을 물어봤다. 그걸 고친 뒤에 다시 잰 값이다.
 - **코드:** [`invoice-lines.ts`](../packages/core/src/invoice-lines.ts), [`invoice-read.ts`](../packages/core/src/invoice-read.ts), [`invoice-check.ts`](../packages/core/src/invoice-check.ts), [시험 결과](read-test.md)
 - **In English:** "The goal was never to be silently wrong, not to get the highest accuracy. Asking a person costs a few seconds. A wrong stock count costs trust."
@@ -157,6 +160,20 @@ flowchart LR
 - **코드:** [`awake.ts`](../server/src/invoices/awake.ts), [`unchanged.ts`](../server/src/unchanged.ts), [`files/store.ts`](../server/src/files/store.ts), [`deploy/google.sh`](../deploy/google.sh)
 - **In English:** "The platform only gives CPU while a request is open, so the server holds one request to itself while it reads. We proved it by freezing the container whenever no request was open."
 
+### 이야기 7. 돈을 더 안 쓰고 여섯 배 빠르게 읽기
+
+- **문제:** invoice 10장을 읽는 데 6분쯤 걸리는 셈이었다(CPU 1개에서 한 장에 25~42초). 물건을 받으면서 기다리기에는 길다. 그런데 돈은 한 푼도 더 낼 수 없었다.
+- **찾은 방법:** 먼저 어디서 시간이 가는지 쟀다. 글자를 알아보는 일이 65%, 글자 자리를 찾는 일이 25%였다.
+- **고른 것:**
+  - **일을 줄였다.** 더 새롭고 작은 모델(PP-OCRv6)로 바꾸고, 사진 크기와 묶어서 읽는 방법을 하나씩 바꿔 가며 쟀다. 한 장에 드는 CPU 시간이 절반이 됐고, 정확도는 94.0%에서 95.9%로 올랐다.
+  - **나눠서 했다.** 글자 인식만 CPU 4개짜리 다른 Cloud Run 서비스로 뗐다. 한 대가 한 장씩, 많아야 네 대가 같이 읽는다. 무료 한도는 CPU가 일한 시간으로 세므로, 네 대가 1분 일하나 한 대가 4분 일하나 같다.
+  - 무거운 일이 빠진 앱 서버는 메모리를 3GB에서 1GB로 줄였다. 무료 시간이 33시간에서 50시간으로 늘었다.
+- **결과:** 올릴 때와 같은 크기의 컨테이너에서 10장이 59초에 끝났다. 읽는 서버 한 대로 잰 값이고, 네 대면 더 짧아진다.
+- **버린 것:** 사진을 더 줄이면(960픽셀) 20% 빨라지지만 맞은 줄이 세 개 줄어서 안 썼다. 글자 줄을 여러 개 묶어 읽는 것(batching)은 빠를 것 같았지만, 짧은 줄까지 긴 줄에 맞춰 읽느라 CPU에서는 오히려 느렸다.
+- **꼭 같이 말할 것:** 내 컴퓨터에서 잰 값이다. 진짜 Cloud Run의 숫자는 올린 뒤에 채운다.
+- **코드:** [`remote.ts`](../server/src/invoices/ocr/remote.ts), [`service.ts`](../server/src/invoices/ocr/service.ts), [`reading.ts`](../server/src/invoices/reading.ts), [`recognize.ts`](../server/src/invoices/ocr/recognize.ts)
+- **In English:** "I profiled first. A newer model halved the CPU time per page, and because the platform bills CPU-seconds, spreading pages over four instances made it faster at no extra cost."
+
 ## 5. 기술 질문
 
 ### 데이터베이스
@@ -204,13 +221,13 @@ PostgreSQL의 advisory lock을 쓴다. 요청 번호는 처음 올 때 표에 �
 PostgreSQL로만 쓴다. 로그인과 규칙이 이미 서버에 있고, 재고와 기록이 한 트랜잭션으로 바뀌어야 해서 앱이 표를 바로 고치면 안 된다. 그래서 표를 인터넷으로 내주는 기능(Data API)은 끄고, 그 역할(`anon` 등)이 우리 표를 못 읽게 데이터베이스에서도 막았다. 덕분에 다른 PostgreSQL로 옮길 때 서버 코드는 거의 그대로다. [`007_only_our_server.sql`](../server/migrations/007_only_our_server.sql)
 
 **Supabase만으로는 안 되나? Google Cloud가 왜 따로 필요한가?**
-Supabase는 데이터베이스이고, 우리 서버 프로그램을 돌릴 컴퓨터는 아니다. 코드를 돌리는 기능(Edge Functions)이 있지만 메모리 256MB, CPU 2초가 한도다. invoice 한 장을 읽는 데는 메모리 1~1.5GB와 10~25초가 든다. 그래서 서버는 3GB를 주는 Cloud Run에 둔다. 글자 인식만 따로 떼고 나머지를 Supabase로 옮길 수도 있지만, 그래도 컴퓨터는 하나 필요하고 서버를 다시 짜야 한다.
+Supabase는 데이터베이스이고, 우리 서버 프로그램을 돌릴 컴퓨터는 아니다. 코드를 돌리는 기능(Edge Functions)이 있지만 메모리 256MB, CPU 2초가 한도다. invoice 한 장을 읽는 데는 메모리 1~1.3GB와 CPU 20초쯤이 든다. 그래서 메모리와 CPU를 고를 수 있는 Cloud Run에 둔다. 글자 인식은 따로 떼었으니 나머지를 Supabase로 옮길 수도 있지만, 그래도 컴퓨터는 하나 필요하고 서버를 다시 짜야 한다.
 
 **정말 0원으로 운영되나? 어떻게 보장하나?**
 매장 하나를 위한 앱이라 비용 0원이 조건이었다. 세 가지를 했다.
 1. **어디에 쓰는지 쟀다.** 무거운 invoice 읽기가 아니라, 켜 둔 앱이 15초마다 묻는 일이 서버 시간을 더 쓴다. invoice 10장은 10분, 휴대폰 두 대를 하루 4시간씩 켜 두면 3시간쯤이다(계산한 값).
-2. **서버를 줄였다.** CPU 2개를 1개로 줄여 보니 한 장이 37초에서 42초가 될 뿐이었다. 읽기가 CPU 하나만 쓰고 있었다. 무료 시간은 25시간에서 33시간으로 늘었다.
-3. **멈추게 했다.** 예산 알림은 이메일만 보낸다. Google Cloud의 spend cap은 정한 금액에서 서비스를 멈춘다. 이때 무료분도 정가로 세기 때문에, 무료 한도의 정가(3.78달러)를 계산해서 그 아래인 3달러로 정했다.
+2. **서버를 줄였다.** 늘 부르는 앱 서버는 CPU 1개와 1GB로 작게 두고, 무거운 글자 인식은 invoice를 넣을 때만 켜지는 서버로 뗐다. 무료 시간은 25시간에서 50시간으로 늘었다.
+3. **멈추게 했다.** 예산 알림은 이메일만 보낸다. Google Cloud의 spend cap은 정한 금액에서 서비스를 멈춘다. 이때 무료분도 정가로 세기 때문에, 무료 한도의 정가(서버 크기에 따라 4.5~4.8달러)를 계산해서 그 아래인 4달러로 정했다. 서버 크기를 바꾸면 이 계산이 맞는지 테스트가 확인한다.
 
 대가는 한도에 닿으면 그달에 앱이 멈춘다는 것이다. 매장 주인에게는 예상 못 한 청구서보다 낫다고 보았다. 공격을 받으면 멈추기 전에 몇 달러가 나갈 수 있다는 것도 안다.
 
@@ -225,8 +242,15 @@ RLS는 "이 사용자는 이 행만 볼 수 있다"는 규칙을 데이터베이
 
 ### 백엔드
 
-**글자 인식을 왜 다른 프로세스에서 돌리나?**
-Node.js는 자바스크립트를 한 번에 하나씩 처리해서(single thread), 무거운 계산이 끼면 모든 휴대폰이 기다린다. 메모리도 1~1.5GB를 더 쓴다. 따로 띄우면 읽다가 죽어도 서버는 산다. 90초가 넘으면 끄고, 1분 동안 할 일이 없으면 스스로 꺼져 메모리를 돌려준다. 데이터베이스 비밀번호도 넘기지 않는다. [`pool.ts`](../server/src/invoices/ocr/pool.ts)
+**글자 인식을 왜 따로 돌리나?**
+Node.js는 자바스크립트를 한 번에 하나씩 처리해서(single thread), 무거운 계산이 끼면 모든 휴대폰이 기다린다. 메모리도 1GB 넘게 더 쓴다. 따로 띄우면 읽다가 죽어도 서버는 산다.
+- **인터넷에서는 다른 서버가 읽는다.** 우리 서버가 Google이 준 신분증(ID token)을 붙여서 부르고, Cloud Run이 그것을 확인한 다음에만 들여보낸다. 바쁘다거나(429) 잠깐 안 된다는 답(5xx)이면 기다렸다 다시 묻고, 못 읽는 사진이라는 답(422)이면 다시 묻지 않는다. [`remote.ts`](../server/src/invoices/ocr/remote.ts)
+- **컴퓨터 한 대에서는 다른 프로세스가 읽는다.** 3분이 넘으면 끄고, 1분 동안 할 일이 없으면 스스로 꺼져 메모리를 돌려준다. [`pool.ts`](../server/src/invoices/ocr/pool.ts)
+
+두 가지가 같은 모양(`PageReader`)이라 나머지 코드는 누가 읽는지 모른다. 어느 쪽에도 데이터베이스 비밀번호를 넘기지 않는다.
+
+**읽는 서버가 네 대인데 결과가 섞이지 않나?**
+읽는 서버는 사진을 받아 글자를 돌려줄 뿐, 아무것도 저장하지 않는다(stateless). 저장은 앱 서버 한 대가 장마다 트랜잭션 하나로 한다. 저장하기 전에 그 사진이 아직 그 장의 사진인지 행을 잠그고 다시 보므로, 읽는 사이에 다시 찍거나 지웠어도 옛 결과가 들어가지 않는다. 모든 장이 끝난 다음에 한 번에 상품 줄로 합친다. [`reading.ts`](../server/src/invoices/reading.ts)
 
 **읽는 중에 서버가 꺼지면?**
 "읽는 중"이라는 상태와 사진이 데이터베이스에 있다. 서버가 다시 켜지면 안 읽은 장부터 이어서 읽는다.
@@ -268,8 +292,8 @@ React Query가 받아 두고 15초마다 다시 묻는다. 바뀐 것이 없으�
 
 | 종류 | 개수 | 무엇을 |
 |---|---:|---|
-| 계산 (`packages/core`) | 109 | 바코드, 돈, invoice 읽기. 데이터베이스 없이 몇 초 |
-| 서버 (`server`) | 357 | 진짜 PostgreSQL로 저장, 잠금, 동시 요청 |
+| 계산 (`packages/core`) | 110 | 바코드, 돈, invoice 읽기. 데이터베이스 없이 몇 초 |
+| 서버 (`server`) | 368 | 진짜 PostgreSQL로 저장, 잠금, 동시 요청 |
 | 앱 (`app`) | 98 | 화면과 요청 |
 | 브라우저 (`e2e`) | 151 | 웹으로 뽑은 앱, 진짜 서버, 진짜 데이터베이스를 처음부터 끝까지 |
 
@@ -289,12 +313,12 @@ React Query가 받아 두고 15초마다 다시 묻는다. 바뀐 것이 없으�
 
 **매장이 100곳이 되면 무엇을 바꾸나?**
 1. 모든 표에 매장 번호를 넣고 로그인과 묶는다. 지금은 매장 하나만 된다.
-2. 글자 인식을 따로 떼어 작업 줄(queue)로 만든다. 지금은 서버 한 대가 자기 메모리에 할 일을 적어 두어서, 서버가 두 대면 같은 invoice를 둘 다 읽을 수 있다. `for update skip locked`로 하나씩 가져가게 한다.
+2. 읽을 것을 작업 줄(queue)로 만든다. 글자 인식은 이미 따로 떼어서 대수만 늘리면 되지만, 지금은 앱 서버 한 대가 자기 메모리에 할 일을 적어 두어서, 서버가 두 대면 같은 invoice를 둘 다 읽을 수 있다. `for update skip locked`로 하나씩 가져가게 한다.
 3. 늘 한 대만 켜지게 한 제한을 풀고, 데이터베이스를 유료로 바꾼다.
 4. 직원별 계정과 권한을 만든다.
 
 **마이크로서비스(microservices)로 안 나눈 까닭은?**
-입고 한 번에 재고, 가격, 발주가 같이 바뀐다. 나누면 이걸 한 트랜잭션으로 못 묶는다. 무거운 글자 인식만 프로세스를 나눴다.
+입고 한 번에 재고, 가격, 발주가 같이 바뀐다. 나누면 이걸 한 트랜잭션으로 못 묶는다. 저장할 것이 없고 CPU를 많이 쓰는 글자 인식만 나눴다. 나눌 까닭(따로 늘려야 한다)이 있는 것은 그것뿐이었다.
 
 ## 6. 어려운 질문
 
@@ -318,7 +342,7 @@ React Query가 받아 두고 15초마다 다시 묻는다. 바뀐 것이 없으�
 **이 많은 걸 이틀 만에 했나?**
 그렇다. 커밋 기록도 이틀이다. AI 도구로 빨리 만들었고, 그래서 설계서, 계획, 테스트를 먼저 두어 빠른 만큼 틀리지 않게 했다. 매장에서 써 보는 일은 아직 남았다.
 
-**94%는 처음 보는 자료로 잰 것인가?**
+**96%는 처음 보는 자료로 잰 것인가?**
 아니다. 조정에 쓴 자료다(training set에 가깝다). 9장은 처음에 따로 두었지만, 거기서 나온 문제를 고친 뒤에는 더는 처음 보는 자료가 아니다. 제대로 재려면 새 invoice가 필요하고, 매장에서 처음 넣는 몇 장이 그 시험이다.
 
 **왜 아직 아무도 안 쓰나?**
@@ -333,7 +357,7 @@ React Query가 받아 두고 15초마다 다시 묻는다. 바뀐 것이 없으�
 알고도 미룬 것은 [decisions.md](decisions.md)에 모두 적어 두었다.
 
 **다시 만든다면 무엇을 바꾸겠나?**
-처음 보는 invoice를 더 많이 모아 몇 장은 끝까지 안 보고 남겨 두겠다. 메모리도 처음부터 쟀을 것이다. 글자 인식이 0.5GB쯤 쓴다고 짐작했다가, 재 보니 1.2~1.5GB라서 문서를 고쳤다.
+처음 보는 invoice를 더 많이 모아 몇 장은 끝까지 안 보고 남겨 두겠다. 메모리도 처음부터 쟀을 것이다. 글자 인식이 0.5GB쯤 쓴다고 짐작했다가, 재 보니 1.2~1.5GB라서 문서를 고쳤다. 시간도 늦게 쟀다. 어디가 느린지 처음부터 쟀으면 읽는 서버를 처음부터 나눴을 것이다.
 
 ## 7. 면접 전에 해 볼 것
 
@@ -347,7 +371,7 @@ React Query가 받아 두고 15초마다 다시 묻는다. 바뀐 것이 없으�
 - [ ] [`orders/send.ts`](../server/src/orders/send.ts): 서버가 각 줄에서 꺼지면 어떤 상태로 남는지 말해 보기
 - [ ] [`alike.ts`](../packages/core/src/alike.ts): 상품 두 개로 점수를 손으로 계산해 보기
 - [ ] [`invoice-check.ts`](../packages/core/src/invoice-check.ts): 무엇을 왜 묻는지 말해 보기
-- [ ] [`ocr/pool.ts`](../server/src/invoices/ocr/pool.ts): 프로세스를 나눈 까닭 세 가지 말하기
+- [ ] [`ocr/remote.ts`](../server/src/invoices/ocr/remote.ts)와 [`ocr/pool.ts`](../server/src/invoices/ocr/pool.ts): 글자 인식을 나눈 까닭 세 가지 말하기
 
 **직접 해 볼 것**
 

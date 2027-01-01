@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { formatMoney, type Money } from '@hana/core';
 import { databaseUrl, timeZone } from '../src/config';
 import { connect } from '../src/db';
-import { localReader } from '../src/invoices/reader';
+import { invoiceReader } from '../src/invoices/reader';
 import { answersOf, type Line, score, tryInvoice } from './read-score';
 
 const args = process.argv.slice(2);
@@ -18,7 +18,7 @@ const files = readdirSync(folder).filter((name) => /\.(jpe?g|png|heic|pdf)$/i.te
 const gone = [...new Set(answers.map((a) => a.file))].filter((name) => !files.includes(name));
 if (gone.length) throw new Error(`폴더에 없는 파일이 정답표에 있습니다: ${gone.join(', ')}`);
 
-const shop = { db: connect(databaseUrl()), reader: localReader(), now: () => new Date(), timeZone: timeZone() };
+const shop = { db: connect(databaseUrl()), reader: invoiceReader(), now: () => new Date(), timeZone: timeZone() };
 const money = (m: Money | null) => (m === null ? '?' : formatMoney(m));
 const show = (l: Line) => console.log(`    ${[l.code ?? '?', l.qty ?? '?', money(l.unitPrice), money(l.amount), l.out && '품절', l.asks.length && `묻기: ${[...l.asks, ...l.unread].join(' ')}`].filter(Boolean).join('  ')}`);
 const sum = { pages: 0, seconds: 0, lines: 0, right: 0, unread: 0, other: 0, wrong: 0 };

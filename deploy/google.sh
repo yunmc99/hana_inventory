@@ -31,6 +31,7 @@ PROJECT=$(gcloud config get-value project 2>/dev/null) || true
 DB_SECRET=hana-database-url
 SMTP_SECRET=hana-smtp-url
 SERVER=hana-server@$PROJECT.iam.gserviceaccount.com
+READER=hana-reader@$PROJECT.iam.gserviceaccount.com
 KEEPER=hana-backup@$PROJECT.iam.gserviceaccount.com
 FILES=$PROJECT-hana-files
 BACKUPS=$PROJECT-hana-backups
@@ -119,18 +120,19 @@ tool() {
 
 account() { [[ -t 0 ]] || stop '매장 계정은 화면에서 물어봅니다.'; mkdir -p private; tool npm run account; }
 
-role() { # role SECRET|BUCKET|JOB|PROJECT name who role
+role() { # role SECRET|BUCKET|SERVICE|JOB|PROJECT name who role
   local who=serviceAccount:$3
   case $1 in
     secret) again gcloud secrets add-iam-policy-binding "$2" --member="$who" --role="$4" --quiet ;;
     bucket) again gcloud storage buckets add-iam-policy-binding "gs://$2" --member="$who" --role="$4" --quiet ;;
+    service) again gcloud run services add-iam-policy-binding "$2" --region="$REGION" --member="$who" --role="$4" --quiet ;;
     job) again gcloud run jobs add-iam-policy-binding "$2" --region="$REGION" --member="$who" --role="$4" --quiet ;;
     project) again gcloud projects add-iam-policy-binding "$2" --member="$who" --role="$4" --condition=None --quiet ;;
   esac
 }
 
 allow() {
-  for name in hana-server hana-backup; do
+  for name in hana-server hana-reader hana-backup; do
     quiet gcloud iam service-accounts describe "$name@$PROJECT.iam.gserviceaccount.com" || gcloud iam service-accounts create "$name" --quiet
   done
   for bucket in "$FILES" "$BACKUPS"; do
@@ -159,12 +161,26 @@ build() {
 # The container's own user (1000) has to be allowed to write there.
 folder() { echo "name=$1,type=cloud-storage,bucket=$2,mount-options=uid=1000;gid=1000"; }
 
+# Reads invoice pages, several at the same time, and is there only while it does. Only our server may call it, and it can reach nothing of the shop.
+reader() {
+  # Google lets a new customer have only so many processors at once.
+  for READERS in 4 2 1; do
+    gcloud run deploy hana-reader --image="$IMAGE" --region="$REGION" --service-account="$READER" --no-allow-unauthenticated \
+      --command=node --args=--import,tsx,src/reading-service.ts --cpu=4 --memory=2Gi --min-instances=0 --max-instances=$READERS --concurrency=1 \
+      --timeout=300 --cpu-throttling --cpu-boost --execution-environment=gen2 --quiet && break
+    [[ $READERS != 1 ]] || stop 'invoice를 읽는 서버를 못 올렸습니다. 까닭은 바로 위에 영어로 나와 있습니다.'
+  done
+  role service hana-reader "$SERVER" roles/run.invoker
+  # Our server has to call it by exactly this name to be let in.
+  READER_ADDRESS=$(gcloud run services describe hana-reader --region="$REGION" --format='value(status.url)')
+}
+
 server() {
-  local settings="PUBLIC_URL=$ADDRESS,FILES_DIR=/files"
+  local settings="PUBLIC_URL=$ADDRESS,FILES_DIR=/files,READER_URL=$READER_ADDRESS,READERS=$READERS"
   [[ -n $ZONE ]] && settings+=",TZ=$ZONE"
-  # One server at most, and a small one: it reads one page at a time, and the free hours last longer. stop_at_free() counts with this size.
+  # One server at most, and a small one, so that the free hours last long. stop_at_free() counts with the size of both servers.
   gcloud run deploy hana --image="$IMAGE" --region="$REGION" --service-account="$SERVER" --allow-unauthenticated \
-    --cpu=1 --memory=3Gi --min-instances=0 --max-instances=1 --concurrency=80 --timeout=300 --cpu-throttling --cpu-boost \
+    --cpu=1 --memory=1Gi --min-instances=0 --max-instances=1 --concurrency=80 --timeout=300 --cpu-throttling --cpu-boost \
     --execution-environment=gen2 --add-volume="$(folder files "$FILES")" --add-volume-mount=volume=files,mount-path=/files \
     --update-env-vars="$settings" --update-secrets=DATABASE_URL=$DB_SECRET:latest --quiet
 }
@@ -195,7 +211,7 @@ budgets() {
     echo '멈춤 장치를 만들지 못했습니다. docs/deploy.md의 "돈이 안 나가게 하는 장치"를 보고 직접 만드세요. Activate는 그다음에 누르세요.'
 }
 
-# Google counts list prices here, as if nothing were free. The free part of a month is worth 3.78 dollars of this server.
+# Google counts list prices here, as if nothing were free. The free part of a month is worth 4.77 dollars of the one server and 4.54 of the other.
 # 152E-C115-5142 is Cloud Run. gcloud cannot make one of these yet, so this asks Google directly. The key goes in where a list of running programs does not show it.
 stop_at_free() {
   local said
@@ -204,7 +220,7 @@ stop_at_free() {
     -H "x-goog-user-project: $PROJECT" -H 'content-type: application/json' --data @- 2>&1 <<JSON
 {
   "displayName": "hana-stop",
-  "amount": { "specifiedAmount": { "currencyCode": "USD", "units": "3" } },
+  "amount": { "specifiedAmount": { "currencyCode": "USD", "units": "4" } },
   "budgetFilter": { "projects": ["projects/$NUMBER"], "services": ["services/152E-C115-5142"], "calendarPeriod": "MONTH", "creditTypesTreatment": "EXCLUDE_ALL_CREDITS" },
   "thresholdRules": [
     { "thresholdPercent": 0.5, "spendBasis": "CURRENT_SPEND" },
@@ -284,6 +300,7 @@ everything() {
   build
 
   say '4/5 서버와 매일 백업'
+  reader
   server
   backups
   budgets

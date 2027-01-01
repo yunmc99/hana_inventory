@@ -48,3 +48,7 @@ jobs:
       - run: docker build -t hana .
       # What the image brings along has to start in it too.
       - run: docker run --rm hana sh -c "pg_dump --version && pg_restore --version && psql --version && node --import tsx scripts/can-read.ts"
+      # So does the reading service, which deploy/google.sh starts from the same image.
+      - run: |
+          docker run -d --network host -e PORT=8081 hana node --import tsx src/reading-service.ts
+          docker run --rm --network host -e READER_URL=http://127.0.0.1:8081 hana node --import tsx scripts/can-read.ts

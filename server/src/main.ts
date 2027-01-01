@@ -2,12 +2,13 @@ import { buildApp } from './app';
 import { config } from './config';
 import { connect } from './db';
 import { clearOldFiles } from './files/clean';
-import { localReader } from './invoices/reader';
+import { googleToken, remoteReader } from './invoices/ocr/remote';
+import { invoiceReader } from './invoices/reader';
 import { NoMailer, SmtpMailer } from './mail';
 import { migrate } from './migrate';
 import { clearOldRequests } from './once';
 
-const { databaseUrl, port, publicUrl, timeZone, smtpUrl, mailFrom, webDir, filesDir, onlyWhileAsked } = config();
+const { databaseUrl, port, publicUrl, timeZone, smtpUrl, mailFrom, webDir, filesDir, readerUrl, readers, onlyWhileAsked } = config();
 const db = connect(databaseUrl);
 await migrate(db);
 
@@ -18,7 +19,8 @@ const cleanUp = async () => {
 };
 
 const mailer = smtpUrl && mailFrom ? new SmtpMailer(smtpUrl, mailFrom) : new NoMailer();
-const app = buildApp({ db, mailer, reader: localReader(), now: () => new Date(), timeZone, publicUrl, webDir, filesDir, onlyWhileAsked, log: true });
+const reader = invoiceReader(readerUrl ? remoteReader({ url: readerUrl, atOnce: readers, token: () => googleToken(readerUrl) }) : undefined);
+const app = buildApp({ db, mailer, reader, now: () => new Date(), timeZone, publicUrl, webDir, filesDir, onlyWhileAsked, log: true });
 await app.files.check();
 await app.listen({ port, host: '0.0.0.0' });
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

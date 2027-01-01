@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import pg from 'pg';
 import { buildApp } from '../server/src/app';
-import { type InvoiceReader, localReader } from '../server/src/invoices/reader';
+import { type InvoiceReader, invoiceReader } from '../server/src/invoices/reader';
 import { createStore } from '../server/src/auth/account';
 import { tokenHash } from '../server/src/auth/session';
 import { connect, type Db } from '../server/src/db';
@@ -35,12 +35,13 @@ await first.end();
  * Starting a reader takes longer than reading a PDF, so all servers share two of them: photos keep every processor busy for
  * seconds, and nobody with a PDF should have to wait in line behind one.
  */
-const readers = { photos: localReader(), pdfs: localReader() };
+const readers = { photos: invoiceReader(), pdfs: invoiceReader() };
 function sharedReader(): InvoiceReader {
   let leave = (_: Error) => {};
   const left = new Promise<never>((_, reject) => (leave = reject));
   left.catch(() => {});
   return {
+    atOnce: 1,
     photo: (...page) => Promise.race([readers.photos.photo(...page), left]),
     pdfPage: (...page) => Promise.race([readers.pdfs.pdfPage(...page), left]),
     close: async () => leave(new Error('This server is closing.')),

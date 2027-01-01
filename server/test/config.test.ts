@@ -20,5 +20,8 @@ test('Cloud Run에서는 읽는 동안 깨어 있고, 사진은 정한 폴더에
   vi.stubEnv('TZ', 'America/Denver');
   vi.stubEnv('K_SERVICE', 'hana');
   vi.stubEnv('FILES_DIR', '/files');
-  expect(config()).toMatchObject({ onlyWhileAsked: true, filesDir: '/files' });
+  expect(config()).toMatchObject({ onlyWhileAsked: true, filesDir: '/files', readerUrl: undefined });
+  vi.stubEnv('READER_URL', 'https://reader.example');
+  vi.stubEnv('READERS', '4');
+  expect(config()).toMatchObject({ readerUrl: 'https://reader.example', readers: 4 });
 });

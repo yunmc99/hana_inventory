@@ -14,6 +14,9 @@ export const config = () => ({
   smtpUrl: process.env.SMTP_URL,
   mailFrom: process.env.MAIL_FROM,
   filesDir: process.env.FILES_DIR ? resolve(process.env.FILES_DIR) : undefined,
+  // Without it the server reads invoices by itself, one page after the other.
+  readerUrl: process.env.READER_URL || undefined,
+  readers: Number(process.env.READERS ?? 1),
   // Cloud Run names the service here.
   onlyWhileAsked: !!process.env.K_SERVICE,
   webDir: process.env.WEB_DIR ? resolve(process.env.WEB_DIR) : undefined,

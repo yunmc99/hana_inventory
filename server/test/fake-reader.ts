@@ -14,6 +14,8 @@ export function fakeReader() {
     return { page: next, image: Buffer.from(`page of ${bytes}`), width: 850, height: 1100 };
   };
   return {
+    /** How many pages it takes at the same time. */
+    atOnce: 1,
     asked,
     will: (...next: (ReadPage | Error)[]) => void pages.push(...next),
     /** Every page waits until the answer is called. */

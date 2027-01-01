@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { answersOf, type Line, score, tryInvoice } from '../scripts/read-score';
-import { localReader } from '../src/invoices/reader';
+import { invoiceReader } from '../src/invoices/reader';
 import { GANA, invoicePdf } from './fixtures/invoice';
 import { testApp, type TestApp } from './helpers';
 import { shop } from './shop';
 
 let t: TestApp;
-const reader = localReader();
+const reader = invoiceReader();
 beforeAll(async () => {
   t = await testApp();
 });
