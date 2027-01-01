@@ -68,7 +68,7 @@ The first version is for one store. Until Clover is connected, a sale at the reg
 
 ## Running it
 
-The server, the web app, the database, and a daily backup start together with Docker. The phone app opens in Expo Go until it is published.
+The server, the web app, the database, and a daily backup start together with Docker. Served over HTTPS, the web app installs on a phone's home screen without a store, with barcode scanning and photos ([guide, in Korean](docs/deploy.md#5-휴대폰에서-쓰기)). The native app opens in Expo Go until it is published.
 
 ```bash
 cp .env.example .env

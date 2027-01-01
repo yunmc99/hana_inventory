@@ -7,7 +7,7 @@
 1. [이력서에 쓸 문장](#1-이력서에-쓸-문장)
 2. [30초 소개](#2-30초-소개)
 3. [구조와 기술을 고른 이유](#3-구조와-기술을-고른-이유)
-4. [자신 있게 말할 이야기 일곱 개](#4-자신-있게-말할-이야기-일곱-개)
+4. [자신 있게 말할 이야기 여덟 개](#4-자신-있게-말할-이야기-여덟-개)
 5. [기술 질문](#5-기술-질문)
 6. [어려운 질문](#6-어려운-질문)
 7. [면접 전에 해 볼 것](#7-면접-전에-해-볼-것)
@@ -24,7 +24,7 @@
 > - Chose free on-server OCR over a paid AI API. On the 17 real invoices used to tune it (317 lines), 96% of lines were read fully right and every wrong or unread line was flagged for a person to check.
 > - Cut the time to read ten invoice pages from about six minutes to one (measured locally) without leaving the free hosting tier, by profiling, moving to a newer model and giving OCR a service of its own that scales to zero.
 > - Kept stock counts correct when several phones write at once, using PostgreSQL row locks, a movement ledger, a database trigger and idempotent requests.
-> - Covered the app with 727 automated tests, including integration tests on real PostgreSQL and Playwright browser tests, run on every push.
+> - Covered the app with 737 automated tests, including integration tests on real PostgreSQL and Playwright browser tests, run on every push.
 
 **한국어**
 
@@ -34,7 +34,7 @@
 > - 돈 드는 AI 대신 서버에서 무료로 도는 글자 인식(OCR)을 골랐다. 조정에 쓴 진짜 invoice 17장(317줄)에서 96%를 정확히 읽었고, 틀리거나 못 읽은 줄은 모두 사람에게 물었다.
 > - invoice 10장 읽는 시간을 6분쯤에서 1분으로 줄였다(내 컴퓨터에서 잰 값). 어디가 느린지 재고, 새 모델로 바꾸고, 글자 인식만 부를 때 켜지는 서버로 떼어 냈다. 비용은 그대로 0원이다.
 > - 여러 휴대폰이 동시에 고쳐도 재고가 틀리지 않게 했다. PostgreSQL 행 잠금, 재고 기록, 데이터베이스 트리거, 한 번만 처리하는 요청을 썼다.
-> - 자동 테스트 727개를 코드를 올릴 때마다 돌린다.
+> - 자동 테스트 737개를 코드를 올릴 때마다 돌린다.
 
 설명할 수 있는 줄만 남긴다. 면접관은 이력서의 모든 줄을 물어볼 수 있다.
 
@@ -75,7 +75,7 @@ flowchart LR
 
 | 기술 | 왜 골랐나 | 다른 선택지 |
 |---|---|---|
-| React Native (Expo) | 코드 하나로 안드로이드와 아이폰 앱이 된다. 카메라와 바코드 스캔을 휴대폰 기능으로 쓴다 | Swift와 Kotlin은 같은 앱을 두 번 만든다. 웹앱은 원하던 휴대폰 앱이 아니었다 |
+| React Native (Expo) | 코드 하나로 안드로이드와 아이폰 앱이 된다. 카메라와 바코드 스캔을 휴대폰 기능으로 쓴다 | Swift와 Kotlin은 같은 앱을 두 번 만든다. 같은 코드를 웹으로도 뽑아서, 스토어에 올리기 전에는 홈 화면에 까는 웹 앱(PWA)으로 보여 준다 |
 | TypeScript, monorepo | 앱과 서버가 가격과 박스 계산 코드를 같이 쓴다. 양쪽 숫자가 어긋나지 않는다 | 저장소를 나누면 계산을 두 번 만든다 |
 | Fastify | 작고, 네트워크 없이 요청을 시험할 수 있다(`app.inject`) | Express도 된다. NestJS는 이 크기에 무겁다 |
 | PostgreSQL | 재고, 가격, 발주가 한 번에 같이 바뀌어야 해서 트랜잭션(transaction)과 제약(constraint)이 필요하다 | MongoDB는 관계가 많은 이 자료에 덜 맞는다 |
@@ -85,9 +85,9 @@ flowchart LR
 
 표(table)는 21개다. 중심은 `product`(상품)이고, 상품 하나에 `barcode`(바코드)와 `supplier_item`(거래처마다의 코드와 이름)이 여러 개 붙는다. 이 모양 하나로 묶기, 가격 비교, 스캔이 모두 풀린다.
 
-## 4. 자신 있게 말할 이야기 일곱 개
+## 4. 자신 있게 말할 이야기 여덟 개
 
-문제, 고른 것, 결과 순서로 1~2분 안에 말한다. 일곱 개 중 두세 개만 완전히 자기 것으로 만들어도 충분하다.
+문제, 고른 것, 결과 순서로 1~2분 안에 말한다. 여덟 개 중 두세 개만 완전히 자기 것으로 만들어도 충분하다.
 
 코드는 AI 도구가 썼다([6번](#6-어려운-질문)). 그래서 "내가 짰다"가 아니라 "이렇게 만들었고, 까닭은 이렇다"고 말한다. 코드를 읽고 직접 돌려 본 이야기만 쓴다.
 
@@ -173,6 +173,18 @@ flowchart LR
 - **꼭 같이 말할 것:** 내 컴퓨터에서 잰 값이다. 진짜 Cloud Run의 숫자는 올린 뒤에 채운다.
 - **코드:** [`remote.ts`](../server/src/invoices/ocr/remote.ts), [`service.ts`](../server/src/invoices/ocr/service.ts), [`reading.ts`](../server/src/invoices/reading.ts), [`recognize.ts`](../server/src/invoices/ocr/recognize.ts)
 - **In English:** "I profiled first. A newer model halved the CPU time per page, and because the platform bills CPU-seconds, spreading pages over four instances made it faster at no extra cost."
+
+### 이야기 8. 스토어 없이 폰에서 바코드 읽기
+
+- **문제:** 스토어에 올리기 전에 아이폰과 안드로이드에서 바로 보여 줘야 했다. 웹 앱은 그게 되지만, 아이폰 브라우저에는 바코드를 읽는 기능(BarcodeDetector)이 없다. 쓰던 카메라 라이브러리(expo-camera)의 웹 버전은 낮은 해상도로 카메라를 열고, 찾은 자리를 잘못 계산하고, 읽는 프로그램을 다른 회사 서버에서 받아 왔다.
+- **고른 것:**
+  - 웹의 카메라 화면만 직접 만들었다. C++로 된 zxing을 WebAssembly로 돌리고, 파일은 우리 서버가 보낸다. 스캔을 처음 열 때만 받는다.
+  - 기울기를 바꿔 가며 쟀더니 30도부터 못 읽었다. 막대를 반듯한 줄로만 찾기 때문이다. 영상을 한 번은 그대로, 한 번은 45도 돌려서 보게 했다.
+  - 아이폰 브라우저는 1,677만 픽셀(4096×4096)보다 큰 그림판(canvas)을 비워 버린다. 요즘 아이폰 사진은 2,400만 픽셀이라, 처음부터 작은 크기로 그리게 했다.
+- **결과:** 0도부터 90도까지, 그리고 135도에서 상품과 박스 바코드가 모두 읽힌다. 한 번 보는 데 내 컴퓨터에서 0.01초쯤이다. 테스트는 바코드가 나오는 영상을 만들어 브라우저의 가짜 카메라로 틀고, 아이폰의 그림판 한도를 흉내 내서 확인한다.
+- **꼭 같이 말할 것:** 진짜 아이폰과 안드로이드에서 재지는 않았다.
+- **코드:** [`useBars.ts`](../app/src/scan/useBars.ts), [`looks.ts`](../app/src/scan/looks.ts), [`shrink.web.ts`](../app/src/photo/shrink.web.ts), [`camera.spec.ts`](../e2e/camera.spec.ts)
+- **In English:** "iPhone browsers can't read barcodes, so I run ZXing as WebAssembly. Measuring tilted barcodes showed it failed from 30 degrees, so every second frame is turned by 45."
 
 ## 5. 기술 질문
 
@@ -272,6 +284,9 @@ React Query가 받아 두고 15초마다 다시 묻는다. 바뀐 것이 없으�
 **답을 못 받은 요청은?**
 같은 요청 번호로 많아야 세 번 보낸다. 서버가 이미 처리했으면 처음 답이 돌아오므로 안전하다. [`client.ts`](../app/src/api/client.ts)
 
+**네이티브 앱과 웹 앱은 무엇이 다른가?**
+화면과 로직은 같은 코드다. 카메라, 사진 줄이기, 토큰 보관처럼 기기에 닿는 곳만 `.web.ts` 파일로 따로 둔다. 웹 앱은 스토어 심사 없이 바로 깔고 바로 고친다. 대신 아이폰에서는 진동이 없고, 다시 열 때 카메라 허락을 또 물을 수 있다.
+
 ### 보안
 
 **비밀번호와 로그인은?**
@@ -293,9 +308,9 @@ React Query가 받아 두고 15초마다 다시 묻는다. 바뀐 것이 없으�
 | 종류 | 개수 | 무엇을 |
 |---|---:|---|
 | 계산 (`packages/core`) | 110 | 바코드, 돈, invoice 읽기. 데이터베이스 없이 몇 초 |
-| 서버 (`server`) | 368 | 진짜 PostgreSQL로 저장, 잠금, 동시 요청 |
-| 앱 (`app`) | 98 | 화면과 요청 |
-| 브라우저 (`e2e`) | 151 | 웹으로 뽑은 앱, 진짜 서버, 진짜 데이터베이스를 처음부터 끝까지 |
+| 서버 (`server`) | 369 | 진짜 PostgreSQL로 저장, 잠금, 동시 요청 |
+| 앱 (`app`) | 100 | 화면과 요청 |
+| 브라우저 (`e2e`) | 158 | 웹으로 뽑은 앱, 진짜 서버, 진짜 데이터베이스를 처음부터 끝까지 |
 
 **왜 데이터베이스를 가짜(mock)로 안 했나?**
 이 앱의 위험은 잠금, 트리거, 트랜잭션에 있다. 가짜로는 그것을 시험할 수 없다. 테스트 파일마다 새 데이터베이스를 만들어 서로 섞이지 않는다.
@@ -346,13 +361,13 @@ React Query가 받아 두고 15초마다 다시 묻는다. 바뀐 것이 없으�
 아니다. 조정에 쓴 자료다(training set에 가깝다). 9장은 처음에 따로 두었지만, 거기서 나온 문제를 고친 뒤에는 더는 처음 보는 자료가 아니다. 제대로 재려면 새 invoice가 필요하고, 매장에서 처음 넣는 몇 장이 그 시험이다.
 
 **왜 아직 아무도 안 쓰나?**
-첫 버전을 막 끝냈다. 진짜 휴대폰의 카메라 시험, 서버 올리기, 첫 재고 세기가 남았다.
+첫 버전을 막 끝내고 서버에 올렸다. 진짜 휴대폰으로 보여 드리기, 첫 재고 세기가 남았다.
 
 **지금 가장 큰 약점은?**
 - 계산대에서 팔린 것이 재고에서 저절로 안 빠진다. Clover를 잇기 전에는 사람이 고친다.
 - 매장 계정이 하나라 누가 고쳤는지 모른다.
 - 로그인 잠금은 이메일 주소를 몰라도 서버에 닿는 사람이면 걸 수 있다. 아직 주소(IP)별 제한이 없다. 이미 로그인한 휴대폰은 계속 된다.
-- 웹에서는 토큰을 브라우저 저장소(localStorage)에 둔다. 웹 화면은 시험용이다.
+- 웹에서는 토큰을 브라우저 저장소(localStorage)에 둔다. 나쁜 스크립트가 끼어들면(XSS) 읽을 수 있는 자리다. 지금은 다른 회사의 스크립트를 하나도 부르지 않는다. 웹 앱을 오래 쓰게 되면 스크립트가 못 읽는 쿠키(HttpOnly)로 옮긴다.
 
 알고도 미룬 것은 [decisions.md](decisions.md)에 모두 적어 두었다.
 
@@ -401,7 +416,7 @@ React Query가 받아 두고 15초마다 다시 묻는다. 바뀐 것이 없으�
 
 | 단계 | 끝나면 더할 이야기 |
 |---|---|
-| 서버를 인터넷에 올리기 (준비 끝, 아직 안 올림) | 이야기 6의 숫자를 진짜로 바꾸기, 한 달 비용, 자다가 깰 때 처음 여는 시간 |
+| 올린 서버 재 보기 | 이야기 6의 숫자를 진짜로 바꾸기, 한 달 비용, 자다가 깰 때 처음 여는 시간 |
 | 매장에서 써 보기 | 예상과 달랐던 것, 사장님 의견으로 바꾼 것 |
 | 스토어 시험 배포 | TestFlight와 Google Play 내부 테스트 |
 | Clover 연동 | 더하기가 없는 외부 API와 재고 맞추기, 호출 제한(rate limit) 다루기 |

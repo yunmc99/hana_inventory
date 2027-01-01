@@ -17,7 +17,7 @@ export function NoEye({ title, reason, hint, disabled, onPick, allow }: Props) {
         <Title size={25} tint={color.white} center style={{ marginTop: 22 }}>{title}</Title>
         <Txt size={18} tint={color.white} center line={1.55} style={{ marginTop: 8 }}>{reason}</Txt>
         <View style={{ gap: 10, marginTop: 20 }}>
-          {allow && <Pill tone="white" onPress={allow.go} style={{ paddingHorizontal: 30 }}>{allow.name}</Pill>}
+          {allow && <Pill tone="white" disabled={disabled} onPress={allow.go} style={{ paddingHorizontal: 30 }}>{allow.name}</Pill>}
           <Pill tone={allow ? 'dark' : 'white'} disabled={disabled} onPress={onPick} style={{ paddingHorizontal: 30 }}>사진 고르기</Pill>
         </View>
       </ScrollView>

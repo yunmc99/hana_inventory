@@ -81,7 +81,7 @@ docker compose run --rm -v ./private:/private:ro server npm run import -- /priva
 EXPO_PUBLIC_API_URL=https://hana.example npm start -w app
 ```
 
-휴대폰 브라우저에서 `http://192.168.0.10:8080`처럼 열어도 되지만, 브라우저는 `https`가 아니면 카메라를 막는다. 스캔은 Expo Go에서 한다.
+휴대폰 브라우저에서 `http://192.168.0.10:8080`처럼 열어도 되지만, 브라우저는 `https`가 아니면 스캔하는 카메라를 막는다. 이때 스캔은 Expo Go에서 한다. 인터넷에 올린 주소는 `https`라서 [브라우저만으로 다 된다](deploy.md#5-휴대폰에서-쓰기).
 
 연결이 안 되면 컴퓨터의 방화벽이 8080번(서버)과 8081번(앱)을 막고 있는지 본다.
 
